@@ -1,4 +1,4 @@
-# HRIS Frontend (hris-frontend)
+# HRIS (hris-frontend)
 
 ## Install the dependencies
 

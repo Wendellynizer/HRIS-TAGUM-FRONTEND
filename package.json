@@ -2,7 +2,7 @@
   "name": "hris-frontend",
   "version": "0.0.1",
   "description": "A Quasar Project",
-  "productName": "HRIS Frontend",
+  "productName": "HRIS",
   "author": "Wendellynizer <wendelsabelo27@gmail.com>",
   "type": "module",
   "private": true,
@@ -14,24 +14,25 @@
     "postinstall": "quasar prepare --silent"
   },
   "dependencies": {
-    "pinia": "^4.0.2",
     "@quasar/extras": "^2.0.3",
+    "pinia": "^4.0.2",
     "quasar": "^2.24.0",
     "vue": "^3.5.22",
     "vue-router": "^5.0.6"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@quasar/app-vite": "^3.5.0",
+    "@vue/eslint-config-prettier": "^10.2.0",
+    "autoprefixer": "^10.4.27",
     "eslint": "^10.8.0",
     "eslint-plugin-vue": "^10.8.0",
     "globals": "^17.4.0",
-    "vite-plugin-checker": "^0.14.5",
-    "vue-eslint-parser": "^10.4.0",
-    "@vue/eslint-config-prettier": "^10.2.0",
+    "postcss": "^8.5.8",
     "prettier": "^3.8.1",
-    "@quasar/app-vite": "^3.5.0",
-    "autoprefixer": "^10.4.27",
-    "postcss": "^8.5.8"
+    "vite-plugin-checker": "^0.14.5",
+    "vite-plugin-vue-devtools": "^8.2.1",
+    "vue-eslint-parser": "^10.4.0"
   },
   "keywords": [
     "quasar",
