@@ -1,18 +1,7 @@
 <template>
   <q-layout view="lHh Lpr lFf">
-    <q-header elevated>
-      <q-toolbar>
-        <q-btn flat dense round icon="menu" aria-label="Menu" @click="toggleLeftDrawer" />
-
-        <q-toolbar-title>Dashboard</q-toolbar-title>
-      </q-toolbar>
-    </q-header>
-
-    <q-drawer v-model="leftDrawerOpen" show-if-above bordered>
-      <q-list>
-        <q-item-label header> Essential Links </q-item-label>
-      </q-list>
-    </q-drawer>
+    <AppHeader @toggle-drawer="toggleLeftDrawer" />
+    <AppSidebar v-model="leftDrawerOpen" />
 
     <q-page-container>
       <router-view />
@@ -22,51 +11,8 @@
 
 <script setup>
 import { ref } from 'vue'
-
-// const linksList = [
-//   {
-//     label: 'Docs',
-//     caption: 'quasar.dev',
-//     icon: 'school',
-//     link: 'https://quasar.dev',
-//   },
-//   {
-//     label: 'GitHub',
-//     caption: 'github.com/quasarframework',
-//     icon: 'code',
-//     link: 'https://github.com/quasarframework',
-//   },
-//   {
-//     label: 'Discord Chat Channel',
-//     caption: 'chat.quasar.dev',
-//     icon: 'chat',
-//     link: 'https://chat.quasar.dev',
-//   },
-//   {
-//     label: 'Forum',
-//     caption: 'forum.quasar.dev',
-//     icon: 'record_voice_over',
-//     link: 'https://forum.quasar.dev',
-//   },
-//   {
-//     label: 'Twitter',
-//     caption: '@quasarframework',
-//     icon: 'rss_feed',
-//     link: 'https://twitter.quasar.dev',
-//   },
-//   {
-//     label: 'Facebook',
-//     caption: '@QuasarFramework',
-//     icon: 'public',
-//     link: 'https://facebook.quasar.dev',
-//   },
-//   {
-//     label: 'Quasar Awesome',
-//     caption: 'Community Quasar projects',
-//     icon: 'favorite',
-//     link: 'https://awesome.quasar.dev',
-//   },
-// ]
+import AppSidebar from '@/components/AppSidebar.vue'
+import AppHeader from '@/components/AppHeader.vue'
 
 const leftDrawerOpen = ref(false)
 
@@ -74,3 +20,48 @@ function toggleLeftDrawer() {
   leftDrawerOpen.value = !leftDrawerOpen.value
 }
 </script>
+
+<style scoped>
+.avatar-btn {
+  color: #1f2933;
+}
+
+.user-avatar {
+  background: #eaf6ed;
+  color: #176b2c;
+  font-size: 14px;
+  font-weight: 700;
+  border: 1px solid #d5ead9;
+}
+
+.user-menu {
+  color: #1f2933;
+}
+
+.user-menu .q-item {
+  min-height: 44px;
+  margin: 3px 4px;
+  border-radius: 6px;
+}
+
+.user-menu .q-item__section--avatar {
+  min-width: 36px;
+  color: #176b2c;
+}
+
+.user-menu .q-item:hover {
+  background: #f2f8f3;
+}
+
+.logout-item {
+  color: #c62828 !important;
+}
+
+.logout-item .q-item__section--avatar {
+  color: #c62828 !important;
+}
+
+.logout-item:hover {
+  background: rgba(198, 40, 40, 0.08) !important;
+}
+</style>
