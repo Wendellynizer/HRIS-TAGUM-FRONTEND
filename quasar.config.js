@@ -69,7 +69,7 @@ export default defineConfig((/* ctx */) => {
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#devserver
     devServer: {
-      vueDevtools: true,
+      vueDevtools: false,
       // https: true,
       open: true, // opens browser window automatically
     },

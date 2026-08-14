@@ -3,35 +3,14 @@
     <!-- Header -->
     <div class="row items-center justify-between q-mb-lg">
       <div>
-        <div class="text-h5 text-weight-bold">Dashboard</div>
-        <div class="text-grey-6">Employee workforce overview and key HR metrics</div>
+        <div class="text-h5 text-weight-bold">Hello there, {{ firstname }}</div>
       </div>
-
-      <!-- <q-btn outline icon="refresh" label="Refresh" no-caps /> -->
     </div>
 
     <!-- KPI Cards -->
     <div class="row q-col-gutter-md q-mb-lg">
       <div v-for="item in employeeTypes" :key="item.label" class="col-12 col-sm-6 col-md-4 col-lg">
-        <q-card class="kpi-card">
-          <q-card-section>
-            <div class="row items-center justify-between">
-              <div>
-                <div class="text-caption text-grey-6">
-                  {{ item.label }}
-                </div>
-
-                <div class="text-h4 text-weight-bold q-mt-sm">
-                  {{ item.value }}
-                </div>
-              </div>
-
-              <q-avatar :icon="item.icon" size="46px" class="kpi-icon" />
-            </div>
-
-            <div class="text-caption text-grey-6 q-mt-md">Active employees</div>
-          </q-card-section>
-        </q-card>
+        <KPICard :item="item" />
       </div>
     </div>
 
@@ -277,6 +256,10 @@
 
 <script setup lang="ts">
 import { ref } from 'vue'
+import KPICard from './KPICard.vue'
+import { useUserStore } from '@/stores/userStore.js'
+
+const { firstname } = useUserStore()
 
 const totalEmployees = 565
 
@@ -300,12 +283,13 @@ const months = [
 ]
 
 const employeeTypes = [
-  { label: 'Permanent', value: 479, icon: 'badge' },
-  { label: 'Co-terminous', value: 70, icon: 'handshake' },
   { label: 'Elective', value: 14, icon: 'how_to_reg' },
+  { label: 'Appointed', value: 0, icon: 'person_add' },
+  { label: 'Co-terminous', value: 70, icon: 'handshake' },
+  { label: 'Permanent', value: 479, icon: 'badge' },
   { label: 'Casual', value: 1, icon: 'schedule' },
   { label: 'Job Order', value: 1, icon: 'assignment_ind' },
-  { label: 'Appointed', value: 0, icon: 'person_add' },
+  { label: 'Honorarium', value: 1, icon: 'assignment_ind' },
 ]
 
 const ageBrackets = [
@@ -385,28 +369,10 @@ const seniorColumns = [
   background: #f5f7fa;
 }
 
-.dashboard-card,
-.kpi-card {
+.dashboard-card {
   border-radius: 12px;
   border: 1px solid #e5e7eb;
   box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-}
-
-.kpi-card {
-  height: 100%;
-  transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
-}
-
-.kpi-icon {
-  background: #eef6f0;
-  color: #176b2c;
 }
 
 .total-card {

@@ -20,24 +20,7 @@
         Main Menu
       </q-item-label>
 
-      <q-item
-        v-for="item in menuItems"
-        :key="item.label"
-        clickable
-        v-ripple
-        :to="item.to"
-        exact
-        active-class="sidebar-item-active"
-        class="sidebar-item"
-      >
-        <q-item-section avatar>
-          <q-icon :name="item.icon" size="21px" />
-        </q-item-section>
-
-        <q-item-section>
-          <q-item-label>{{ item.label }}</q-item-label>
-        </q-item-section>
-      </q-item>
+      <AppSidebarLink v-for="menuItem in menuItems" :key="menuItem.label" :item="menuItem" />
     </q-list>
 
     <div class="sidebar-footer">
@@ -47,29 +30,31 @@
         <q-avatar size="36px" class="profile-avatar">
           <!-- <q-icon name="person" /> -->
           <img
-            v-if="userData.photo"
-            :src="userData.photo"
-            :alt="`${userData.firstname} ${userData.lastname}`"
+            v-if="photo"
+            :src="photo"
+            :alt="`${firstname} ${lastname}`"
           />
 
           <span v-else>{{ userInitial }}</span>
         </q-avatar>
 
         <div class="q-ml-sm">
-          <div class="text-caption text-weight-bold">{{ getUserFullName() }}</div>
-          <div class="text-caption text-grey-6">{{ userData.role }}</div>
+          <div class="text-caption text-weight-bold">{{ fullName }}</div>
+          <div class="text-caption text-grey-6">{{ role }}</div>
         </div>
       </div>
 
-      <ProfileDropdownMenu />
+      <ProfileDropdownMenu self="bottom left" :offset="[8, 0]" />
     </div>
   </q-drawer>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { userData, getUserFullName } from '@/dummy/dummyData.js'
-import ProfileDropdownMenu from './dashboard/ProfileDropdownMenu.vue'
+import { storeToRefs } from 'pinia'
+import { useUserStore } from '@/stores/userStore.js'
+import ProfileDropdownMenu from '@/components/dashboard/ProfileDropdownMenu.vue'
+import AppSidebarLink from './AppSidebarLink.vue'
 
 const props = defineProps({
   modelValue: {
@@ -80,9 +65,12 @@ const props = defineProps({
 
 const emit = defineEmits(['update:modelValue'])
 
+const userStore = useUserStore()
+const { photo, firstname, lastname, fullName, role } = storeToRefs(userStore)
+
 const userInitial = computed(() => {
-  const firstInitial = userData.firstname?.charAt(0) || ''
-  const lastInitial = userData.lastname?.charAt(0) || ''
+  const firstInitial = firstname.value?.charAt(0) || ''
+  const lastInitial = lastname.value?.charAt(0) || ''
 
   return `${firstInitial}${lastInitial}`.toUpperCase()
 })
@@ -166,7 +154,7 @@ const menuItems = [
   padding-top: 12px;
 }
 
-.sidebar-item {
+/* .sidebar-item {
   min-height: 46px;
   margin: 3px 10px;
   border-radius: 8px;
@@ -185,7 +173,7 @@ const menuItems = [
   background: #eaf6ed;
   color: #176b2c;
   font-weight: 600;
-}
+} */
 
 .sidebar-footer {
   position: absolute;

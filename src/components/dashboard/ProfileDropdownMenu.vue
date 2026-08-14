@@ -1,6 +1,19 @@
 <template>
-  <q-menu :anchor="anchor" :self="self" :offset="offset">
+  <q-menu :anchor="anchor" :self="self" :offset="offset" transition-duration="100">
     <q-list class="user-menu" style="min-width: 180px">
+      <div class="q-pa-sm row items-center">
+        <q-avatar>
+          <img v-if="photo" :src="photo" :alt="fullName" />
+        </q-avatar>
+
+        <div class="menu-name-container q-ml-md">
+          <p class="name q-mb-none">{{ fullName }}</p>
+          <p class="q-mb-none text-grey-6">{{ role }}</p>
+        </div>
+      </div>
+
+      <q-separator />
+
       <q-item clickable v-close-popup to="/profile">
         <q-item-section avatar>
           <q-icon name="person" />
@@ -13,7 +26,7 @@
 
       <q-item clickable v-close-popup class="logout-item" @click="logout">
         <q-item-section avatar>
-          <q-icon name="logout" />
+          <q-icon name="logout" class="text-red" />
         </q-item-section>
 
         <q-item-section>Logout</q-item-section>
@@ -24,8 +37,12 @@
 
 <script setup>
 import { useRouter } from 'vue-router'
+import { storeToRefs } from 'pinia'
+import { useUserStore } from '@/stores/userStore.js'
 
 const router = useRouter()
+const userStore = useUserStore()
+const { photo, role, fullName } = storeToRefs(userStore)
 defineProps({
   self: {
     type: String,
@@ -46,4 +63,15 @@ function logout() {
 }
 </script>
 
-<style lang="scss" scoped></style>
+<style scoped>
+/* .menu-name-container {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+} */
+
+.name {
+  font-size: 16px;
+  font-weight: bolder;
+}
+</style>
