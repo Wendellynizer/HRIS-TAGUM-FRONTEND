@@ -1,6 +1,6 @@
 <template>
   <q-layout view="lHh Lpr lFf">
-    <AppHeader @toggle-drawer="toggleLeftDrawer" />
+    <AppHeader :is-drawer-open="leftDrawerOpen" @toggle-drawer="toggleLeftDrawer" />
     <AppSidebar v-model="leftDrawerOpen" />
 
     <q-page-container>
@@ -11,8 +11,8 @@
 
 <script setup>
 import { ref } from 'vue'
-import AppSidebar from '@/components/AppSidebar.vue'
-import AppHeader from '@/components/AppHeader.vue'
+import AppSidebar from '@/components/app/AppSidebar.vue'
+import AppHeader from '@/components/app/AppHeader.vue'
 
 const leftDrawerOpen = ref(false)
 
