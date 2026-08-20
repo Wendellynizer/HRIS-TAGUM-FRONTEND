@@ -43,3 +43,17 @@ body {
 .q-linear-progress__track {
   opacity: 0.15;
 }
+
+// Standardized Card Design System
+.card {
+  border-radius: 12px;
+  border: 1px solid #e5e7eb;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
+  background: #ffffff;
+}
+
+.modal-card {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+}

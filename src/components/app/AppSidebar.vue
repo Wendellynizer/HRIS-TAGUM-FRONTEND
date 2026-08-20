@@ -29,11 +29,7 @@
       <div class="profile-card cursor-pointer">
         <q-avatar size="36px" class="profile-avatar">
           <!-- <q-icon name="person" /> -->
-          <img
-            v-if="photo"
-            :src="photo"
-            :alt="`${firstname} ${lastname}`"
-          />
+          <img v-if="photo" :src="photo" :alt="`${firstname} ${lastname}`" />
 
           <span v-else>{{ userInitial }}</span>
         </q-avatar>
