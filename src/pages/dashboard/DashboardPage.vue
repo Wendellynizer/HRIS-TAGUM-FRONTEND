@@ -1,23 +1,29 @@
 <template>
-  <div class="dashboard-page q-pa-lg">
+  <div class="dashboard-page">
     <!-- Header -->
-    <div class="row items-center justify-between q-mb-lg">
+    <div class="dashboard-header">
       <div>
-        <div class="text-h5 text-weight-bold">Hello there, {{ firstname }}</div>
+        <div class="greeting">Hello there, {{ firstname }}</div>
+        <div class="greeting-sub">Here's your workforce overview</div>
+      </div>
+
+      <div class="header-date">
+        <q-icon name="calendar_today" size="18px" class="q-mr-xs" />
+        {{ formattedToday }}
       </div>
     </div>
 
     <!-- KPI Cards -->
-    <div class="row q-col-gutter-md q-mb-lg">
-      <div v-for="item in employeeTypes" :key="item.label" class="col-12 col-sm-6 col-md-4 col-lg">
+    <div class="kpi-grid">
+      <div v-for="item in employeeTypes" :key="item.label">
         <KPICard :item="item" />
       </div>
     </div>
 
-    <!-- Workforce Overview -->
-    <div class="row q-col-gutter-md q-mb-lg">
-      <div class="col-12 col-lg-8">
-        <q-card class="dashboard-card full-height">
+    <!-- Workforce Overview (Expands to fill) -->
+    <div class="workforce-row">
+      <div class="workforce-main">
+        <q-card class="card full-height">
           <q-card-section>
             <div class="row items-center justify-between">
               <div>
@@ -50,8 +56,8 @@
 
           <q-separator />
 
-          <q-card-section>
-            <div class="row q-col-gutter-lg">
+          <q-card-section class="col" style="flex: 1">
+            <div class="row q-col-gutter-lg" style="height: 100%">
               <!-- Demographic Stats -->
               <div class="col-12 col-md-5">
                 <div v-for="item in ageBrackets" :key="item.label" class="age-row">
@@ -88,7 +94,7 @@
               </div>
 
               <!-- Chart Placeholder -->
-              <div class="col-12 col-md-7">
+              <div class="col-12 col-md-7" style="display: flex">
                 <div class="chart-placeholder">
                   <q-icon name="insert_chart" size="48px" color="grey-5" />
 
@@ -105,45 +111,65 @@
       </div>
 
       <!-- Total Employees -->
-      <div class="col-12 col-lg-4">
-        <q-card class="dashboard-card total-card full-height">
-          <q-card-section>
-            <div class="text-subtitle1">Total Active Employees</div>
+      <div class="workforce-side">
+        <q-card class="card total-card full-height">
+          <q-card-section class="column full-height">
+            <div class="text-subtitle1" style="opacity: 0.85">Total Active Employees</div>
 
-            <div class="text-h2 text-weight-bold q-mt-md">565</div>
+            <div class="total-number q-mt-md">565</div>
 
-            <div class="text-grey-6">As of August 10, 2026</div>
+            <div style="opacity: 0.65">As of August 10, 2026</div>
 
-            <q-separator class="q-my-lg" />
+            <q-separator style="background: rgba(255, 255, 255, 0.2)" class="q-my-lg" />
 
             <div class="row q-col-gutter-md">
               <div class="col-6">
                 <div class="metric-box">
-                  <div class="text-caption text-grey-6">Male</div>
-                  <div class="text-h6 text-weight-bold">264</div>
+                  <q-icon name="male" size="22px" class="q-mb-xs" style="opacity: 0.7" />
+                  <div class="text-caption" style="opacity: 0.7">Male</div>
+                  <div class="text-h5 text-weight-bold">264</div>
                 </div>
               </div>
 
               <div class="col-6">
                 <div class="metric-box">
-                  <div class="text-caption text-grey-6">Female</div>
-                  <div class="text-h6 text-weight-bold">301</div>
+                  <q-icon name="female" size="22px" class="q-mb-xs" style="opacity: 0.7" />
+                  <div class="text-caption" style="opacity: 0.7">Female</div>
+                  <div class="text-h5 text-weight-bold">301</div>
                 </div>
               </div>
+            </div>
+
+            <q-space />
+
+            <div class="ratio-bar q-mt-lg">
+              <div class="ratio-segment male-segment" :style="{ width: '46.7%' }"></div>
+              <div class="ratio-segment female-segment" :style="{ width: '53.3%' }"></div>
+            </div>
+            <div class="row justify-between q-mt-xs" style="opacity: 0.6">
+              <span class="text-caption">46.7% Male</span>
+              <span class="text-caption">53.3% Female</span>
             </div>
           </q-card-section>
         </q-card>
       </div>
     </div>
 
-    <!-- Employee Monitoring -->
-    <div class="row q-col-gutter-md q-mb-lg">
-      <div class="col-12 col-lg-6">
-        <q-card class="dashboard-card">
+    <!-- Employee Monitoring (Expands to fill) -->
+    <div class="monitoring-row">
+      <div class="monitoring-half">
+        <q-card class="card full-height">
           <q-card-section>
-            <div class="text-h6 text-weight-bold">Approaching Retirement</div>
-            <div class="text-caption text-grey-6">
-              Employees turning 65 within the next 6 months
+            <div class="row items-center q-gutter-sm">
+              <q-avatar size="36px" class="section-icon warning">
+                <q-icon name="hourglass_bottom" size="20px" />
+              </q-avatar>
+              <div>
+                <div class="text-h6 text-weight-bold">Approaching Retirement</div>
+                <div class="text-caption text-grey-6">
+                  Employees turning 65 within the next 6 months
+                </div>
+              </div>
             </div>
           </q-card-section>
 
@@ -153,15 +179,23 @@
             :columns="retirementColumns"
             row-key="name"
             hide-pagination
+            class="monitoring-table"
           />
         </q-card>
       </div>
 
-      <div class="col-12 col-lg-6">
-        <q-card class="dashboard-card">
+      <div class="monitoring-half">
+        <q-card class="card full-height">
           <q-card-section>
-            <div class="text-h6 text-weight-bold">Employees 65+</div>
-            <div class="text-caption text-grey-6">Employees currently aged 65 and above</div>
+            <div class="row items-center q-gutter-sm">
+              <q-avatar size="36px" class="section-icon danger">
+                <q-icon name="elderly" size="20px" />
+              </q-avatar>
+              <div>
+                <div class="text-h6 text-weight-bold">Employees 65+</div>
+                <div class="text-caption text-grey-6">Employees currently aged 65 and above</div>
+              </div>
+            </div>
           </q-card-section>
 
           <q-table
@@ -170,20 +204,28 @@
             :columns="seniorColumns"
             row-key="name"
             hide-pagination
+            class="monitoring-table"
           />
         </q-card>
       </div>
     </div>
 
     <!-- Contract Monitoring -->
-    <div class="row q-col-gutter-md">
-      <div class="col-12 col-md-7">
-        <q-card class="dashboard-card">
+    <div class="contract-row">
+      <div class="contract-main">
+        <q-card class="card full-height">
           <q-card-section>
             <div class="row items-center justify-between">
-              <div>
-                <div class="text-h6 text-weight-bold">Contract Monitoring</div>
-                <div class="text-caption text-grey-6">Contract status and upcoming expirations</div>
+              <div class="row items-center q-gutter-sm">
+                <q-avatar size="36px" class="section-icon primary">
+                  <q-icon name="assignment" size="20px" />
+                </q-avatar>
+                <div>
+                  <div class="text-h6 text-weight-bold">Contract Monitoring</div>
+                  <div class="text-caption text-grey-6">
+                    Contract status and upcoming expirations
+                  </div>
+                </div>
               </div>
 
               <q-select
@@ -200,7 +242,9 @@
             <div class="row q-col-gutter-md">
               <div class="col-12 col-sm-6">
                 <div class="contract-summary">
-                  <q-icon name="event_busy" size="32px" />
+                  <q-avatar size="42px" class="contract-icon incoming">
+                    <q-icon name="event_busy" size="22px" />
+                  </q-avatar>
 
                   <div>
                     <div class="text-caption text-grey-6">Incoming 65</div>
@@ -211,7 +255,9 @@
 
               <div class="col-12 col-sm-6">
                 <div class="contract-summary">
-                  <q-icon name="elderly" size="32px" />
+                  <q-avatar size="42px" class="contract-icon senior">
+                    <q-icon name="elderly" size="22px" />
+                  </q-avatar>
 
                   <div>
                     <div class="text-caption text-grey-6">65 and Above</div>
@@ -224,17 +270,25 @@
         </q-card>
       </div>
 
-      <div class="col-12 col-md-5">
-        <q-card class="dashboard-card">
+      <div class="contract-side">
+        <q-card class="card full-height">
           <q-card-section>
-            <div class="text-h6 text-weight-bold">Contracts Ending Soon</div>
-            <div class="text-caption text-grey-6">Within the next 2 months</div>
+            <div class="row items-center q-gutter-sm">
+              <q-avatar size="36px" class="section-icon accent">
+                <q-icon name="timer" size="20px" />
+              </q-avatar>
+              <div>
+                <div class="text-h6 text-weight-bold">Contracts Ending Soon</div>
+                <div class="text-caption text-grey-6">Within the next 2 months</div>
+              </div>
+            </div>
           </q-card-section>
 
           <q-card-section>
             <div class="row q-col-gutter-md">
               <div class="col-6">
                 <div class="contract-count">
+                  <q-icon name="schedule" size="24px" color="warning" class="q-mb-sm" />
                   <div class="text-caption text-grey-6">Casual</div>
                   <div class="text-h4 text-weight-bold">0</div>
                 </div>
@@ -242,6 +296,7 @@
 
               <div class="col-6">
                 <div class="contract-count">
+                  <q-icon name="assignment_ind" size="24px" color="info" class="q-mb-sm" />
                   <div class="text-caption text-grey-6">JO Program</div>
                   <div class="text-h4 text-weight-bold">0</div>
                 </div>
@@ -255,8 +310,8 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
-import KPICard from './KPICard.vue'
+import { ref, computed } from 'vue'
+import KPICard from '@/components/dashboard/KPICard.vue'
 import { useUserStore } from '@/stores/userStore.js'
 
 const { firstname } = useUserStore()
@@ -265,6 +320,16 @@ const totalEmployees = 565
 
 const selectedDate = ref('2026-08-10')
 const selectedMonth = ref('August')
+
+const formattedToday = computed(() => {
+  const now = new Date()
+  return now.toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  })
+})
 
 // const periods = ['2026', '2025', '2024']
 const months = [
@@ -365,35 +430,172 @@ const seniorColumns = [
 
 <style scoped>
 .dashboard-page {
-  min-height: 100%;
-  background: #f5f7fa;
+  display: flex;
+  flex-direction: column;
+  min-height: calc(100vh - 100px);
+  gap: 20px;
 }
 
-.dashboard-card {
-  border-radius: 12px;
+/* Header */
+.dashboard-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.greeting {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #1f2933;
+}
+
+.greeting-sub {
+  font-size: 0.875rem;
+  color: #7b8794;
+  margin-top: 2px;
+}
+
+.header-date {
+  display: flex;
+  align-items: center;
+  color: #7b8794;
+  font-size: 0.875rem;
+  background: #fff;
+  padding: 8px 16px;
+  border-radius: 8px;
   border: 1px solid #e5e7eb;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
 }
 
+/* KPI Grid */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 14px;
+}
+
+@media (max-width: 1400px) {
+  .kpi-grid {
+    grid-template-columns: repeat(4, 1fr);
+  }
+}
+
+@media (max-width: 960px) {
+  .kpi-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 600px) {
+  .kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* Workforce Row */
+.workforce-row {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  gap: 20px;
+  flex: 1;
+  min-height: 380px;
+}
+
+.workforce-main {
+  min-width: 0;
+}
+
+.workforce-main .q-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.workforce-side {
+  min-width: 0;
+}
+
+@media (max-width: 1200px) {
+  .workforce-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Total Card */
 .total-card {
-  background: linear-gradient(145deg, #176b2c, #0e5420);
+  background: linear-gradient(145deg, #1a7d33, #0e5420);
   color: white;
   border: none;
+  overflow: hidden;
+  position: relative;
+}
+
+.total-card::before {
+  content: '';
+  position: absolute;
+  top: -50px;
+  right: -50px;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.total-card::after {
+  content: '';
+  position: absolute;
+  bottom: -30px;
+  left: -30px;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.total-number {
+  font-size: 3rem;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -1px;
 }
 
 .metric-box {
   background: rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  padding: 12px;
+  border-radius: 10px;
+  padding: 14px;
+  text-align: center;
+  backdrop-filter: blur(4px);
 }
 
+.ratio-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ratio-segment {
+  height: 100%;
+  transition: width 0.6s ease;
+}
+
+.male-segment {
+  background: #5ab8f5;
+}
+
+.female-segment {
+  background: #f5a0a0;
+}
+
+/* Age brackets */
 .age-row {
   margin-bottom: 13px;
   font-size: 14px;
 }
 
+/* Chart placeholder */
 .chart-placeholder {
-  min-height: 330px;
+  flex: 1;
+  min-height: 280px;
   border: 2px dashed #d5dbe1;
   border-radius: 12px;
   display: flex;
@@ -404,14 +606,10 @@ const seniorColumns = [
   text-align: center;
 }
 
-.gender-card,
-.contract-count,
-.contract-summary {
+/* Gender cards */
+.gender-card {
   border-radius: 10px;
   padding: 14px;
-}
-
-.gender-card {
   color: white;
 }
 
@@ -423,16 +621,104 @@ const seniorColumns = [
   background: #c84a3a;
 }
 
+/* Monitoring Row */
+.monitoring-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  min-height: 240px;
+}
+
+.monitoring-half {
+  min-width: 0;
+}
+
+.monitoring-table {
+  flex: 1;
+}
+
+@media (max-width: 960px) {
+  .monitoring-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Section icons */
+.section-icon {
+  font-size: 0;
+}
+
+.section-icon.warning {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.section-icon.danger {
+  background: #fce4ec;
+  color: #c62828;
+}
+
+.section-icon.primary {
+  background: #eaf6ed;
+  color: #176b2c;
+}
+
+.section-icon.accent {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+/* Contract Row */
+.contract-row {
+  display: grid;
+  grid-template-columns: 1fr 420px;
+  gap: 20px;
+}
+
+.contract-main {
+  min-width: 0;
+}
+
+.contract-side {
+  min-width: 0;
+}
+
+@media (max-width: 1200px) {
+  .contract-row {
+    grid-template-columns: 1fr;
+  }
+}
+
 .contract-summary {
-  background: #f5f7fa;
+  border-radius: 10px;
+  padding: 16px;
+  background: #f8f9fb;
   display: flex;
   align-items: center;
   gap: 14px;
+  border: 1px solid #eef0f2;
+}
+
+.contract-icon {
+  font-size: 0;
+}
+
+.contract-icon.incoming {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.contract-icon.senior {
+  background: #fce4ec;
+  color: #c62828;
 }
 
 .contract-count {
-  background: #f5f7fa;
-  border: 1px solid #e6e9ed;
+  border-radius: 10px;
+  padding: 16px;
+  background: #f8f9fb;
+  border: 1px solid #eef0f2;
+  text-align: center;
 }
 
 .full-height {

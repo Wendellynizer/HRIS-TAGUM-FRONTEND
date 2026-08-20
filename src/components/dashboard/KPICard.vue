@@ -1,5 +1,5 @@
 <template>
-  <q-card class="kpi-card">
+  <q-card class="card kpi-card">
     <q-card-section>
       <div class="row items-center justify-between">
         <div>
@@ -33,12 +33,6 @@ defineProps({
 </script>
 
 <style scoped>
-.kpi-card {
-  border-radius: 12px;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
-}
-
 .kpi-card {
   height: 100%;
   transition:
