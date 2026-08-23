@@ -3,18 +3,18 @@ import BASEURL from '@/services/baseUrls'
 
 export default {
   list(params = {}) {
-    return api.get(BASEURL.PDS.LIST, { params })
+    return api.get(BASEURL.PDS, { params })
   },
   get(id) {
-    return api.get(`${BASEURL.PDS.SHOW}/${id}}`)
+    return api.get(`${BASEURL.PDS}/${id}`)
   },
   create(payload) {
-    return api.post(BASEURL.PDS.CREATE, payload)
+    return api.post(BASEURL.PDS, payload)
   },
   update(id, payload) {
-    return api.post(`${BASEURL.PDS.UPDATE}/${id}`, payload)
+    return api.put(`${BASEURL.PDS}/${id}`, payload)
   },
   delete(id) {
-    return api.post(`${BASEURL.PDS.DELETE}/${id}/delete`)
+    return api.delete(`${BASEURL.PDS}/${id}`)
   },
 }

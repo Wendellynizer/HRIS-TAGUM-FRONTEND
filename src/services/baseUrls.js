@@ -4,13 +4,7 @@
  */
 
 const BASEURL = {
-  PDS: {
-    LIST: '/pds',
-    CREATE: '/pds',
-    SHOW: '/pds/{id}',
-    UPDATE: '/pds/{id}',
-    DELETE: '/pds/{id}/delete',
-  },
+  PDS: '/pds',
 }
 
 export default BASEURL
