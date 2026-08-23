@@ -40,7 +40,7 @@
             </q-input>
           </div>
 
-          <div class="col-12 col-sm-6 col-md-auto row items-center q-gutter-sm justify-end">
+          <!-- <div class="col-12 col-sm-6 col-md-auto row items-center q-gutter-sm justify-end">
             <q-select
               v-model="selectedStatus"
               :options="statusOptions"
@@ -53,7 +53,7 @@
             <q-btn flat round dense icon="refresh" color="grey-7" @click="refreshData">
               <q-tooltip>Refresh List</q-tooltip>
             </q-btn>
-          </div>
+          </div> -->
         </div>
       </q-card-section>
 
@@ -61,19 +61,21 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredRows"
+          :rows="records.data || []"
           :columns="columns"
           row-key="id"
           v-model:pagination="pagination"
+          :loading="loading"
+          @request="onRequest"
           class="pds-table"
           no-data-label="No PDS records found"
         >
           <!-- Control No. Slot -->
-          <template #body-cell-controlNo="props">
+          <template #body-cell-control_no="props">
             <q-td :props="props">
               <div class="control-badge">
                 <q-icon name="tag" size="14px" class="q-mr-xs text-primary" />
-                <span class="text-weight-bold text-dark font-mono">{{ props.row.controlNo }}</span>
+                <span class="text-weight-bold text-dark font-mono">{{ props.row.control_no }}</span>
               </div>
             </q-td>
           </template>
@@ -81,15 +83,18 @@
           <!-- Name Slot -->
           <template #body-cell-name="props">
             <q-td :props="props">
-              <div class="row items-center no-wrap">
-                <q-avatar size="34px" class="employee-avatar q-mr-sm">
-                  <span>{{ getInitials(props.row.name) }}</span>
+              <div class="row items-center q-gutter-x-xs no-wrap">
+                <q-avatar
+                  size="34px"
+                  class="employee-avatar q-mr-sm flex items-center justify-center"
+                >
+                  <span>{{ getInitials(props.value) }}</span>
                 </q-avatar>
                 <div>
-                  <div class="text-weight-bold text-dark">{{ props.row.name }}</div>
-                  <div class="text-caption text-grey-6">
+                  <div class="text-weight-bold text-dark text-uppercase">{{ props.value }}</div>
+                  <!-- <div class="text-caption text-grey-6">
                     {{ props.row.position }} • {{ props.row.department }}
-                  </div>
+                  </div> -->
                 </div>
               </div>
             </q-td>
@@ -144,29 +149,32 @@
           </template>
 
           <!-- Custom Pagination Bottom Slot -->
-          <template #bottom="props">
-            <div class="row items-center justify-between full-width q-py-md">
+          <template #bottom>
+            <div class="row items-center justify-between full-width q-pt-md">
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
                   v-model="pagination.rowsPerPage"
-                  :options="[5, 10, 20, 50, 100]"
+                  :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
+                  @update:model-value="
+                    () => {
+                      pagination.page = 1
+                      fetchRecords()
+                    }
+                  "
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ (pagination.page - 1) * pagination.rowsPerPage + 1 }}-{{
-                    Math.min(pagination.page * pagination.rowsPerPage, filteredRows.length)
-                  }}
-                  of {{ filteredRows.length }}
+                  {{ records.from || 0 }}-{{ records.to || 0 }} of {{ records.total || 0 }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="pagination.page"
-                :max="props.pagesNumber"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -175,6 +183,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -211,89 +220,133 @@
       :mode="pdsModalMode"
       :record-id="pdsModalRecordId"
       @switch-to-edit="switchToEdit"
-      @save="handleSaveRecord"
+      @save="() => {}"
     />
   </div>
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, onMounted, watch } from 'vue'
 import { useQuasar } from 'quasar'
-import { pdsDummyData } from '@/dummy/pdsData.js'
+// import { pdsDummyData } from '@/dummy/pdsData.js'
 import PdsFormPage from '@/pages/pds/PdsFormPage.vue'
+import pdsService from '@/services/pdsService'
 
 const $q = useQuasar()
 
 const searchQuery = ref('')
-const selectedStatus = ref('All')
+const loading = ref(false)
+// const selectedStatus = ref('All')
 
-const statusOptions = [
-  { label: 'All Statuses', value: 'All' },
-  { label: 'Permanent', value: 'Permanent' },
-  { label: 'Casual', value: 'Casual' },
-  { label: 'Co-terminous', value: 'Co-terminous' },
-  { label: 'Job Order', value: 'Job Order' },
-  { label: 'Elective', value: 'Elective' },
-]
+const records = ref({ data: [], from: 0, to: 0, total: 0, last_page: 1 })
 
 const pagination = ref({
-  sortBy: 'controlNo',
+  sortBy: 'control_no',
   descending: false,
   page: 1,
-  rowsPerPage: 5,
+  rowsPerPage: 10,
+  rowsNumber: 0,
+})
+
+async function fetchRecords() {
+  loading.value = true
+  try {
+    const params = {
+      page: pagination.value.page,
+      per_page: pagination.value.rowsPerPage,
+      search: searchQuery.value || undefined,
+    }
+    const response = await pdsService.list(params)
+    records.value = response.data
+
+    pagination.value.page = response.data.current_page
+    pagination.value.rowsPerPage = response.data.per_page
+    pagination.value.rowsNumber = response.data.total
+  } catch (error) {
+    console.error('Failed to fetch PDS records:', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+function onRequest(props) {
+  const { page, rowsPerPage, sortBy, descending } = props.pagination
+  pagination.value.page = page
+  pagination.value.rowsPerPage = rowsPerPage
+  pagination.value.sortBy = sortBy
+  pagination.value.descending = descending
+  fetchRecords()
+}
+
+onMounted(() => {
+  fetchRecords()
+})
+
+let searchTimeout = null
+watch(searchQuery, () => {
+  clearTimeout(searchTimeout)
+  searchTimeout = setTimeout(() => {
+    pagination.value.page = 1
+    fetchRecords()
+  }, 400)
 })
 
 const columns = [
   {
-    name: 'controlNo',
+    name: 'control_no',
     required: true,
     label: 'Control No.',
-    align: 'left',
-    field: 'controlNo',
+    align: 'center',
+    field: 'control_no',
     sortable: true,
     style: 'width: 160px',
-    headerStyle: 'width: 160px',
+    headerStyle: 'width: 160px  ',
   },
   {
     name: 'name',
     required: true,
     label: 'Name',
     align: 'left',
-    field: 'name',
+    field: (row) => {
+      const firstMiddle = [row?.firstname, row?.middlename].filter(Boolean).join(' ')
+
+      return [row?.surname, firstMiddle].filter(Boolean).join(', ')
+    },
     sortable: true,
   },
   {
     name: 'actions',
     required: true,
     label: 'Actions',
-    align: 'right',
+    align: 'center',
     field: 'actions',
     style: 'width: 140px',
     headerStyle: 'width: 140px',
   },
 ]
 
+// const records = ref([...pdsDummyData])
+
 // PDS records from dummy data
-const records = ref([...pdsDummyData])
 
 // Filtered Records based on search query & status filter
-const filteredRows = computed(() => {
-  return records.value.filter((row) => {
-    const matchesStatus = selectedStatus.value === 'All' || row.status === selectedStatus.value
+// const filteredRows = computed(() => {
+//   return records.value.filter((row) => {
+//     const matchesStatus = selectedStatus.value === 'All' || row.status === selectedStatus.value
 
-    if (!matchesStatus) return false
+//     if (!matchesStatus) return false
 
-    if (!searchQuery.value) return true
+//     if (!searchQuery.value) return true
 
-    const query = searchQuery.value.toLowerCase().trim()
-    return (
-      row.controlNo.toLowerCase().includes(query) ||
-      row.name.toLowerCase().includes(query) ||
-      (row.position && row.position.toLowerCase().includes(query)) ||
-      (row.department && row.department.toLowerCase().includes(query))
-    )
-  })
-})
+//     const query = searchQuery.value.toLowerCase().trim()
+//     return (
+//       row.controlNo.toLowerCase().includes(query) ||
+//       row.name.toLowerCase().includes(query) ||
+//       (row.position && row.position.toLowerCase().includes(query)) ||
+//       (row.department && row.department.toLowerCase().includes(query))
+//     )
+//   })
+// })
 
 // Dialog States
 const deleteDialog = ref(false)
@@ -348,40 +401,40 @@ function switchToEdit() {
   pdsModalMode.value = 'edit'
 }
 
-function handleSaveRecord(savedData) {
-  const newId = records.value.length ? Math.max(...records.value.map((r) => r.id || 0)) + 1 : 1
-  const newControlNo = String(newId).padStart(6, '0')
-  const fullName =
-    savedData.name ||
-    [
-      savedData.personalInfo?.lastname,
-      [savedData.personalInfo?.firstname, savedData.personalInfo?.middlename]
-        .filter(Boolean)
-        .join(' '),
-    ]
-      .filter(Boolean)
-      .join(', ') ||
-    'NEW EMPLOYEE'
+// function handleSaveRecord(savedData) {
+//   const newId = records.value.length ? Math.max(...records.value.map((r) => r.id || 0)) + 1 : 1
+//   const newControlNo = String(newId).padStart(6, '0')
+//   const fullName =
+//     savedData.name ||
+//     [
+//       savedData.personalInfo?.lastname,
+//       [savedData.personalInfo?.firstname, savedData.personalInfo?.middlename]
+//         .filter(Boolean)
+//         .join(' '),
+//     ]
+//       .filter(Boolean)
+//       .join(', ') ||
+//     'NEW EMPLOYEE'
 
-  const newEntry = {
-    id: newId,
-    controlNo: savedData.controlNo || newControlNo,
-    name: fullName.toUpperCase(),
-    position:
-      savedData.position || savedData.workExperience?.[0]?.positionTitle || 'Administrative Aide',
-    department:
-      savedData.department ||
-      savedData.workExperience?.[0]?.department ||
-      'General Services Office',
-    status: savedData.status || 'Permanent',
-    email: savedData.personalInfo?.emailAddress || '',
-    contact: savedData.personalInfo?.cellphoneNumber || '',
-    updatedAt: new Date().toISOString().split('T')[0],
-    ...savedData,
-  }
+//   const newEntry = {
+//     id: newId,
+//     controlNo: savedData.controlNo || newControlNo,
+//     name: fullName.toUpperCase(),
+//     position:
+//       savedData.position || savedData.workExperience?.[0]?.positionTitle || 'Administrative Aide',
+//     department:
+//       savedData.department ||
+//       savedData.workExperience?.[0]?.department ||
+//       'General Services Office',
+//     status: savedData.status || 'Permanent',
+//     email: savedData.personalInfo?.emailAddress || '',
+//     contact: savedData.personalInfo?.cellphoneNumber || '',
+//     updatedAt: new Date().toISOString().split('T')[0],
+//     ...savedData,
+//   }
 
-  records.value.unshift(newEntry)
-}
+//   records.value.unshift(newEntry)
+// }
 
 function confirmDelete(row) {
   recordToDelete.value = row
@@ -401,15 +454,15 @@ function executeDelete() {
   recordToDelete.value = null
 }
 
-function refreshData() {
-  searchQuery.value = ''
-  selectedStatus.value = 'All'
-  $q.notify({
-    type: 'info',
-    message: 'Table refreshed',
-    position: 'top',
-  })
-}
+// function refreshData() {
+//   searchQuery.value = ''
+//   selectedStatus.value = 'All'
+//   $q.notify({
+//     type: 'info',
+//     message: 'Table refreshed',
+//     position: 'top',
+//   })
+// }
 </script>
 
 <style scoped>
@@ -418,13 +471,13 @@ function refreshData() {
 }
 
 .create-btn {
-  border-radius: 8px;
+  border-radius: 4px;
   font-weight: 600;
   padding: 8px 16px;
 }
 
 .search-input :deep(.q-field__control) {
-  border-radius: 8px;
+  /* border-radius: 8px; */
 }
 
 .rows-per-page-select {
@@ -434,7 +487,7 @@ function refreshData() {
 .rows-per-page-select :deep(.q-field__control) {
   min-height: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: 4px;
   background: #f8fafc;
   padding: 0 4px 0 10px;
 }
@@ -455,7 +508,7 @@ function refreshData() {
   min-width: 36px;
   height: 36px;
   min-height: 36px;
-  border-radius: 8px !important;
+  border-radius: 4px !important;
   font-size: 13px;
   font-weight: 600;
   border: 1px solid #e2e8f0;

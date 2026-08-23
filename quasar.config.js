@@ -50,7 +50,10 @@ export default defineConfig((/* ctx */) => {
       // minify: false,
       // distDir
 
-      // extendViteConf (viteConf) {},
+      extendViteConf(viteConf) {
+        viteConf.envDir = process.cwd()
+        viteConf.envPrefix = 'APP_'
+      },
       // viteVuePluginOptions: {},
 
       vitePlugins: [
