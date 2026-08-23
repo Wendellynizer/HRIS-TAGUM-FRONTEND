@@ -3,7 +3,7 @@
     <!-- Header -->
     <div class="row items-center justify-between q-mb-md">
       <div>
-        <div class="text-h5 text-weight-bold text-dark">Personal Data Sheet</div>
+        <div class="text-h5 text-weight-bold text-dark">Personal Data Sheet Records</div>
         <!-- <div class="text-caption text-grey-7">
           Civil Service Form No. 212 (Revised 2017) Employee Records
         </div> -->
@@ -240,7 +240,7 @@ const pagination = ref({
   sortBy: 'controlNo',
   descending: false,
   page: 1,
-  rowsPerPage: 10,
+  rowsPerPage: 5,
 })
 
 const columns = [
