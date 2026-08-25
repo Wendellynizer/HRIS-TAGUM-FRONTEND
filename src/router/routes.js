@@ -11,9 +11,8 @@ const routes = [
         props: { mode: 'view' },
       },
       {
-        path: 'pds/:id/edit',
-        component: () => import('@/pages/pds/PdsFormPage.vue'),
-        props: { mode: 'edit' },
+        path: 'employee-profiles',
+        component: () => import('@/pages/employee/EmployeeProfilePage.vue'),
       },
     ],
   },
