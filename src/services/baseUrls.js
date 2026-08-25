@@ -5,6 +5,7 @@
 
 const BASEURL = {
   PDS: '/pds',
+  EMPLOYEE_PROFILE: '/employee-profile',
 }
 
 export default BASEURL

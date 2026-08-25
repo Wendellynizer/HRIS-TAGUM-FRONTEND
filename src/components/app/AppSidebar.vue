@@ -90,7 +90,7 @@ const menuItems = [
   {
     label: 'Employees',
     icon: 'group',
-    to: '/employees',
+    to: '/employee-profiles',
   },
   //   {
   //     label: 'Appointment Processing Checklist',
