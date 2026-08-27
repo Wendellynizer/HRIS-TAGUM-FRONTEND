@@ -8,7 +8,7 @@
 
         <div class="q-ml-sm">
           <div class="text-subtitle1 text-weight-bold">HRIS</div>
-          <div class="text-caption text-grey-6">Human Resources</div>
+          <div class="text-caption text-grey-6">Human Resources (Logo Here)</div>
         </div>
       </div>
     </div>
@@ -88,7 +88,7 @@ const menuItems = [
     to: '/pds',
   },
   {
-    label: 'Employees',
+    label: 'Employee Profiles',
     icon: 'group',
     to: '/employee-profiles',
   },

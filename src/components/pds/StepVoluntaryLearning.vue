@@ -1,6 +1,6 @@
 <template>
-  <div class="step-voluntary-learning q-gutter-y-lg">
-    <!-- Voluntary Work -->
+  <div v-if="modelValue" class="step-voluntary-learning q-gutter-y-lg">
+    <!-- Voluntary Work (NGO) -->
     <q-card class="card" flat bordered>
       <q-card-section class="row items-center justify-between q-py-sm">
         <div class="text-subtitle1 text-weight-bold text-uppercase">Voluntary Work</div>
@@ -10,24 +10,22 @@
           outline
           dense
           color="primary"
-          icon="add"
           label="ADD"
-          class="q-px-sm"
-          @click="showAddVolDialog = true"
+          class="q-px-md"
+          @click="volDialog.open"
         />
       </q-card-section>
       <q-separator />
       <q-table
         flat
-        :rows="modelValue.voluntaryWork || []"
+        :rows="modelValue.ngo || []"
         :columns="volColumns"
-        row-key="id"
+        row-key="org_name"
         hide-pagination
         no-data-label="NO DATA AVAILABLE"
       >
         <template #no-data="{ message }">
           <div class="full-width row flex-center q-gutter-sm text-grey-7 q-py-md">
-            <q-icon size="2em" name="warning" color="warning" />
             <span>{{ message }}</span>
           </div>
         </template>
@@ -40,14 +38,14 @@
               dense
               icon="delete"
               color="negative"
-              @click="removeVol(cellProps.rowIndex)"
+              @click="volDialog.removeItem(cellProps.rowIndex)"
             />
           </q-td>
         </template>
       </q-table>
     </q-card>
 
-    <!-- Learning & Development -->
+    <!-- Learning & Development (Trainings) -->
     <q-card class="card" flat bordered>
       <q-card-section class="row items-center justify-between q-py-sm">
         <div class="text-subtitle1 text-weight-bold text-uppercase">
@@ -59,24 +57,22 @@
           outline
           dense
           color="primary"
-          icon="add"
           label="ADD"
-          class="q-px-sm"
-          @click="showAddLdDialog = true"
+          class="q-px-md"
+          @click="ldDialog.open"
         />
       </q-card-section>
       <q-separator />
       <q-table
         flat
-        :rows="modelValue.learningDevelopment || []"
+        :rows="modelValue.trainings || []"
         :columns="ldColumns"
-        row-key="id"
+        row-key="training_name"
         hide-pagination
         no-data-label="NO DATA AVAILABLE"
       >
         <template #no-data="{ message }">
           <div class="full-width row flex-center q-gutter-sm text-grey-7 q-py-md">
-            <q-icon size="2em" name="warning" color="warning" />
             <span>{{ message }}</span>
           </div>
         </template>
@@ -89,66 +85,354 @@
               dense
               icon="delete"
               color="negative"
-              @click="removeLd(cellProps.rowIndex)"
+              @click="ldDialog.removeItem(cellProps.rowIndex)"
             />
           </q-td>
         </template>
       </q-table>
     </q-card>
 
+    <!-- Skills, Distinctions, Memberships Row -->
+    <div class="row q-col-gutter-md">
+      <!-- Special Skills and Hobbies -->
+      <div class="col-12 col-md-4">
+        <q-card class="card full-height" flat bordered>
+          <q-card-section class="row items-center justify-between q-py-sm">
+            <div class="text-subtitle2 text-weight-bold">SPECIAL SKILLS AND HOBBIES</div>
+            <q-btn
+              v-if="!readonly"
+              unelevated
+              outline
+              dense
+              color="primary"
+              label="ADD"
+              class="q-px-sm"
+              @click="skillDialog.open"
+            />
+          </q-card-section>
+          <q-separator />
+          <q-table
+            flat
+            :rows="modelValue.skills_list || []"
+            :columns="skillColumns"
+            row-key="skill_name"
+            hide-pagination
+            no-data-label="NO DATA AVAILABLE"
+          >
+            <template #no-data="{ message }">
+              <div class="full-width row flex-center q-gutter-sm text-grey-7 q-py-md">
+                <span>{{ message }}</span>
+              </div>
+            </template>
+            <template #body-cell-actions="cellProps">
+              <q-td :props="cellProps" class="text-right">
+                <q-btn
+                  v-if="!readonly"
+                  flat
+                  round
+                  dense
+                  icon="delete"
+                  color="negative"
+                  @click="skillDialog.removeItem(cellProps.rowIndex)"
+                />
+              </q-td>
+            </template>
+          </q-table>
+        </q-card>
+      </div>
+
+      <!-- Non-Academic Distinctions -->
+      <div class="col-12 col-md-4">
+        <q-card class="card full-height" flat bordered>
+          <q-card-section class="row items-center justify-between q-py-sm">
+            <div class="text-subtitle2 text-weight-bold">NON-ACADEMIC DISTINCTIONS</div>
+            <q-btn
+              v-if="!readonly"
+              unelevated
+              outline
+              dense
+              color="primary"
+              label="ADD"
+              class="q-px-sm"
+              @click="distDialog.open"
+            />
+          </q-card-section>
+          <q-separator />
+          <q-table
+            flat
+            :rows="modelValue.non_academic || []"
+            :columns="distColumns"
+            row-key="non_academic_name"
+            hide-pagination
+            no-data-label="NO DATA AVAILABLE"
+          >
+            <template #no-data="{ message }">
+              <div class="full-width row flex-center q-gutter-sm text-grey-7 q-py-md">
+                <span>{{ message }}</span>
+              </div>
+            </template>
+            <template #body-cell-actions="cellProps">
+              <q-td :props="cellProps" class="text-right">
+                <q-btn
+                  v-if="!readonly"
+                  flat
+                  round
+                  dense
+                  icon="delete"
+                  color="negative"
+                  @click="distDialog.removeItem(cellProps.rowIndex)"
+                />
+              </q-td>
+            </template>
+          </q-table>
+        </q-card>
+      </div>
+
+      <!-- Membership in Association -->
+      <div class="col-12 col-md-4">
+        <q-card class="card full-height" flat bordered>
+          <q-card-section class="row items-center justify-between q-py-sm">
+            <div class="text-subtitle2 text-weight-bold">MEMBERSHIP IN ASSOCIATION</div>
+            <q-btn
+              v-if="!readonly"
+              unelevated
+              outline
+              dense
+              color="primary"
+              label="ADD"
+              class="q-px-sm"
+              @click="memberDialog.open"
+            />
+          </q-card-section>
+          <q-separator />
+          <q-table
+            flat
+            :rows="modelValue.organization || []"
+            :columns="memberColumns"
+            row-key="org_name"
+            hide-pagination
+            no-data-label="NO DATA AVAILABLE"
+          >
+            <template #no-data="{ message }">
+              <div class="full-width row flex-center q-gutter-sm text-grey-7 q-py-md">
+                <span>{{ message }}</span>
+              </div>
+            </template>
+            <template #body-cell-actions="cellProps">
+              <q-td :props="cellProps" class="text-right">
+                <q-btn
+                  v-if="!readonly"
+                  flat
+                  round
+                  dense
+                  icon="delete"
+                  color="negative"
+                  @click="memberDialog.removeItem(cellProps.rowIndex)"
+                />
+              </q-td>
+            </template>
+          </q-table>
+        </q-card>
+      </div>
+    </div>
+
     <!-- Add Voluntary Dialog -->
-    <q-dialog v-model="showAddVolDialog">
-      <q-card style="min-width: 450px">
+    <q-dialog persistent v-model="volDialog.isOpen">
+      <q-card style="min-width: 500px">
         <q-card-section class="row items-center justify-between">
           <div class="text-h6">Add Voluntary Work</div>
           <q-btn v-close-popup icon="close" flat round dense />
         </q-card-section>
-        <q-card-section class="q-gutter-y-sm">
-          <q-input v-model="newVol.orgName" label="Name & Address of Organization" outlined dense />
-          <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="newVol.from" label="From" outlined dense /></div>
-            <div class="col-6"><q-input v-model="newVol.to" label="To" outlined dense /></div>
+
+        <q-separator />
+
+        <q-card-section class="row q-col-gutter-sm">
+          <div class="col-12">
+            <q-input
+              v-model="volDialog.form.org_name"
+              label="Name & Address of Organization"
+              outlined
+              dense
+            />
           </div>
-          <q-input v-model="newVol.hours" label="Number of Hours" outlined dense />
-          <q-input v-model="newVol.position" label="Position / Nature of Work" outlined dense />
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="volDialog.form.date_from"
+              type="date"
+              label="Date From"
+              outlined
+              dense
+            />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input v-model="volDialog.form.date_to" type="date" label="Date To" outlined dense />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model.number="volDialog.form.no_hours"
+              type="number"
+              label="Number of Hours"
+              outlined
+              dense
+            />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="volDialog.form.org_position"
+              label="Position / Nature of Work"
+              outlined
+              dense
+            />
+          </div>
         </q-card-section>
+
         <q-card-actions align="right">
           <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="addVol" />
+          <q-btn unelevated color="primary" label="Add" @click="volDialog.addItem" />
         </q-card-actions>
       </q-card>
     </q-dialog>
 
     <!-- Add L&D Dialog -->
-    <q-dialog v-model="showAddLdDialog">
-      <q-card style="min-width: 450px">
+    <q-dialog persistent v-model="ldDialog.isOpen">
+      <q-card style="min-width: 500px">
         <q-card-section class="row items-center justify-between">
           <div class="text-h6">Add Learning & Development</div>
           <q-btn v-close-popup icon="close" flat round dense />
         </q-card-section>
-        <q-card-section class="q-gutter-y-sm">
-          <q-input
-            v-model="newLd.title"
-            label="Title of Learning / Training Program"
-            outlined
-            dense
-          />
-          <div class="row q-col-gutter-sm">
-            <div class="col-6"><q-input v-model="newLd.from" label="From" outlined dense /></div>
-            <div class="col-6"><q-input v-model="newLd.to" label="To" outlined dense /></div>
+
+        <q-separator />
+
+        <q-card-section class="row q-col-gutter-sm">
+          <div class="col-12">
+            <q-input
+              v-model="ldDialog.form.training_name"
+              label="Title of Learning / Training Program"
+              outlined
+              dense
+            />
           </div>
-          <q-input v-model="newLd.hours" label="Number of Hours" outlined dense />
-          <q-input
-            v-model="newLd.type"
-            label="Type of LD (Managerial/Supervisory/Technical/etc)"
-            outlined
-            dense
-          />
-          <q-input v-model="newLd.conductedBy" label="Conducted / Sponsored By" outlined dense />
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="ldDialog.form.date_from"
+              type="date"
+              label="Date From"
+              outlined
+              dense
+            />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input v-model="ldDialog.form.date_to" type="date" label="Date To" outlined dense />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model.number="ldDialog.form.num_hours"
+              type="number"
+              label="Number of Hours"
+              outlined
+              dense
+            />
+          </div>
+          <div class="col-12 col-sm-6">
+            <q-input
+              v-model="ldDialog.form.type"
+              label="Type of LD (Managerial/Supervisory/Technical/etc)"
+              outlined
+              dense
+            />
+          </div>
+          <div class="col-12">
+            <q-input
+              v-model="ldDialog.form.conductor"
+              label="Conducted / Sponsored By"
+              outlined
+              dense
+            />
+          </div>
         </q-card-section>
+
         <q-card-actions align="right">
           <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="addLd" />
+          <q-btn unelevated color="primary" label="Add" @click="ldDialog.addItem" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Add Skill Dialog -->
+    <q-dialog persistent v-model="skillDialog.isOpen">
+      <q-card style="min-width: 450px">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-h6">Add Skill / Hobby</div>
+          <q-btn v-close-popup icon="close" flat round dense />
+        </q-card-section>
+
+        <q-separator />
+
+        <q-card-section class="row q-col-gutter-sm">
+          <div class="col-12">
+            <q-input v-model="skillDialog.form.skill_name" label="Skill / Hobby" outlined dense />
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+          <q-btn unelevated color="primary" label="Add" @click="skillDialog.addItem" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Add Dist Dialog -->
+    <q-dialog persistent v-model="distDialog.isOpen">
+      <q-card style="min-width: 450px">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-h6">Add Distinction</div>
+          <q-btn v-close-popup icon="close" flat round dense />
+        </q-card-section>
+
+        <q-separator />
+
+        <q-card-section class="row q-col-gutter-sm">
+          <div class="col-12">
+            <q-input
+              v-model="distDialog.form.non_academic_name"
+              label="Non-Academic Distinction"
+              outlined
+              dense
+            />
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+          <q-btn unelevated color="primary" label="Add" @click="distDialog.addItem" />
+        </q-card-actions>
+      </q-card>
+    </q-dialog>
+
+    <!-- Add Member Dialog -->
+    <q-dialog persistent v-model="memberDialog.isOpen">
+      <q-card style="min-width: 450px">
+        <q-card-section class="row items-center justify-between">
+          <div class="text-h6">Add Membership</div>
+          <q-btn v-close-popup icon="close" flat round dense />
+        </q-card-section>
+
+        <q-separator />
+
+        <q-card-section class="row q-col-gutter-sm">
+          <div class="col-12">
+            <q-input
+              v-model="memberDialog.form.org_name"
+              label="Membership in Organization"
+              outlined
+              dense
+            />
+          </div>
+        </q-card-section>
+
+        <q-card-actions align="right">
+          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+          <q-btn unelevated color="primary" label="Add" @click="memberDialog.addItem" />
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -156,7 +440,14 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { useTableDialog } from '@/composables/useTableDialog'
+import {
+  distColumns,
+  ldColumns,
+  memberColumns,
+  skillColumns,
+  volColumns,
+} from '@/constants/columns'
 
 const props = defineProps({
   modelValue: {
@@ -169,50 +460,36 @@ const props = defineProps({
   },
 })
 
-const showAddVolDialog = ref(false)
-const showAddLdDialog = ref(false)
+const volDialog = useTableDialog(
+  () => ({ org_name: '', date_from: '', date_to: '', no_hours: 0, org_position: '' }),
+  () => (props.modelValue.ngo ||= []),
+)
 
-const newVol = ref({ orgName: '', from: '', to: '', hours: '', position: '' })
-const newLd = ref({ title: '', from: '', to: '', hours: '', type: '', conductedBy: '' })
+const ldDialog = useTableDialog(
+  () => ({
+    training_name: '',
+    date_from: '',
+    date_to: '',
+    num_hours: 0,
+    type: '',
+    conductor: '',
+    dates: '',
+  }),
+  () => (props.modelValue.trainings ||= []),
+)
 
-const volColumns = [
-  { name: 'orgName', label: 'NAME & ADDRESS OF ORGANIZATION', align: 'left', field: 'orgName' },
-  { name: 'from', label: 'FROM', align: 'left', field: 'from' },
-  { name: 'to', label: 'TO', align: 'left', field: 'to' },
-  { name: 'hours', label: 'NUMBER OF HOURS', align: 'left', field: 'hours' },
-  { name: 'position', label: 'POSITION', align: 'left', field: 'position' },
-  { name: 'actions', label: 'ACTIONS', align: 'right', field: 'actions' },
-]
+const skillDialog = useTableDialog(
+  () => ({ skill_name: '' }),
+  () => (props.modelValue.skills_list ||= []),
+)
 
-const ldColumns = [
-  { name: 'title', label: 'TITLE', align: 'left', field: 'title' },
-  { name: 'from', label: 'FROM', align: 'left', field: 'from' },
-  { name: 'to', label: 'TO', align: 'left', field: 'to' },
-  { name: 'hours', label: 'NUMBER OF HOURS', align: 'left', field: 'hours' },
-  { name: 'type', label: 'TYPE', align: 'left', field: 'type' },
-  { name: 'conductedBy', label: 'CONDUCTED / SPONSORED BY', align: 'left', field: 'conductedBy' },
-  { name: 'actions', label: 'ACTIONS', align: 'right', field: 'actions' },
-]
+const distDialog = useTableDialog(
+  () => ({ non_academic_name: '' }),
+  () => (props.modelValue.non_academic ||= []),
+)
 
-function addVol() {
-  if (!props.modelValue.voluntaryWork) props.modelValue.voluntaryWork = []
-  props.modelValue.voluntaryWork.push({ ...newVol.value, id: Date.now() })
-  newVol.value = { orgName: '', from: '', to: '', hours: '', position: '' }
-  showAddVolDialog.value = false
-}
-
-function removeVol(index) {
-  props.modelValue.voluntaryWork.splice(index, 1)
-}
-
-function addLd() {
-  if (!props.modelValue.learningDevelopment) props.modelValue.learningDevelopment = []
-  props.modelValue.learningDevelopment.push({ ...newLd.value, id: Date.now() })
-  newLd.value = { title: '', from: '', to: '', hours: '', type: '', conductedBy: '' }
-  showAddLdDialog.value = false
-}
-
-function removeLd(index) {
-  props.modelValue.learningDevelopment.splice(index, 1)
-}
+const memberDialog = useTableDialog(
+  () => ({ org_name: '' }),
+  () => (props.modelValue.organization ||= []),
+)
 </script>

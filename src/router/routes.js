@@ -4,7 +4,7 @@ const routes = [
     component: () => import('@/layouts/MainLayout.vue'),
     children: [
       { path: '', component: () => import('@/pages/dashboard/DashboardPage.vue') },
-      { path: 'pds', component: () => import('@/pages/pds/PersonalDataSheet.vue') },
+      { path: 'pds', component: () => import('@/pages/pds/PersonalDataSheetPage.vue') },
       {
         path: 'pds/:id',
         component: () => import('@/pages/pds/PdsFormPage.vue'),

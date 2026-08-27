@@ -6,6 +6,18 @@
 const BASEURL = {
   PDS: '/pds',
   EMPLOYEE_PROFILE: '/employee-profile',
+  LOOKUP: {
+    REGION: '/lookups/regions',
+    PROVINCE: '/lookups/provinces',
+    MUNICIPALITY: '/lookups/municipalities',
+    BARANGAY: '/lookups/barangays',
+
+    EDUCATION: '/lookups/educations',
+    CIVIL_SERVICE: '/lookups/civil-services',
+    BRANCH: '/lookups/branches',
+    OFFICE: '/lookups/offices',
+    SALARY_GRADE: '/lookups/salaries',
+  },
 }
 
 export default BASEURL

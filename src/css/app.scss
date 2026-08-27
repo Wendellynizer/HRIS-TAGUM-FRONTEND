@@ -58,3 +58,13 @@ body {
   overflow: hidden;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
 }
+
+.upper-field {
+  text-transform: uppercase;
+
+  input:not([type='date']),
+  .q-field__native:not([type='date']),
+  .q-field__input:not([type='date']) {
+    text-transform: uppercase;
+  }
+}

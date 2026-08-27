@@ -4,17 +4,16 @@
     <div class="row items-center justify-between q-mb-md">
       <div>
         <div class="text-h5 text-weight-bold text-dark">Personal Data Sheet Records</div>
-        <!-- <div class="text-caption text-grey-7">
-          Civil Service Form No. 212 (Revised 2017) Employee Records
-        </div> -->
       </div>
       <div class="row q-gutter-sm">
         <q-btn
+          push
           unelevated
           color="primary"
           icon="add"
           label="New Record"
           class="create-btn"
+          size="sm"
           @click="openAddDialog"
         />
       </div>
@@ -39,21 +38,6 @@
               </template>
             </q-input>
           </div>
-
-          <!-- <div class="col-12 col-sm-6 col-md-auto row items-center q-gutter-sm justify-end">
-            <q-select
-              v-model="selectedStatus"
-              :options="statusOptions"
-              outlined
-              dense
-              emit-value
-              map-options
-              style="min-width: 140px"
-            />
-            <q-btn flat round dense icon="refresh" color="grey-7" @click="refreshData">
-              <q-tooltip>Refresh List</q-tooltip>
-            </q-btn>
-          </div> -->
         </div>
       </q-card-section>
 
@@ -62,7 +46,7 @@
         <q-table
           flat
           :rows="records.data || []"
-          :columns="columns"
+          :columns="PDS_LIST_COLUMNS"
           row-key="id"
           v-model:pagination="pagination"
           :loading="loading"
@@ -92,15 +76,12 @@
                 </q-avatar>
                 <div>
                   <div class="text-weight-bold text-dark text-uppercase">{{ props.value }}</div>
-                  <!-- <div class="text-caption text-grey-6">
-                    {{ props.row.position }} • {{ props.row.department }}
-                  </div> -->
                 </div>
               </div>
             </q-td>
           </template>
 
-          <!-- Status Slot (if needed in row) -->
+          <!-- Status Slot -->
           <template #body-cell-status="props">
             <q-td :props="props">
               <q-badge
@@ -160,15 +141,11 @@
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="
-                    () => {
-                      pagination.page = 1
-                      fetchRecords()
-                    }
-                  "
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ records.from || 0 }}-{{ records.to || 0 }} of {{ records.total || 0 }}
+                  {{ records.from || 0 }}-{{ records.to || 0 }} of
+                  {{ records.total || 0 }}
                 </span>
               </div>
 
@@ -201,9 +178,17 @@
 
         <q-card-section class="q-pt-sm text-body2 text-grey-8">
           Are you sure you want to delete the PDS record for
-          <strong class="text-dark">{{ recordToDelete?.name }}</strong>
+          <strong class="text-dark">{{
+            recordToDelete?.name ||
+            [
+              recordToDelete?.surname,
+              [recordToDelete?.firstname, recordToDelete?.middlename].filter(Boolean).join(' '),
+            ]
+              .filter(Boolean)
+              .join(', ')
+          }}</strong>
           (Control No:
-          <span class="font-mono text-weight-bold">{{ recordToDelete?.controlNo }}</span
+          <span class="font-mono text-weight-bold">{{ recordToDelete?.control_no }}</span
           >)? This action cannot be undone.
         </q-card-section>
 
@@ -215,147 +200,28 @@
     </q-dialog>
 
     <!-- PDS Multi-Step Form Modal -->
-    <PdsFormPage
-      v-model="pdsModalOpen"
-      :mode="pdsModalMode"
-      :record-id="pdsModalRecordId"
-      @switch-to-edit="switchToEdit"
-      @save="() => {}"
-    />
+    <PdsFormPage @save="fetchRecords" />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref } from 'vue'
 import { useQuasar } from 'quasar'
-// import { pdsDummyData } from '@/dummy/pdsData.js'
-import PdsFormPage from '@/pages/pds/PdsFormPage.vue'
+import { usePdsStore } from '@/stores/pdsStore'
 import pdsService from '@/services/pdsService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import PdsFormPage from '@/pages/pds/PdsFormPage.vue'
+import { PDS_LIST_COLUMNS } from '@/constants/columns'
 
 const $q = useQuasar()
+const pdsStore = usePdsStore()
 
-const searchQuery = ref('')
-const loading = ref(false)
-// const selectedStatus = ref('All')
-
-const records = ref({ data: [], from: 0, to: 0, total: 0, last_page: 1 })
-
-const pagination = ref({
-  sortBy: 'control_no',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-  rowsNumber: 0,
-})
-
-async function fetchRecords() {
-  loading.value = true
-  try {
-    const params = {
-      page: pagination.value.page,
-      per_page: pagination.value.rowsPerPage,
-      search: searchQuery.value || undefined,
-    }
-    const response = await pdsService.list(params)
-    records.value = response.data
-
-    pagination.value.page = response.data.current_page
-    pagination.value.rowsPerPage = response.data.per_page
-    pagination.value.rowsNumber = response.data.total
-  } catch (error) {
-    console.error('Failed to fetch PDS records:', error)
-  } finally {
-    loading.value = false
-  }
-}
-
-function onRequest(props) {
-  const { page, rowsPerPage, sortBy, descending } = props.pagination
-  pagination.value.page = page
-  pagination.value.rowsPerPage = rowsPerPage
-  pagination.value.sortBy = sortBy
-  pagination.value.descending = descending
-  fetchRecords()
-}
-
-onMounted(() => {
-  fetchRecords()
-})
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    pagination.value.page = 1
-    fetchRecords()
-  }, 400)
-})
-
-const columns = [
-  {
-    name: 'control_no',
-    required: true,
-    label: 'Control No.',
-    align: 'center',
-    field: 'control_no',
-    sortable: true,
-    style: 'width: 160px',
-    headerStyle: 'width: 160px  ',
-  },
-  {
-    name: 'name',
-    required: true,
-    label: 'Name',
-    align: 'left',
-    field: (row) => {
-      const firstMiddle = [row?.firstname, row?.middlename].filter(Boolean).join(' ')
-
-      return [row?.surname, firstMiddle].filter(Boolean).join(', ')
-    },
-    sortable: true,
-  },
-  {
-    name: 'actions',
-    required: true,
-    label: 'Actions',
-    align: 'center',
-    field: 'actions',
-    style: 'width: 140px',
-    headerStyle: 'width: 140px',
-  },
-]
-
-// const records = ref([...pdsDummyData])
-
-// PDS records from dummy data
-
-// Filtered Records based on search query & status filter
-// const filteredRows = computed(() => {
-//   return records.value.filter((row) => {
-//     const matchesStatus = selectedStatus.value === 'All' || row.status === selectedStatus.value
-
-//     if (!matchesStatus) return false
-
-//     if (!searchQuery.value) return true
-
-//     const query = searchQuery.value.toLowerCase().trim()
-//     return (
-//       row.controlNo.toLowerCase().includes(query) ||
-//       row.name.toLowerCase().includes(query) ||
-//       (row.position && row.position.toLowerCase().includes(query)) ||
-//       (row.department && row.department.toLowerCase().includes(query))
-//     )
-//   })
-// })
+const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
+  usePaginatedTable(pdsService.list)
 
 // Dialog States
 const deleteDialog = ref(false)
 const recordToDelete = ref(null)
-
-// PDS Modal State
-const pdsModalOpen = ref(false)
-const pdsModalMode = ref('view')
-const pdsModalRecordId = ref(null)
 
 function getInitials(name) {
   if (!name) return ''
@@ -380,89 +246,44 @@ function getStatusColor(status) {
 }
 
 function viewRecord(row) {
-  pdsModalRecordId.value = row.id
-  pdsModalMode.value = 'view'
-  pdsModalOpen.value = true
+  pdsStore.openViewDialog(row.id)
 }
 
 function openAddDialog() {
-  pdsModalRecordId.value = null
-  pdsModalMode.value = 'create'
-  pdsModalOpen.value = true
+  pdsStore.openCreateDialog()
 }
 
 function editRecord(row) {
-  pdsModalRecordId.value = row.id
-  pdsModalMode.value = 'edit'
-  pdsModalOpen.value = true
+  pdsStore.openEditDialog(row.id)
 }
-
-function switchToEdit() {
-  pdsModalMode.value = 'edit'
-}
-
-// function handleSaveRecord(savedData) {
-//   const newId = records.value.length ? Math.max(...records.value.map((r) => r.id || 0)) + 1 : 1
-//   const newControlNo = String(newId).padStart(6, '0')
-//   const fullName =
-//     savedData.name ||
-//     [
-//       savedData.personalInfo?.lastname,
-//       [savedData.personalInfo?.firstname, savedData.personalInfo?.middlename]
-//         .filter(Boolean)
-//         .join(' '),
-//     ]
-//       .filter(Boolean)
-//       .join(', ') ||
-//     'NEW EMPLOYEE'
-
-//   const newEntry = {
-//     id: newId,
-//     controlNo: savedData.controlNo || newControlNo,
-//     name: fullName.toUpperCase(),
-//     position:
-//       savedData.position || savedData.workExperience?.[0]?.positionTitle || 'Administrative Aide',
-//     department:
-//       savedData.department ||
-//       savedData.workExperience?.[0]?.department ||
-//       'General Services Office',
-//     status: savedData.status || 'Permanent',
-//     email: savedData.personalInfo?.emailAddress || '',
-//     contact: savedData.personalInfo?.cellphoneNumber || '',
-//     updatedAt: new Date().toISOString().split('T')[0],
-//     ...savedData,
-//   }
-
-//   records.value.unshift(newEntry)
-// }
 
 function confirmDelete(row) {
   recordToDelete.value = row
   deleteDialog.value = true
 }
 
-function executeDelete() {
+async function executeDelete() {
   if (recordToDelete.value) {
-    records.value = records.value.filter((r) => r.id !== recordToDelete.value.id)
-    $q.notify({
-      type: 'info',
-      message: 'PDS record deleted',
-      position: 'top',
-    })
+    try {
+      await pdsStore.deleteRecord(recordToDelete.value.id)
+      await fetchRecords()
+      $q.notify({
+        type: 'positive',
+        message: 'PDS record deleted successfully',
+        position: 'top',
+      })
+    } catch (error) {
+      console.error('Failed to delete PDS record:', error)
+      $q.notify({
+        type: 'negative',
+        message: error?.response?.data?.message || 'Failed to delete PDS record',
+        position: 'top',
+      })
+    }
   }
   deleteDialog.value = false
   recordToDelete.value = null
 }
-
-// function refreshData() {
-//   searchQuery.value = ''
-//   selectedStatus.value = 'All'
-//   $q.notify({
-//     type: 'info',
-//     message: 'Table refreshed',
-//     position: 'top',
-//   })
-// }
 </script>
 
 <style scoped>
