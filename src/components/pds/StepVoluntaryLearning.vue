@@ -239,208 +239,262 @@
     <!-- Add Voluntary Dialog -->
     <q-dialog persistent v-model="volDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">Add Voluntary Work</div>
-          <q-btn v-close-popup icon="close" flat round dense />
-        </q-card-section>
+        <q-form @submit="volDialog.addItem">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-h6">Add Voluntary Work</div>
+            <q-btn v-close-popup icon="close" flat round dense />
+          </q-card-section>
 
-        <q-separator />
+          <q-separator />
 
-        <q-card-section class="row q-col-gutter-sm">
-          <div class="col-12">
-            <q-input
-              v-model="volDialog.form.org_name"
-              label="Name & Address of Organization"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="volDialog.form.date_from"
-              type="date"
-              label="Date From"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input v-model="volDialog.form.date_to" type="date" label="Date To" outlined dense />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model.number="volDialog.form.no_hours"
-              type="number"
-              label="Number of Hours"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="volDialog.form.org_position"
-              label="Position / Nature of Work"
-              outlined
-              dense
-            />
-          </div>
-        </q-card-section>
+          <q-card-section class="row q-col-gutter-sm">
+            <div class="col-12">
+              <q-input
+                v-model="volDialog.form.org_name"
+                label="Name & Address of Organization"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="volDialog.form.date_from"
+                type="date"
+                label="Date From"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="volDialog.form.date_to"
+                type="date"
+                label="Date To"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
 
-        <q-card-actions align="right">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="volDialog.addItem" />
-        </q-card-actions>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model.number="volDialog.form.no_hours"
+                type="number"
+                label="Number of Hours"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="volDialog.form.org_position"
+                label="Position / Nature of Work"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+          </q-card-section>
+
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+            <q-btn unelevated color="primary" label="Add" type="submit" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
 
     <!-- Add L&D Dialog -->
     <q-dialog persistent v-model="ldDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">Add Learning & Development</div>
-          <q-btn v-close-popup icon="close" flat round dense />
-        </q-card-section>
+        <q-form @submit="ldDialog.addItem">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-h6">Add Learning & Development</div>
+            <q-btn v-close-popup icon="close" flat round dense />
+          </q-card-section>
 
-        <q-separator />
+          <q-separator />
 
-        <q-card-section class="row q-col-gutter-sm">
-          <div class="col-12">
-            <q-input
-              v-model="ldDialog.form.training_name"
-              label="Title of Learning / Training Program"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="ldDialog.form.date_from"
-              type="date"
-              label="Date From"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input v-model="ldDialog.form.date_to" type="date" label="Date To" outlined dense />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model.number="ldDialog.form.num_hours"
-              type="number"
-              label="Number of Hours"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12 col-sm-6">
-            <q-input
-              v-model="ldDialog.form.type"
-              label="Type of LD (Managerial/Supervisory/Technical/etc)"
-              outlined
-              dense
-            />
-          </div>
-          <div class="col-12">
-            <q-input
-              v-model="ldDialog.form.conductor"
-              label="Conducted / Sponsored By"
-              outlined
-              dense
-            />
-          </div>
-        </q-card-section>
+          <q-card-section class="row q-col-gutter-sm">
+            <div class="col-12">
+              <q-input
+                v-model="ldDialog.form.training_name"
+                label="Title of Learning / Training Program"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="ldDialog.form.date_from"
+                type="date"
+                label="Date From"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="ldDialog.form.date_to"
+                type="date"
+                label="Date To"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model.number="ldDialog.form.num_hours"
+                type="number"
+                label="Number of Hours"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12 col-sm-6">
+              <q-input
+                v-model="ldDialog.form.type"
+                label="Type of LD (Managerial/Supervisory/Technical/etc)"
+                outlined
+                dense
+              />
+            </div>
+            <div class="col-12">
+              <q-input
+                v-model="ldDialog.form.conductor"
+                label="Conducted / Sponsored By"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+          </q-card-section>
 
-        <q-card-actions align="right">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="ldDialog.addItem" />
-        </q-card-actions>
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+            <q-btn unelevated color="primary" label="Add" type="submit" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
 
     <!-- Add Skill Dialog -->
     <q-dialog persistent v-model="skillDialog.isOpen">
       <q-card style="min-width: 450px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">Add Skill / Hobby</div>
-          <q-btn v-close-popup icon="close" flat round dense />
-        </q-card-section>
+        <q-form @submit="skillDialog.addItem">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-h6">Add Skill / Hobby</div>
+            <q-btn v-close-popup icon="close" flat round dense />
+          </q-card-section>
 
-        <q-separator />
+          <q-separator />
 
-        <q-card-section class="row q-col-gutter-sm">
-          <div class="col-12">
-            <q-input v-model="skillDialog.form.skill_name" label="Skill / Hobby" outlined dense />
-          </div>
-        </q-card-section>
+          <q-card-section class="row q-col-gutter-sm">
+            <div class="col-12">
+              <q-input
+                v-model="skillDialog.form.skill_name"
+                label="Skill / Hobby"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+          </q-card-section>
 
-        <q-card-actions align="right">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="skillDialog.addItem" />
-        </q-card-actions>
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+            <q-btn unelevated color="primary" label="Add" type="submit" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
 
     <!-- Add Dist Dialog -->
     <q-dialog persistent v-model="distDialog.isOpen">
       <q-card style="min-width: 450px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">Add Distinction</div>
-          <q-btn v-close-popup icon="close" flat round dense />
-        </q-card-section>
+        <q-form @submit="distDialog.addItem">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-h6">Add Distinction</div>
+            <q-btn v-close-popup icon="close" flat round dense />
+          </q-card-section>
 
-        <q-separator />
+          <q-separator />
 
-        <q-card-section class="row q-col-gutter-sm">
-          <div class="col-12">
-            <q-input
-              v-model="distDialog.form.non_academic_name"
-              label="Non-Academic Distinction"
-              outlined
-              dense
-            />
-          </div>
-        </q-card-section>
+          <q-card-section class="row q-col-gutter-sm">
+            <div class="col-12">
+              <q-input
+                v-model="distDialog.form.non_academic_name"
+                label="Non-Academic Distinction"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+          </q-card-section>
 
-        <q-card-actions align="right">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="distDialog.addItem" />
-        </q-card-actions>
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+            <q-btn unelevated color="primary" label="Add" type="submit" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
 
     <!-- Add Member Dialog -->
     <q-dialog persistent v-model="memberDialog.isOpen">
       <q-card style="min-width: 450px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">Add Membership</div>
-          <q-btn v-close-popup icon="close" flat round dense />
-        </q-card-section>
+        <q-form @submit="memberDialog.addItem">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-h6">Add Membership</div>
+            <q-btn v-close-popup icon="close" flat round dense />
+          </q-card-section>
 
-        <q-separator />
+          <q-separator />
 
-        <q-card-section class="row q-col-gutter-sm">
-          <div class="col-12">
-            <q-input
-              v-model="memberDialog.form.org_name"
-              label="Membership in Organization"
-              outlined
-              dense
-            />
-          </div>
-        </q-card-section>
+          <q-card-section class="row q-col-gutter-sm">
+            <div class="col-12">
+              <q-input
+                v-model="memberDialog.form.org_name"
+                label="Membership in Organization"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+          </q-card-section>
 
-        <q-card-actions align="right">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="memberDialog.addItem" />
-        </q-card-actions>
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+            <q-btn unelevated color="primary" label="Add" type="submit" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
   </div>
 </template>
 
 <script setup>
-import { useTableDialog } from '@/composables/useTableDialog'
+import { useFormTableDialog } from '@/composables/useFormTableDialog'
 import {
   distColumns,
   ldColumns,
@@ -448,6 +502,7 @@ import {
   skillColumns,
   volColumns,
 } from '@/constants/columns'
+import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'
 
 const props = defineProps({
   modelValue: {
@@ -460,17 +515,17 @@ const props = defineProps({
   },
 })
 
-const volDialog = useTableDialog(
-  () => ({ org_name: '', date_from: '', date_to: '', no_hours: 0, org_position: '' }),
+const volDialog = useFormTableDialog(
+  () => ({ org_name: '', date_from: '', date_to: '', no_hours: '', org_position: '' }),
   () => (props.modelValue.ngo ||= []),
 )
 
-const ldDialog = useTableDialog(
+const ldDialog = useFormTableDialog(
   () => ({
     training_name: '',
     date_from: '',
     date_to: '',
-    num_hours: 0,
+    num_hours: '',
     type: '',
     conductor: '',
     dates: '',
@@ -478,17 +533,17 @@ const ldDialog = useTableDialog(
   () => (props.modelValue.trainings ||= []),
 )
 
-const skillDialog = useTableDialog(
+const skillDialog = useFormTableDialog(
   () => ({ skill_name: '' }),
   () => (props.modelValue.skills_list ||= []),
 )
 
-const distDialog = useTableDialog(
+const distDialog = useFormTableDialog(
   () => ({ non_academic_name: '' }),
   () => (props.modelValue.non_academic ||= []),
 )
 
-const memberDialog = useTableDialog(
+const memberDialog = useFormTableDialog(
   () => ({ org_name: '' }),
   () => (props.modelValue.organization ||= []),
 )

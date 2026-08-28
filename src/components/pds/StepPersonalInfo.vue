@@ -58,9 +58,11 @@
               dense
               :readonly="readonly"
               class="pds-field"
+              hide-bottom-space
               :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
             />
           </div>
+
           <div class="col-12 col-md-6">
             <q-input
               v-model="modelValue.birth_place"
@@ -69,6 +71,7 @@
               dense
               :readonly="readonly"
               class="pds-field upper-field"
+              hide-bottom-space
               :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
             />
           </div>
@@ -181,6 +184,7 @@
           </div>
           <div class="col-12 col-sm-6 col-md-4">
             <q-input
+              type="email"
               v-model="modelValue.personal_addt.email_add"
               label="Email Address"
               outlined
@@ -301,7 +305,7 @@
           <!-- If Dual Citizenship: show country input on right -->
           <div v-else-if="modelValue.citizenship === 'DUAL CITIZENSHIP'" class="col-12 col-md-6">
             <q-input
-              v-model="modelValue.personal_addt.country"
+              v-model="modelValue.personal_addt.birth_country"
               label="PLEASE INDICATE COUNTRY"
               outlined
               dense
@@ -321,7 +325,7 @@
         >
           <div class="col-12 col-md-6">
             <q-input
-              v-model="modelValue.personal_addt.country"
+              v-model="modelValue.personal_addt.birth_country"
               label="PLEASE INDICATE COUNTRY"
               outlined
               dense
@@ -361,6 +365,7 @@
               dense
               :readonly="readonly"
               class="pds-field upper-field full-width"
+              hide-bottom-space
               @update:model-value="onCustomReligionInput"
               :rules="
                 selectedReligion === 'OTHER RELIGIOUS AFFILIATIONS'
@@ -690,6 +695,7 @@ const props = defineProps({
   },
 })
 
+// TODO: find a way to dedup api callings
 // Address Lookups for Residential and Permanent
 const residentialAddr = useAddressLookup('r')
 const permanentAddr = useAddressLookup('p')
@@ -708,7 +714,6 @@ watch(
 )
 
 function onResidentialRegionChange(val) {
-  console.log(val)
   residentialAddr.onRegionChange(val, props.modelValue?.personal_addt)
 }
 

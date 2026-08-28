@@ -107,8 +107,7 @@ export const useLookupStore = defineStore('lookup', {
 
       try {
         const res = await lookupService.getEducations()
-
-        this.educations = res.data
+        this.educations = extractArray(res)
         return this.educations
       } catch (error) {
         console.error('Failed to fetch educations:', error)
@@ -125,9 +124,7 @@ export const useLookupStore = defineStore('lookup', {
 
       try {
         const res = await lookupService.getCivilServices()
-
-        this.civilServices = res.data
-
+        this.civilServices = extractArray(res)
         return this.civilServices
       } catch (error) {
         console.error('Failed to fetch civil services:', error)

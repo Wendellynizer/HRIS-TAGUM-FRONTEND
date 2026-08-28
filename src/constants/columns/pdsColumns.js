@@ -51,7 +51,17 @@ export const EDUCATION_COLUMNS = [
     name: 'num_units',
     label: 'HIGHEST LEVEL/UNITS EARNED',
     align: 'left',
-    field: 'num_units',
+    field: (row) => {
+      if (row.num_units && row.num_units !== 0) return row.num_units
+      if (
+        row.graduated === 'NO' &&
+        row.year_level &&
+        !/^\d{4}$/.test(String(row.year_level).trim())
+      ) {
+        return row.year_level
+      }
+      return ''
+    },
   },
   { name: 'year_level', label: 'YEAR LEVEL', align: 'left', field: 'year_level' },
   { name: 'honors', label: 'SCHOLARSHIP/HONORS', align: 'left', field: 'honors' },

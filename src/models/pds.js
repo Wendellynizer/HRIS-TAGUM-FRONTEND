@@ -7,7 +7,8 @@ export const createPDS = () => ({
   sex: '',
   civil_status: '',
   maidenname: '',
-  spouse_name: '',
+  spouse_surname: '',
+  spouse_occupation: '',
   occupation: '',
   tin_no: '',
   gsis_no: '',
@@ -91,6 +92,15 @@ export const createPDS = () => ({
     citizenship_status: 'by birth',
     birth_country: '',
   },
+  pwd: {
+    chronic: '0',
+    psychosocial: '0',
+    orthopedic: '0',
+    communication: '0',
+    learning: '0',
+    mental: '0',
+    visual: '0',
+  },
   children: [],
   education: [],
   civil_service: [],
@@ -102,3 +112,100 @@ export const createPDS = () => ({
   skills_list: [],
   trainings: [],
 })
+
+/*
+children: [
+  {
+    child_name: '',
+    birthdate: '',
+  }
+]
+
+"education": [
+    {
+      "education": "string",
+      "school": "string",
+      "code": "string",
+      "degree": "string",
+      "num_units": 0,
+      "year_level": "string",
+      "date_attended": "string",
+      "honors": "string",
+      "graduated": "YES",
+      "orders": 0
+    }
+  ],
+
+  "civil_service": [
+    {
+      "code": "string",
+      "service": "string",
+      "dates": "2019-08-24T14:15:22Z",
+      "rates": 0,
+      "place": "string",
+      "license_no": "string",
+      "license_date": "2019-08-24T14:15:22Z"
+    }
+  ],
+
+  "experience": [
+    {
+      "date_from": "2019-08-24T14:15:22Z",
+      "date_to": "2019-08-24T14:15:22Z",
+      "position": "string",
+      "company": "string",
+      "salary": 0,
+      "grade": "string",
+      "status": "string",
+      "is_government": "YES"
+    }
+  ],
+
+  "ngo": [
+    {
+      "org_name": "string",
+      "date_from": "2019-08-24T14:15:22Z",
+      "date_to": "2019-08-24T14:15:22Z",
+      "no_hours": 0,
+      "org_position": "string"
+    }
+  ],
+
+  "non_academic": [
+    {
+      "non_academic_name": "string"
+    }
+  ],
+
+  "organization": [
+    {
+      "org_name": "string"
+    }
+  ],
+
+  "references": [
+    {
+      "name": "string",
+      "address": "string",
+      "tel_no": "string"
+    }
+  ],
+
+  "skills_list": [
+    {
+      "skill_name": "string"
+    }
+  ],
+
+  "trainings": [
+    {
+      "training_name": "string",
+      "dates": "string",
+      "num_hours": 0,
+      "conductor": "string",
+      "date_from": "2019-08-24T14:15:22Z",
+      "date_to": "2019-08-24T14:15:22Z",
+      "type": "string"
+    }
+  ]
+*/

@@ -45,7 +45,7 @@
         </div>
       </q-card-section>
 
-      <!-- Stepper body -->
+      <!-- Multi step form body -->
       <q-card-section class="col q-pa-none stepper-container relative-position">
         <q-inner-loading
           :showing="pdsStore.loading"
@@ -191,6 +191,7 @@ const pdsStore = usePdsStore()
 async function handleSave() {
   try {
     const saved = await pdsStore.saveRecord()
+
     $q.notify({
       type: 'positive',
       icon: 'check_circle',
@@ -198,10 +199,12 @@ async function handleSave() {
       position: 'top',
       timeout: 3000,
     })
+
     emit('save', saved)
     pdsStore.closeDialog()
   } catch (error) {
     console.error('Failed to save PDS:', error)
+
     $q.notify({
       type: 'negative',
       message: error?.response?.data?.message || 'Failed to save PDS record',

@@ -244,12 +244,14 @@
               <q-select
                 v-model="modelValue.personal_addt.ipr"
                 :options="indigenousOptions"
+                label="Indigenous Group / People"
                 outlined
                 dense
                 use-input
+                hide-selected
+                fill-input
                 input-debounce="0"
                 new-value-mode="add-unique"
-                placeholder="Indigenous People"
                 class="conditional-input"
                 :readonly="readonly"
                 @filter="filterIndigenous"
@@ -284,15 +286,68 @@
                 :disable="readonly"
               />
             </div>
-            <div v-if="modelValue.personal_addt.pwd === 'YES'" class="q-mt-sm">
-              <q-input
-                v-model="modelValue.personal_addt.pwdr"
-                outlined
-                dense
-                placeholder="If Yes, specify disability ID / Details"
-                class="conditional-input"
-                :readonly="readonly"
-              />
+            <div v-if="modelValue.personal_addt.pwd === 'YES'" class="q-mt-sm q-pl-xs">
+              <div class="text-body2 text-grey-9 q-mb-sm">Types of Disabilities:</div>
+              <div class="row q-gutter-x-lg q-gutter-y-sm items-center q-mb-sm">
+                <q-checkbox
+                  v-model="modelValue.pwd.psychosocial"
+                  true-value="1"
+                  false-value="0"
+                  label="Psychosocial Disability"
+                  dense
+                  :disable="readonly"
+                />
+                <q-checkbox
+                  v-model="modelValue.pwd.chronic"
+                  true-value="1"
+                  false-value="0"
+                  label="Disability Caused by Chronic Illness"
+                  dense
+                  :disable="readonly"
+                />
+                <q-checkbox
+                  v-model="modelValue.pwd.learning"
+                  true-value="1"
+                  false-value="0"
+                  label="Learning Disability"
+                  dense
+                  :disable="readonly"
+                />
+              </div>
+              <div class="row q-gutter-x-lg q-gutter-y-sm items-center">
+                <q-checkbox
+                  v-model="modelValue.pwd.mental"
+                  true-value="1"
+                  false-value="0"
+                  label="Mental Disability"
+                  dense
+                  :disable="readonly"
+                />
+                <q-checkbox
+                  v-model="modelValue.pwd.visual"
+                  true-value="1"
+                  false-value="0"
+                  label="Visual Disability"
+                  dense
+                  :disable="readonly"
+                />
+                <q-checkbox
+                  v-model="modelValue.pwd.orthopedic"
+                  true-value="1"
+                  false-value="0"
+                  label="Orthopedic Disability"
+                  dense
+                  :disable="readonly"
+                />
+                <q-checkbox
+                  v-model="modelValue.pwd.communication"
+                  true-value="1"
+                  false-value="0"
+                  label="Communication Disability"
+                  dense
+                  :disable="readonly"
+                />
+              </div>
             </div>
           </div>
 
@@ -313,16 +368,6 @@
                 label="No"
                 dense
                 :disable="readonly"
-              />
-            </div>
-            <div v-if="modelValue.personal_addt.solo_p === 'YES'" class="q-mt-sm">
-              <q-input
-                v-model="modelValue.personal_addt.solo_pr"
-                outlined
-                dense
-                placeholder="If Yes, give details / ID No."
-                class="conditional-input"
-                :readonly="readonly"
               />
             </div>
           </div>
@@ -350,7 +395,9 @@
           @click="refDialog.open"
         />
       </q-card-section>
+
       <q-separator />
+
       <q-table
         flat
         :rows="modelValue.references || []"
@@ -439,29 +486,38 @@
     <!-- Add Reference Dialog -->
     <q-dialog persistent v-model="refDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">Add Reference</div>
-          <q-btn v-close-popup icon="close" flat round dense />
-        </q-card-section>
+        <q-form @submit="refDialog.addItem">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-h6">Add Reference</div>
+            <q-btn v-close-popup icon="close" flat round dense />
+          </q-card-section>
 
-        <q-separator />
+          <q-separator />
 
-        <q-card-section class="row q-col-gutter-sm">
-          <div class="col-12">
-            <q-input v-model="refDialog.form.name" label="Full Name" outlined dense />
-          </div>
-          <div class="col-12">
-            <q-input v-model="refDialog.form.address" label="Address" outlined dense />
-          </div>
-          <div class="col-12">
-            <q-input v-model="refDialog.form.tel_no" label="Contact Number" outlined dense />
-          </div>
-        </q-card-section>
+          <q-card-section class="row q-col-gutter-sm">
+            <div class="col-12">
+              <q-input
+                v-model="refDialog.form.name"
+                label="Full Name"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
+            <div class="col-12">
+              <q-input v-model="refDialog.form.address" label="Address" outlined dense />
+            </div>
+            <div class="col-12">
+              <q-input v-model="refDialog.form.tel_no" label="Contact Number" outlined dense />
+            </div>
+          </q-card-section>
 
-        <q-card-actions align="right">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="refDialog.addItem" />
-        </q-card-actions>
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+            <q-btn unelevated color="primary" label="Add" type="submit" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
   </div>
@@ -469,8 +525,10 @@
 
 <script setup>
 import { useSelectFilter } from '@/composables/useSelectFilter'
-import { useTableDialog } from '@/composables/useTableDialog'
+import { useFormTableDialog } from '@/composables/useFormTableDialog'
 import { refColumns } from '@/constants/columns'
+import { INDIGENOUS_OPTIONS } from '@/constants/pdsOptions'
+import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'
 import { ref } from 'vue'
 
 const props = defineProps({
@@ -484,39 +542,29 @@ const props = defineProps({
   },
 })
 
+// Ensure pwd object is initialized
+if (!props.modelValue.pwd) {
+  props.modelValue.pwd = {
+    chronic: '0',
+    psychosocial: '0',
+    orthopedic: '0',
+    communication: '0',
+    learning: '0',
+    mental: '0',
+    visual: '0',
+  }
+}
+
 // Indigenous options
-const allIndigenous = ref([
-  'Mandaya',
-  'Mansaka',
-  'Dibabawon',
-  'Ata-Manobo',
-  'Mamanwa',
-  'Subanen',
-  'Teduray',
-  'Higaonon',
-  "T'boli",
-  "B'laan",
-  'Badjao',
-  'Sama',
-  'Maranao',
-  'Maguindanaon',
-  'Tausug',
-  'Igorot',
-  'Ibaloi',
-  'Kankanaey',
-  'Ifugao',
-  'Aeta',
-  'Mangyan',
-  'Others',
-])
+const allIndigenous = ref(INDIGENOUS_OPTIONS)
 
 const { filteredOptions: indigenousOptions, filter: filterIndigenous } = useSelectFilter(
   allIndigenous,
   (item) => item,
 )
 
-// References logic via useTableDialog
-const refDialog = useTableDialog(
+// References logic via useFormTableDialog
+const refDialog = useFormTableDialog(
   () => ({ name: '', address: '', tel_no: '' }),
   () => (props.modelValue.references ||= []),
 )

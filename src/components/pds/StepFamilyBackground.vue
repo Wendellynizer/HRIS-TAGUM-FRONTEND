@@ -11,7 +11,7 @@
         <div class="row q-col-gutter-sm">
           <div class="col-12 col-md-4">
             <q-input
-              v-model="modelValue.spouse_name"
+              v-model="modelValue.spouse_surname"
               label="SPOUSE'S SURNAME"
               outlined
               dense
@@ -45,7 +45,7 @@
         <div class="row q-col-gutter-sm">
           <div class="col-12 col-md-3">
             <q-input
-              v-model="modelValue.occupation"
+              v-model="modelValue.spouse_occupation"
               label="OCCUPATION"
               outlined
               dense
@@ -211,51 +211,53 @@
     <!-- Dialog for Adding Child -->
     <q-dialog persistent v-model="childDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-card-section class="row items-center justify-between">
-          <div class="text-h6">Add Child</div>
-          <q-btn v-close-popup icon="close" flat round dense />
-        </q-card-section>
+        <q-form @submit="childDialog.addItem">
+          <q-card-section class="row items-center justify-between">
+            <div class="text-h6">Add Child</div>
+            <q-btn v-close-popup icon="close" flat round dense />
+          </q-card-section>
 
-        <q-separator />
+          <q-separator />
 
-        <q-card-section class="row q-col-gutter-sm">
-          <div class="col-12">
-            <q-input
-              v-model="childDialog.form.child_name"
-              label="Name of Child"
-              outlined
-              dense
-              class="upper-field"
-              hide-bottom-space
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
-            />
-          </div>
+          <q-card-section class="row q-col-gutter-sm">
+            <div class="col-12">
+              <q-input
+                v-model="childDialog.form.child_name"
+                label="Name of Child"
+                outlined
+                dense
+                class="upper-field"
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              />
+            </div>
 
-          <div class="col-12">
-            <q-input
-              v-model="childDialog.form.birthdate"
-              type="date"
-              label="Date of Birth"
-              outlined
-              dense
-              hide-bottom-space
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
-              class="upper-field"
-            />
-          </div>
-        </q-card-section>
+            <div class="col-12">
+              <q-input
+                v-model="childDialog.form.birthdate"
+                type="date"
+                label="Date of Birth"
+                outlined
+                dense
+                hide-bottom-space
+                :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+                class="upper-field"
+              />
+            </div>
+          </q-card-section>
 
-        <q-card-actions align="right">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated color="primary" label="Add" @click="childDialog.addItem" />
-        </q-card-actions>
+          <q-card-actions align="right">
+            <q-btn v-close-popup flat label="Cancel" color="grey-7" />
+            <q-btn unelevated color="primary" label="Add" type="submit" />
+          </q-card-actions>
+        </q-form>
       </q-card>
     </q-dialog>
   </div>
 </template>
 
 <script setup>
-import { useTableDialog } from '@/composables/useTableDialog'
+import { useFormTableDialog } from '@/composables/useFormTableDialog'
 import { CHILD_COLUMNS } from '@/constants/columns'
 import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'
 
@@ -270,7 +272,7 @@ const props = defineProps({
   },
 })
 
-const childDialog = useTableDialog(
+const childDialog = useFormTableDialog(
   () => ({ child_name: '', birthdate: '' }),
   () => (props.modelValue.children ||= []),
   (payload) => ({

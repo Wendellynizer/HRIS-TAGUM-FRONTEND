@@ -32,8 +32,18 @@ export function useSelectFilter(sourceListRef, searchProp = 'description') {
     })
   }
 
+  function findCode(description, fallback = '') {
+    if (!description) return fallback
+    const needle = String(description).trim().toUpperCase()
+    const match = (sourceListRef.value || []).find(
+      (item) => String(item?.description || '').trim().toUpperCase() === needle,
+    )
+    return match ? (match.code ?? fallback) : fallback
+  }
+
   return {
     filteredOptions,
     filter,
+    findCode,
   }
 }
