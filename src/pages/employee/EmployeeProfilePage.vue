@@ -37,7 +37,7 @@
         <q-table
           flat
           :rows="records.data || []"
-          :columns="columns"
+          :columns="EMPLOYMENT_PROFILE_COLUMNS"
           row-key="PMID"
           v-model:pagination="pagination"
           :loading="loading"
@@ -102,12 +102,7 @@
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="
-                    () => {
-                      pagination.page = 1
-                      fetchRecords()
-                    }
-                  "
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
                   {{ records.from || 0 }}-{{ records.to || 0 }} of {{ records.total || 0 }}
@@ -134,66 +129,22 @@
     </q-card>
 
     <!-- Employee Profile Modal -->
-    <EmployeeProfileModal
-      v-model="profileModalOpen"
-      :profile-id="selectedProfileId"
-    />
+    <EmployeeProfileModal v-model="profileModalOpen" :profile-id="selectedProfileId" />
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue'
+import { ref } from 'vue'
 import employeeProfileService from '@/services/employeeProfileService'
 import EmployeeProfileModal from '@/components/employee/EmployeeProfileModal.vue'
+import { EMPLOYMENT_PROFILE_COLUMNS } from '@/constants/columns/empProfileColumns'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
 
-const searchQuery = ref('')
-const loading = ref(false)
-
-const records = ref({ data: [], from: 0, to: 0, total: 0, last_page: 1 })
-
-const pagination = ref({
-  sortBy: 'ControlNo',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-  rowsNumber: 0,
-})
+const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
+  usePaginatedTable(employeeProfileService.list)
 
 const profileModalOpen = ref(false)
 const selectedProfileId = ref(null)
-
-const columns = [
-  {
-    name: 'ControlNo',
-    required: true,
-    label: 'Control No.',
-    align: 'center',
-    field: 'ControlNo',
-    sortable: true,
-    style: 'width: 160px',
-    headerStyle: 'width: 160px',
-  },
-  {
-    name: 'name',
-    required: true,
-    label: 'Name',
-    align: 'left',
-    field: (row) => {
-      const firstMiddle = [row?.Firstname, row?.Middlename].filter(Boolean).join(' ')
-      return [row?.Surname, firstMiddle].filter(Boolean).join(', ')
-    },
-    sortable: true,
-  },
-  {
-    name: 'actions',
-    required: true,
-    label: 'Actions',
-    align: 'center',
-    field: 'actions',
-    style: 'width: 120px',
-    headerStyle: 'width: 120px',
-  },
-]
 
 function getInitials(name) {
   if (!name) return ''
@@ -202,53 +153,10 @@ function getInitials(name) {
   return (parts[0][0] + parts[1][0]).toUpperCase()
 }
 
-async function fetchRecords() {
-  loading.value = true
-  try {
-    const params = {
-      page: pagination.value.page,
-      per_page: pagination.value.rowsPerPage,
-      search: searchQuery.value || undefined,
-    }
-    const response = await employeeProfileService.list(params)
-    records.value = response.data
-
-    pagination.value.page = response.data.current_page || 1
-    pagination.value.rowsPerPage = response.data.per_page || 10
-    pagination.value.rowsNumber = response.data.total || 0
-  } catch (error) {
-    console.error('Failed to fetch employee profiles:', error)
-  } finally {
-    loading.value = false
-  }
-}
-
-function onRequest(props) {
-  const { page, rowsPerPage, sortBy, descending } = props.pagination
-  pagination.value.page = page
-  pagination.value.rowsPerPage = rowsPerPage
-  pagination.value.sortBy = sortBy
-  pagination.value.descending = descending
-  fetchRecords()
-}
-
 function openProfileModal(pmid) {
   selectedProfileId.value = pmid
   profileModalOpen.value = true
 }
-
-onMounted(() => {
-  fetchRecords()
-})
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    pagination.value.page = 1
-    fetchRecords()
-  }, 400)
-})
 </script>
 
 <style scoped>

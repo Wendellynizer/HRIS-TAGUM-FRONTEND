@@ -1,0 +1,44 @@
+import { api } from '@/boot/api'
+import BASEURL from '@/services/baseUrls'
+import regions from '@/lookups/regions.json'
+
+export default {
+  getRegions() {
+    return Promise.resolve({ data: regions })
+  },
+  getProvinces(params) {
+    const query = typeof params === 'string' ? { region_name: params } : params
+    return api.get(BASEURL.LOOKUP.PROVINCE, { params: query })
+  },
+  getMunicipalities(params) {
+    const query = typeof params === 'string' ? { province_name: params } : params
+    return api.get(BASEURL.LOOKUP.MUNICIPALITY, { params: query })
+  },
+  getCities(params) {
+    return this.getMunicipalities(params)
+  },
+  getBarangays(params) {
+    const query = typeof params === 'string' ? { municipality_name: params } : params
+    return api.get(BASEURL.LOOKUP.BARANGAY, { params: query })
+  },
+
+  getEducations() {
+    return api.get(BASEURL.LOOKUP.EDUCATION)
+  },
+
+  getCivilServices() {
+    return api.get(BASEURL.LOOKUP.CIVIL_SERVICE)
+  },
+
+  getBranches() {
+    return api.get(BASEURL.LOOKUP.BRANCH)
+  },
+
+  getOffices() {
+    return api.get(BASEURL.LOOKUP.OFFICE)
+  },
+
+  getSalaryGrades() {
+    return api.get(BASEURL.LOOKUP.SALARY_GRADE)
+  },
+}
