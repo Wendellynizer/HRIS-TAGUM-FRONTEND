@@ -206,6 +206,18 @@ async function handleSave() {
       return
     }
 
+    emit('save', saved)
+
+    if (isUpdating) {
+      if (pdsStore.selectedRecordId) {
+        await pdsStore.fetchRecord(pdsStore.selectedRecordId)
+      }
+
+      pdsStore.switchToView()
+    } else {
+      pdsStore.closeDialog()
+    }
+
     $q.notify({
       type: 'positive',
       icon: 'check_circle',
@@ -213,17 +225,6 @@ async function handleSave() {
       position: 'top',
       timeout: 3000,
     })
-
-    emit('save', saved)
-
-    if (isUpdating) {
-      if (pdsStore.selectedRecordId) {
-        await pdsStore.fetchRecord(pdsStore.selectedRecordId)
-      }
-      pdsStore.switchToView()
-    } else {
-      pdsStore.closeDialog()
-    }
   } catch (error) {
     console.error('Failed to save PDS:', error)
 

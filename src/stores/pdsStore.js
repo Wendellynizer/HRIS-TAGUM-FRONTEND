@@ -208,6 +208,8 @@ export function generatePdsUpdateDiff(originalPdsData, currentPdsData) {
     'name',
     'personal_addt',
     'pwd',
+    'profile_pic',
+    '_photoFile',
     ...Object.keys(ARRAY_FIELDS_CONFIG),
   ])
 
@@ -228,6 +230,16 @@ export function generatePdsUpdateDiff(originalPdsData, currentPdsData) {
   // Synchronize spouse_occupation and occupation alias
   if (diffPayload.spouse_occupation && !diffPayload.occupation) {
     diffPayload.occupation = diffPayload.spouse_occupation
+  }
+
+  // 5. Photo removal detection: send profile_pic: null if photo was deleted
+  const hadPhoto = Boolean(originalRecord.profile_pic && String(originalRecord.profile_pic).trim())
+  const hasCurrentPhoto = Boolean(
+    (currentRecord.profile_pic && String(currentRecord.profile_pic).trim()) ||
+      currentRecord._photoFile,
+  )
+  if (hadPhoto && !hasCurrentPhoto) {
+    diffPayload.profile_pic = null
   }
 
   return uppercasePayload(diffPayload)
@@ -389,6 +401,8 @@ export const usePdsStore = defineStore('pds', {
       this.syncName()
       this.saving = true
 
+      const pendingPhotoFile = this.currentPds?._photoFile
+
       try {
         let response
 
@@ -397,6 +411,9 @@ export const usePdsStore = defineStore('pds', {
           if (rawData.personal_addt?.pwd !== 'YES') {
             rawData.pwd = null
           }
+          delete rawData.profile_pic
+          delete rawData._photoFile
+
           const payloadToSave = uppercasePayload(rawData)
 
           if (payloadToSave.spouse_occupation && !payloadToSave.occupation) {
@@ -404,6 +421,18 @@ export const usePdsStore = defineStore('pds', {
           }
 
           response = await pdsService.create(payloadToSave)
+
+          const newId = response?.data?.data?.id || response?.data?.id
+          if (pendingPhotoFile && newId) {
+            const photoRes = await this.uploadPhoto(newId, pendingPhotoFile)
+            if (this.currentPds) {
+              this.currentPds._photoFile = null
+              if (photoRes?.data?.data?.profile_pic) {
+                this.currentPds.profile_pic = photoRes.data.data.profile_pic
+              }
+            }
+          }
+
           return response
         }
 
@@ -411,11 +440,29 @@ export const usePdsStore = defineStore('pds', {
         const updateDiff =
           customPayload || generatePdsUpdateDiff(this.originalPds || createPDS(), this.currentPds)
 
-        if (Object.keys(updateDiff).length === 0) {
+        const hasTextDiff = Object.keys(updateDiff).length > 0
+
+        if (!hasTextDiff && !pendingPhotoFile) {
           return { noChanges: true }
         }
 
-        response = await pdsService.update(this.selectedRecordId, updateDiff)
+        if (hasTextDiff) {
+          response = await pdsService.update(this.selectedRecordId, updateDiff)
+        }
+
+        if (pendingPhotoFile && this.selectedRecordId) {
+          const photoRes = await this.uploadPhoto(this.selectedRecordId, pendingPhotoFile)
+          if (this.currentPds) {
+            this.currentPds._photoFile = null
+            if (photoRes?.data?.data?.profile_pic) {
+              this.currentPds.profile_pic = photoRes.data.data.profile_pic
+            }
+          }
+          if (!response) {
+            response = photoRes
+          }
+        }
+
         this.originalPds = JSON.parse(JSON.stringify(this.currentPds))
         return response
       } catch (error) {
@@ -424,6 +471,14 @@ export const usePdsStore = defineStore('pds', {
       } finally {
         this.saving = false
       }
+    },
+
+    async uploadPhoto(recordId, file) {
+      if (!recordId || !file) return null
+      const formData = new FormData()
+      formData.append('profile_pic', file)
+      const response = await pdsService.uploadPhoto(recordId, formData)
+      return response
     },
 
     async deleteRecord(recordId) {

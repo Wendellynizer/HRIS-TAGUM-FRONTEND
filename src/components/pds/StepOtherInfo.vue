@@ -631,6 +631,8 @@ function onPhotoSelected(e) {
   const file = e.target?.files?.[0]
   if (!file) return
 
+  props.modelValue._photoFile = file
+
   const reader = new FileReader()
   reader.onload = (event) => {
     props.modelValue.profile_pic = event.target?.result || ''
@@ -640,6 +642,7 @@ function onPhotoSelected(e) {
 
 function removePhoto() {
   props.modelValue.profile_pic = ''
+  props.modelValue._photoFile = null
   if (photoInput.value) {
     photoInput.value.value = ''
   }

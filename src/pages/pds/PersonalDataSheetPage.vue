@@ -200,7 +200,7 @@
     </q-dialog>
 
     <!-- PDS Multi-Step Form Modal -->
-    <PdsFormPage @save="fetchRecords" />
+    <PDSForm @save="fetchRecords" />
   </div>
 </template>
 
@@ -210,7 +210,7 @@ import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
 import pdsService from '@/services/pdsService'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
-import PdsFormPage from '@/pages/pds/PdsFormPage.vue'
+import PDSForm from '@/pages/pds/PDSForm.vue'
 import { PDS_LIST_COLUMNS } from '@/constants/columns'
 
 const $q = useQuasar()

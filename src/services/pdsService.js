@@ -17,4 +17,12 @@ export default {
   delete(id) {
     return api.post(`${BASEURL.PDS}/${id}/delete`)
   },
+  uploadPhoto(id, formData) {
+    return api.post(`${BASEURL.PDS}/${id}/upload-photo`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+  },
+  uploadImage(id, payload) {
+    return this.uploadPhoto(id, payload)
+  },
 }
