@@ -30,7 +30,16 @@
           </div>
         </template>
         <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
+          <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+            <q-btn
+              v-if="!readonly"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              @click="volDialog.editItem(cellProps.rowIndex)"
+            />
             <q-btn
               v-if="!readonly"
               flat
@@ -77,7 +86,16 @@
           </div>
         </template>
         <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
+          <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+            <q-btn
+              v-if="!readonly"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              @click="ldDialog.editItem(cellProps.rowIndex)"
+            />
             <q-btn
               v-if="!readonly"
               flat
@@ -125,7 +143,16 @@
               </div>
             </template>
             <template #body-cell-actions="cellProps">
-              <q-td :props="cellProps" class="text-right">
+              <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+                <q-btn
+                  v-if="!readonly"
+                  flat
+                  round
+                  dense
+                  icon="edit"
+                  color="primary"
+                  @click="skillDialog.editItem(cellProps.rowIndex)"
+                />
                 <q-btn
                   v-if="!readonly"
                   flat
@@ -172,7 +199,16 @@
               </div>
             </template>
             <template #body-cell-actions="cellProps">
-              <q-td :props="cellProps" class="text-right">
+              <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+                <q-btn
+                  v-if="!readonly"
+                  flat
+                  round
+                  dense
+                  icon="edit"
+                  color="primary"
+                  @click="distDialog.editItem(cellProps.rowIndex)"
+                />
                 <q-btn
                   v-if="!readonly"
                   flat
@@ -219,7 +255,16 @@
               </div>
             </template>
             <template #body-cell-actions="cellProps">
-              <q-td :props="cellProps" class="text-right">
+              <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+                <q-btn
+                  v-if="!readonly"
+                  flat
+                  round
+                  dense
+                  icon="edit"
+                  color="primary"
+                  @click="memberDialog.editItem(cellProps.rowIndex)"
+                />
                 <q-btn
                   v-if="!readonly"
                   flat
@@ -236,12 +281,12 @@
       </div>
     </div>
 
-    <!-- Add Voluntary Dialog -->
+    <!-- Add / Edit Voluntary Dialog -->
     <q-dialog persistent v-model="volDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-form @submit="volDialog.addItem">
+        <q-form @submit="volDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Voluntary Work</div>
+            <div class="text-h6">{{ volDialog.isEditing ? 'Edit Voluntary Work' : 'Add Voluntary Work' }}</div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -306,18 +351,23 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="volDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
     </q-dialog>
 
-    <!-- Add L&D Dialog -->
+    <!-- Add / Edit L&D Dialog -->
     <q-dialog persistent v-model="ldDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-form @submit="ldDialog.addItem">
+        <q-form @submit="ldDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Learning & Development</div>
+            <div class="text-h6">{{ ldDialog.isEditing ? 'Edit Learning & Development' : 'Add Learning & Development' }}</div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -389,18 +439,23 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="ldDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
     </q-dialog>
 
-    <!-- Add Skill Dialog -->
+    <!-- Add / Edit Skill Dialog -->
     <q-dialog persistent v-model="skillDialog.isOpen">
       <q-card style="min-width: 450px">
-        <q-form @submit="skillDialog.addItem">
+        <q-form @submit="skillDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Skill / Hobby</div>
+            <div class="text-h6">{{ skillDialog.isEditing ? 'Edit Skill / Hobby' : 'Add Skill / Hobby' }}</div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -421,18 +476,23 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="skillDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
     </q-dialog>
 
-    <!-- Add Dist Dialog -->
+    <!-- Add / Edit Dist Dialog -->
     <q-dialog persistent v-model="distDialog.isOpen">
       <q-card style="min-width: 450px">
-        <q-form @submit="distDialog.addItem">
+        <q-form @submit="distDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Distinction</div>
+            <div class="text-h6">{{ distDialog.isEditing ? 'Edit Distinction' : 'Add Distinction' }}</div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -453,18 +513,23 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="distDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
     </q-dialog>
 
-    <!-- Add Member Dialog -->
+    <!-- Add / Edit Member Dialog -->
     <q-dialog persistent v-model="memberDialog.isOpen">
       <q-card style="min-width: 450px">
-        <q-form @submit="memberDialog.addItem">
+        <q-form @submit="memberDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Membership</div>
+            <div class="text-h6">{{ memberDialog.isEditing ? 'Edit Membership' : 'Add Membership' }}</div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -485,7 +550,12 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="memberDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>

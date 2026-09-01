@@ -33,7 +33,7 @@ export const useLookupStore = defineStore('lookup', {
       try {
         const res = await lookupService.getRegions()
 
-        this.regions = res.data
+        this.regions = extractArray(res)
         return this.regions
       } catch (error) {
         console.error('Failed to fetch regions:', error)
@@ -43,57 +43,61 @@ export const useLookupStore = defineStore('lookup', {
       }
     },
 
-    async fetchProvinces(regionId) {
-      if (regionId === '' || regionId === null || regionId === undefined) return []
-      if (this.provincesByRegion[regionId]?.length > 0) return this.provincesByRegion[regionId]
+    async fetchProvinces(regionName) {
+      if (!regionName) return []
+      if (this.provincesByRegion[regionName]?.length > 0) return this.provincesByRegion[regionName]
       this.loading = true
       try {
-        const res = await lookupService.getProvinces(regionId)
+        const res = await lookupService.getProvinces({ region_name: regionName })
         const list = extractArray(res)
-        if (list.length > 0) this.provincesByRegion[regionId] = list
+        if (list.length > 0) this.provincesByRegion[regionName] = list
         return list
       } catch (error) {
-        console.error(`Failed to fetch provinces for region ${regionId}:`, error)
+        console.error(`Failed to fetch provinces for region ${regionName}:`, error)
         return []
       } finally {
         this.loading = false
       }
     },
 
-    async fetchCities(provinceId) {
-      if (provinceId === '' || provinceId === null || provinceId === undefined) return []
-      if (this.citiesByProvince[provinceId]?.length > 0) return this.citiesByProvince[provinceId]
+    async fetchCities(provinceName, regionName = '') {
+      if (!provinceName) return []
+      const cacheKey = regionName ? `${regionName}:${provinceName}` : `${provinceName}`
+      if (this.citiesByProvince[cacheKey]?.length > 0) return this.citiesByProvince[cacheKey]
       this.loading = true
       try {
-        const res = await lookupService.getCities(provinceId)
+        const params = { province_name: provinceName }
+        if (regionName) params.region_name = regionName
+        const res = await lookupService.getCities(params)
         const list = extractArray(res)
-        if (list.length > 0) this.citiesByProvince[provinceId] = list
+        if (list.length > 0) this.citiesByProvince[cacheKey] = list
         return list
       } catch (error) {
-        console.error(`Failed to fetch municipalities/cities for province ${provinceId}:`, error)
+        console.error(`Failed to fetch municipalities/cities for province ${provinceName}:`, error)
         return []
       } finally {
         this.loading = false
       }
     },
 
-    async fetchMunicipalities(provinceId) {
-      return this.fetchCities(provinceId)
+    async fetchMunicipalities(provinceName, regionName = '') {
+      return this.fetchCities(provinceName, regionName)
     },
 
-    async fetchBarangays(municipalityId) {
-      if (municipalityId === '' || municipalityId === null || municipalityId === undefined)
-        return []
-      if (this.barangaysByCity[municipalityId]?.length > 0)
-        return this.barangaysByCity[municipalityId]
+    async fetchBarangays(municipalityName, provinceName = '') {
+      if (!municipalityName) return []
+      const cacheKey = provinceName ? `${provinceName}:${municipalityName}` : `${municipalityName}`
+      if (this.barangaysByCity[cacheKey]?.length > 0) return this.barangaysByCity[cacheKey]
       this.loading = true
       try {
-        const res = await lookupService.getBarangays(municipalityId)
+        const params = { municipality_name: municipalityName }
+        if (provinceName) params.province_name = provinceName
+        const res = await lookupService.getBarangays(params)
         const list = extractArray(res)
-        if (list.length > 0) this.barangaysByCity[municipalityId] = list
+        if (list.length > 0) this.barangaysByCity[cacheKey] = list
         return list
       } catch (error) {
-        console.error(`Failed to fetch barangays for municipality ${municipalityId}:`, error)
+        console.error(`Failed to fetch barangays for municipality ${municipalityName}:`, error)
         return []
       } finally {
         this.loading = false

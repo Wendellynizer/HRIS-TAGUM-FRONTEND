@@ -193,7 +193,16 @@
         </template>
 
         <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
+          <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+            <q-btn
+              v-if="!readonly"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              @click="childDialog.editItem(cellProps.rowIndex)"
+            />
             <q-btn
               v-if="!readonly"
               flat
@@ -208,12 +217,12 @@
       </q-table>
     </q-card>
 
-    <!-- Dialog for Adding Child -->
+    <!-- Dialog for Adding / Editing Child -->
     <q-dialog persistent v-model="childDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-form @submit="childDialog.addItem">
+        <q-form @submit="childDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Child</div>
+            <div class="text-h6">{{ childDialog.isEditing ? 'Edit Child' : 'Add Child' }}</div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -248,7 +257,12 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="childDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>

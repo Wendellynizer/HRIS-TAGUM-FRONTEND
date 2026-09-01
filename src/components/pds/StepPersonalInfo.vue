@@ -87,6 +87,7 @@
               outlined
               dense
               :readonly="readonly"
+              hide-bottom-space
               class="pds-field"
               :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
             />
@@ -99,6 +100,7 @@
               label="Civil Status"
               outlined
               dense
+              hide-bottom-space
               :readonly="readonly"
               class="pds-field"
               :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
@@ -116,6 +118,7 @@
               outlined
               dense
               :readonly="readonly"
+              hide-bottom-space
               class="pds-field"
               :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
             />
@@ -129,6 +132,7 @@
               outlined
               dense
               :readonly="readonly"
+              hide-bottom-space
               class="pds-field"
               :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
             />
@@ -142,6 +146,7 @@
               outlined
               dense
               :readonly="readonly"
+              hide-bottom-space
               class="pds-field"
               :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
             />
@@ -187,10 +192,17 @@
               type="email"
               v-model="modelValue.personal_addt.email_add"
               label="Email Address"
+              debounce="500"
               outlined
               dense
               :readonly="readonly"
               class="pds-field"
+              :rules="[
+                (val) =>
+                  !val ||
+                  /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) ||
+                  'Please enter a valid email address',
+              ]"
             />
           </div>
         </div>
@@ -290,13 +302,13 @@
           >
             <q-radio
               v-model="modelValue.personal_addt.citizenship_status"
-              val="by birth"
+              val="byBirth"
               label="by birth"
               :disable="readonly"
             />
             <q-radio
               v-model="modelValue.personal_addt.citizenship_status"
-              val="by naturalization"
+              val="byNaturalization"
               label="by naturalization"
               :disable="readonly"
             />
@@ -319,7 +331,7 @@
         <div
           v-if="
             modelValue.citizenship === 'FILIPINO' &&
-            modelValue.personal_addt.citizenship_status === 'by naturalization'
+            modelValue.personal_addt.citizenship_status === 'byNaturalization'
           "
           class="row q-col-gutter-sm"
         >
@@ -386,8 +398,15 @@
             <q-select
               v-model="modelValue.personal_addt.rregion"
               :options="residentialAddr.state.regions"
-              :option-label="(opt) => (opt ? opt.region_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.region_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.region_name || opt?.name || opt?.region_description || ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) => (typeof opt === 'object' ? opt?.region_name || opt?.name || '' : opt || '')
+              "
               emit-value
               map-options
               label="Region"
@@ -405,8 +424,18 @@
             <q-select
               v-model="modelValue.personal_addt.rprovince"
               :options="residentialAddr.state.provinces"
-              :option-label="(opt) => (opt ? opt.province_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.province_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.province_name || opt?.name || opt?.province || ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.province_name || opt?.name || opt?.province || ''
+                    : opt || ''
+              "
               emit-value
               map-options
               :disable="
@@ -427,8 +456,26 @@
             <q-select
               v-model="modelValue.personal_addt.rcity"
               :options="residentialAddr.state.cities"
-              :option-label="(opt) => (opt ? opt.municipality_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.municipality_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.municipality_name ||
+                      opt?.city_name ||
+                      opt?.name ||
+                      opt?.municipality ||
+                      ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.municipality_name ||
+                      opt?.city_name ||
+                      opt?.name ||
+                      opt?.municipality ||
+                      ''
+                    : opt || ''
+              "
               emit-value
               map-options
               :disable="
@@ -452,8 +499,18 @@
             <q-select
               v-model="modelValue.personal_addt.rbarangay"
               :options="residentialAddr.state.barangays"
-              :option-label="(opt) => (opt ? opt.barangay_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.barangay_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
+                    : opt || ''
+              "
               emit-value
               map-options
               :disable="
@@ -534,8 +591,15 @@
             <q-select
               v-model="modelValue.personal_addt.pregion"
               :options="permanentAddr.state.regions"
-              :option-label="(opt) => (opt ? opt.region_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.region_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.region_name || opt?.name || opt?.region_description || ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) => (typeof opt === 'object' ? opt?.region_name || opt?.name || '' : opt || '')
+              "
               emit-value
               map-options
               label="Region"
@@ -553,8 +617,18 @@
             <q-select
               v-model="modelValue.personal_addt.pprovince"
               :options="permanentAddr.state.provinces"
-              :option-label="(opt) => (opt ? opt.province_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.province_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.province_name || opt?.name || opt?.province || ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.province_name || opt?.name || opt?.province || ''
+                    : opt || ''
+              "
               emit-value
               map-options
               :disable="
@@ -576,8 +650,26 @@
             <q-select
               v-model="modelValue.personal_addt.pcity"
               :options="permanentAddr.state.cities"
-              :option-label="(opt) => (opt ? opt.municipality_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.municipality_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.municipality_name ||
+                      opt?.city_name ||
+                      opt?.name ||
+                      opt?.municipality ||
+                      ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.municipality_name ||
+                      opt?.city_name ||
+                      opt?.name ||
+                      opt?.municipality ||
+                      ''
+                    : opt || ''
+              "
               emit-value
               map-options
               :disable="
@@ -602,8 +694,18 @@
             <q-select
               v-model="modelValue.personal_addt.pbarangay"
               :options="permanentAddr.state.barangays"
-              :option-label="(opt) => (opt ? opt.barangay_name || opt : '')"
-              :option-value="(opt) => (opt ? opt.barangay_name || opt : '')"
+              :option-label="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
+                    : opt || ''
+              "
+              :option-value="
+                (opt) =>
+                  typeof opt === 'object'
+                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
+                    : opt || ''
+              "
               emit-value
               map-options
               :disable="
@@ -701,19 +803,33 @@ const residentialAddr = useAddressLookup('r')
 const permanentAddr = useAddressLookup('p')
 
 onMounted(() => {
-  residentialAddr.hydrate(props.modelValue?.personal_addt)
-  permanentAddr.hydrate(props.modelValue?.personal_addt)
+  if (props.modelValue?.personal_addt) {
+    residentialAddr.populateAll(props.modelValue.personal_addt)
+    permanentAddr.populateAll(props.modelValue.personal_addt)
+  }
 })
 
 watch(
-  () => props.modelValue?.id,
+  () => [
+    props.modelValue?.id,
+    props.modelValue?.personal_addt?.rregion,
+    props.modelValue?.personal_addt?.rprovince,
+    props.modelValue?.personal_addt?.rcity,
+    props.modelValue?.personal_addt?.pregion,
+    props.modelValue?.personal_addt?.pprovince,
+    props.modelValue?.personal_addt?.pcity,
+  ],
   () => {
-    residentialAddr.hydrate(props.modelValue?.personal_addt)
-    permanentAddr.hydrate(props.modelValue?.personal_addt)
+    if (props.modelValue?.personal_addt) {
+      residentialAddr.populateAll(props.modelValue.personal_addt)
+      permanentAddr.populateAll(props.modelValue.personal_addt)
+    }
   },
+  { immediate: true },
 )
 
 function onResidentialRegionChange(val) {
+  console.log(val)
   residentialAddr.onRegionChange(val, props.modelValue?.personal_addt)
 }
 

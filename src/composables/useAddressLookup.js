@@ -1,5 +1,6 @@
 import { reactive } from 'vue'
 import { useLookupStore } from '@/stores/lookupStore'
+import provincesData from '@/lookups/provinces.json'
 
 export function useAddressLookup(prefix = 'r') {
   const lookupStore = useLookupStore()
@@ -26,27 +27,30 @@ export function useAddressLookup(prefix = 'r') {
     }
   }
 
-  function findRegionId(val) {
+  function normalizeRegionName(val) {
     if (!val && val !== 0) return ''
-
-    if (typeof val === 'object') return val.region_id
-
-    const found = state.regions.find((r) => r.region_name === val || r.region_id == val)
-    return found?.region_id ?? val
+    if (typeof val === 'object') {
+      return val.region_name || val.name || val.region_description || ''
+    }
+    const str = String(val).trim().toUpperCase()
+    const found = state.regions.find(
+      (r) =>
+        String(r.region_name).trim().toUpperCase() === str ||
+        String(r.region_description).trim().toUpperCase() === str ||
+        String(r.region_id) === str,
+    )
+    return found ? found.region_name : val
   }
 
-  function findProvinceId(val) {
-    if (!val && val !== 0) return ''
-    if (typeof val === 'object') return val.province_id
-    const found = state.provinces.find((p) => p.province_name === val || p.province_id == val)
-    return found?.province_id ?? val
-  }
-
-  function findCityId(val) {
-    if (!val && val !== 0) return ''
-    if (typeof val === 'object') return val.municipality_id
-    const found = state.cities.find((c) => c.municipality_name === val || c.municipality_id == val)
-    return found?.municipality_id ?? val
+  function inferRegionFromProvince(provinceVal) {
+    if (!provinceVal) return ''
+    const pStr = String(typeof provinceVal === 'object' ? provinceVal.province_name || provinceVal.name : provinceVal).trim().toUpperCase()
+    const foundProv = provincesData.find(
+      (p) => String(p.province_name).trim().toUpperCase() === pStr,
+    )
+    if (!foundProv) return ''
+    const foundReg = state.regions.find((r) => r.region_id === foundProv.region_id)
+    return foundReg ? foundReg.region_name : ''
   }
 
   async function onRegionChange(regionVal, addressModel) {
@@ -55,14 +59,20 @@ export function useAddressLookup(prefix = 'r') {
       addressModel[cityKey] = ''
       addressModel[barangayKey] = ''
     }
+
     state.provinces = []
     state.cities = []
     state.barangays = []
-    if (regionVal !== '' && regionVal !== null && regionVal !== undefined) {
-      const regionId = findRegionId(regionVal)
+
+    const normalizedRegion = normalizeRegionName(regionVal)
+    if (addressModel && normalizedRegion && addressModel[regionKey] !== normalizedRegion) {
+      addressModel[regionKey] = normalizedRegion
+    }
+
+    if (normalizedRegion) {
       state.loading = true
       try {
-        state.provinces = await lookupStore.fetchProvinces(regionId)
+        state.provinces = await lookupStore.fetchProvinces(normalizedRegion)
       } finally {
         state.loading = false
       }
@@ -74,13 +84,15 @@ export function useAddressLookup(prefix = 'r') {
       addressModel[cityKey] = ''
       addressModel[barangayKey] = ''
     }
+
     state.cities = []
     state.barangays = []
-    if (provinceVal !== '' && provinceVal !== null && provinceVal !== undefined) {
-      const provinceId = findProvinceId(provinceVal)
+
+    if (provinceVal) {
+      const regionName = addressModel ? normalizeRegionName(addressModel[regionKey]) : ''
       state.loading = true
       try {
-        state.cities = await lookupStore.fetchCities(provinceId)
+        state.cities = await lookupStore.fetchCities(provinceVal, regionName)
       } finally {
         state.loading = false
       }
@@ -91,41 +103,55 @@ export function useAddressLookup(prefix = 'r') {
     if (addressModel) {
       addressModel[barangayKey] = ''
     }
+
     state.barangays = []
-    if (cityVal !== '' && cityVal !== null && cityVal !== undefined) {
-      const municipalityId = findCityId(cityVal)
+
+    if (cityVal) {
+      const provinceName = addressModel ? addressModel[provinceKey] : ''
       state.loading = true
       try {
-        state.barangays = await lookupStore.fetchBarangays(municipalityId)
+        state.barangays = await lookupStore.fetchBarangays(cityVal, provinceName)
       } finally {
         state.loading = false
       }
     }
   }
 
-  async function hydrate(addressModel) {
+  async function populateAll(addressModel) {
     if (!addressModel) return
 
     await loadRegions()
 
-    const regVal = addressModel[regionKey]
-    if (regVal !== '' && regVal != null) {
-      const regionId = findRegionId(regVal)
-      state.provinces = await lookupStore.fetchProvinces(regionId)
+    let rawRegVal = addressModel[regionKey]
+    if (!rawRegVal && addressModel[provinceKey]) {
+      const inferred = inferRegionFromProvince(addressModel[provinceKey])
+      if (inferred) {
+        addressModel[regionKey] = inferred
+        rawRegVal = inferred
+      }
+    }
+
+    const regVal = normalizeRegionName(rawRegVal)
+    if (regVal && addressModel[regionKey] !== regVal) {
+      addressModel[regionKey] = regVal
+    }
+
+    if (regVal) {
+      state.provinces = await lookupStore.fetchProvinces(regVal)
     }
 
     const provVal = addressModel[provinceKey]
-    if (provVal !== '' && provVal != null) {
-      const provinceId = findProvinceId(provVal)
-      state.cities = await lookupStore.fetchCities(provinceId)
+    if (provVal) {
+      state.cities = await lookupStore.fetchCities(provVal, regVal)
     }
 
     const cityVal = addressModel[cityKey]
-    if (cityVal !== '' && cityVal != null) {
-      const municipalityId = findCityId(cityVal)
-      state.barangays = await lookupStore.fetchBarangays(municipalityId)
+    if (cityVal) {
+      state.barangays = await lookupStore.fetchBarangays(cityVal, provVal)
     }
   }
+
+  const hydrate = populateAll
 
   return {
     state,
@@ -133,6 +159,7 @@ export function useAddressLookup(prefix = 'r') {
     onRegionChange,
     onProvinceChange,
     onCityChange,
+    populateAll,
     hydrate,
   }
 }

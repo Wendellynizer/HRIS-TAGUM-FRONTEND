@@ -89,7 +89,7 @@ export const createPDS = () => ({
     countrydetails: '',
     date_filed: '',
     gender: '',
-    citizenship_status: 'by birth',
+    citizenship_status: 'byBirth',
     birth_country: '',
   },
   pwd: {

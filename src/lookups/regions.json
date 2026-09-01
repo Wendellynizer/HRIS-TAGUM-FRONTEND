@@ -1,0 +1,92 @@
+[
+  {
+    "region_id": 1,
+    "region_name": "NCR",
+    "region_description": "National Capital Region"
+  },
+  {
+    "region_id": 2,
+    "region_name": "CAR",
+    "region_description": "Cordillera Administrative Region"
+  },
+  {
+    "region_id": 3,
+    "region_name": "REGION I",
+    "region_description": "Ilocos Region"
+  },
+  {
+    "region_id": 4,
+    "region_name": "REGION II",
+    "region_description": "Cagayan Valley"
+  },
+  {
+    "region_id": 5,
+    "region_name": "REGION III",
+    "region_description": "Central Luzon"
+  },
+  {
+    "region_id": 6,
+    "region_name": "REGION IV-A",
+    "region_description": "CALABARZON"
+  },
+  {
+    "region_id": 7,
+    "region_name": "REGION IV-B",
+    "region_description": "MIMAROPA"
+  },
+  {
+    "region_id": 8,
+    "region_name": "REGION V",
+    "region_description": "Bicol Region"
+  },
+  {
+    "region_id": 9,
+    "region_name": "REGION VI",
+    "region_description": "Western Visayas"
+  },
+  {
+    "region_id": 10,
+    "region_name": "REGION VII",
+    "region_description": "Central Visayas"
+  },
+  {
+    "region_id": 11,
+    "region_name": "REGION VIII",
+    "region_description": "Eastern Visayas"
+  },
+  {
+    "region_id": 12,
+    "region_name": "REGION IX",
+    "region_description": "Zamboanga Peninsula"
+  },
+  {
+    "region_id": 13,
+    "region_name": "REGION X",
+    "region_description": "Northern Mindanao"
+  },
+  {
+    "region_id": 14,
+    "region_name": "REGION XI",
+    "region_description": "Davao Region"
+  },
+  {
+    "region_id": 15,
+    "region_name": "REGION XII",
+    "region_description": "SOCCSKSARGEN"
+  },
+  {
+    "region_id": 16,
+    "region_name": "REGION XIII",
+    "region_description": "CARAGA"
+  },
+  {
+    "region_id": 17,
+    "region_name": "ARMM",
+    "region_description": "Autonomous Region in Muslim Mindanao"
+  },
+  {
+    "region_id": 18,
+    "region_name": "BARMM",
+    "region_description": "Bangsamoro Autonomous Region in Muslim Mindanao"
+  }
+]

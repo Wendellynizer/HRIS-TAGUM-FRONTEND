@@ -10,24 +10,233 @@ const EXCLUDED_UPPERCASE_KEYS = new Set([
   'path',
   'url',
   'password',
+  'citizenship_status',
+  'citizenshipStatus',
 ])
 
-function uppercasePayload(data, key = '') {
+const ARRAY_FIELDS_CONFIG = {
+  children: { idKey: 'pmid' },
+  education: { idKey: 'pmid' },
+  civil_service: { idKey: 'pmid' },
+  references: { idKey: 'pmid' },
+  trainings: { idKey: 'pmid' },
+  experience: { idKey: 'id' },
+  ngo: { idKey: 'id' },
+  non_academic: { idKey: 'id' },
+  organization: { idKey: 'id' },
+  skills_list: { idKey: 'id' },
+}
+
+/**
+ * Recursively converts string values in payload to uppercase,
+ * preserving excluded keys like email and file paths.
+ */
+function uppercasePayload(data, fieldKey = '') {
   if (typeof data === 'string') {
-    return EXCLUDED_UPPERCASE_KEYS.has(key) ? data.trim() : data.trim().toUpperCase()
+    return EXCLUDED_UPPERCASE_KEYS.has(fieldKey) ? data.trim() : data.trim().toUpperCase()
   }
   if (Array.isArray(data)) {
-    return data.map((item) => uppercasePayload(item, key))
+    return data.map((element) => uppercasePayload(element, fieldKey))
   }
   if (data !== null && typeof data === 'object') {
-    return Object.fromEntries(Object.entries(data).map(([k, v]) => [k, uppercasePayload(v, k)]))
+    return Object.fromEntries(
+      Object.entries(data).map(([propertyKey, propertyValue]) => [
+        propertyKey,
+        uppercasePayload(propertyValue, propertyKey),
+      ]),
+    )
   }
   return data
+}
+
+/**
+ * Checks if an item in an array has modified values compared to original snapshot.
+ */
+function isItemChanged(originalItem, currentItem) {
+  if (!originalItem) return true
+  const allPropertyKeys = new Set([
+    ...Object.keys(originalItem || {}),
+    ...Object.keys(currentItem || {}),
+  ])
+  for (const propertyKey of allPropertyKeys) {
+    if (propertyKey === 'id' || propertyKey === 'pmid') continue
+    const originalValue = originalItem?.[propertyKey] ?? ''
+    const currentValue = currentItem?.[propertyKey] ?? ''
+    if (String(originalValue).trim() !== String(currentValue).trim()) {
+      return true
+    }
+  }
+  return false
+}
+
+/**
+ * Generates selective update diff payload for PDS.
+ * Compares current form state against the original snapshot taken on fetch.
+ */
+export function generatePdsUpdateDiff(originalPdsData, currentPdsData) {
+  const diffPayload = {}
+  const originalRecord = originalPdsData || {}
+  const currentRecord = currentPdsData || {}
+
+  // 1. Array fields diffing (children, education, work experience, etc.)
+  for (const [fieldName, fieldConfig] of Object.entries(ARRAY_FIELDS_CONFIG)) {
+    const { idKey } = fieldConfig
+    const originalList = Array.isArray(originalRecord[fieldName]) ? originalRecord[fieldName] : []
+    const currentList = Array.isArray(currentRecord[fieldName]) ? currentRecord[fieldName] : []
+
+    const createdItems = []
+    const updatedItems = []
+    const deletedItemIds = []
+
+    // Detect deleted items (present in original snapshot with ID, but removed in current form)
+    for (const originalItem of originalList) {
+      const originalItemId = originalItem[idKey] ?? originalItem.id ?? originalItem.pmid
+      if (originalItemId !== undefined && originalItemId !== null && originalItemId !== '') {
+        const stillExists = currentList.some((currentItem) => {
+          const currentItemId = currentItem[idKey] ?? currentItem.id ?? currentItem.pmid
+          return currentItemId === originalItemId
+        })
+        if (!stillExists) {
+          deletedItemIds.push(originalItemId)
+        }
+      }
+    }
+
+    // Detect created and updated items
+    for (const currentItem of currentList) {
+      const currentItemId = currentItem[idKey] ?? currentItem.id ?? currentItem.pmid
+      if (currentItemId === undefined || currentItemId === null || currentItemId === '') {
+        // No ID -> Newly created item
+        createdItems.push(currentItem)
+      } else {
+        // Has ID -> Check if any properties were modified
+        const matchingOriginalItem = originalList.find((originalItem) => {
+          const originalItemId = originalItem[idKey] ?? originalItem.id ?? originalItem.pmid
+          return originalItemId === currentItemId
+        })
+
+        if (!matchingOriginalItem || isItemChanged(matchingOriginalItem, currentItem)) {
+          updatedItems.push({
+            ...currentItem,
+            [idKey]: currentItemId,
+          })
+        }
+      }
+    }
+
+    const arrayFieldDiff = {}
+    if (createdItems.length > 0) arrayFieldDiff.created = createdItems
+    if (updatedItems.length > 0) arrayFieldDiff.updated = updatedItems
+    if (deletedItemIds.length > 0) arrayFieldDiff.deleted = deletedItemIds
+
+    if (Object.keys(arrayFieldDiff).length > 0) {
+      diffPayload[fieldName] = arrayFieldDiff
+    }
+  }
+
+  // 2. Nested object: personal_addt (additional personal information)
+  const originalAdditional = originalRecord.personal_addt || {}
+  const currentAdditional = currentRecord.personal_addt || {}
+  const additionalDiff = {}
+
+  for (const propertyKey of Object.keys(currentAdditional)) {
+    const originalValue = originalAdditional[propertyKey] ?? ''
+    const currentValue = currentAdditional[propertyKey] ?? ''
+    if (String(currentValue).trim() !== String(originalValue).trim()) {
+      additionalDiff[propertyKey] = currentAdditional[propertyKey]
+    }
+  }
+  if (Object.keys(additionalDiff).length > 0) {
+    diffPayload.personal_addt = additionalDiff
+  }
+
+  // 3. Nested object: pwd (person with disability classification flags)
+  const defaultPwd = {
+    chronic: '0',
+    psychosocial: '0',
+    orthopedic: '0',
+    communication: '0',
+    learning: '0',
+    mental: '0',
+    visual: '0',
+  }
+
+  const isPwdYes = currentRecord.personal_addt?.pwd === 'YES'
+  const isOriginalPwdYes = originalRecord.personal_addt?.pwd === 'YES'
+
+  const safeOriginalPwd =
+    originalRecord.pwd && typeof originalRecord.pwd === 'object'
+      ? { ...defaultPwd, ...originalRecord.pwd }
+      : defaultPwd
+
+  const safeCurrentPwd =
+    currentRecord.pwd && typeof currentRecord.pwd === 'object'
+      ? { ...defaultPwd, ...currentRecord.pwd }
+      : defaultPwd
+
+  if (!isPwdYes) {
+    const hadOriginalPwd =
+      isOriginalPwdYes ||
+      (originalRecord.pwd &&
+        typeof originalRecord.pwd === 'object' &&
+        Object.values(originalRecord.pwd).some((v) => String(v) === '1'))
+
+    if (hadOriginalPwd) {
+      diffPayload.pwd = null
+    }
+  } else {
+    const pwdDiff = {}
+
+    for (const disabilityKey of Object.keys(defaultPwd)) {
+      const originalValue = safeOriginalPwd[disabilityKey] ?? '0'
+      const currentValue = safeCurrentPwd[disabilityKey] ?? '0'
+      if (String(currentValue).trim() !== String(originalValue).trim()) {
+        pwdDiff[disabilityKey] = safeCurrentPwd[disabilityKey]
+      }
+    }
+    if (Object.keys(pwdDiff).length > 0) {
+      diffPayload.pwd = pwdDiff
+    }
+  }
+
+  // 4. Top-level scalar fields
+  const ignoredScalarKeys = new Set([
+    'id',
+    'created_at',
+    'updated_at',
+    'deleted_at',
+    'name',
+    'personal_addt',
+    'pwd',
+    ...Object.keys(ARRAY_FIELDS_CONFIG),
+  ])
+
+  for (const [fieldKey, currentValue] of Object.entries(currentRecord)) {
+    if (ignoredScalarKeys.has(fieldKey)) continue
+
+    const originalValue = originalRecord[fieldKey]
+    const isValueChanged =
+      typeof currentValue === 'number' || typeof originalValue === 'number'
+        ? Number(currentValue || 0) !== Number(originalValue || 0)
+        : String(currentValue ?? '').trim() !== String(originalValue ?? '').trim()
+
+    if (isValueChanged) {
+      diffPayload[fieldKey] = currentValue
+    }
+  }
+
+  // Synchronize spouse_occupation and occupation alias
+  if (diffPayload.spouse_occupation && !diffPayload.occupation) {
+    diffPayload.occupation = diffPayload.spouse_occupation
+  }
+
+  return uppercasePayload(diffPayload)
 }
 
 export const usePdsStore = defineStore('pds', {
   state: () => ({
     currentPds: createPDS(),
+    originalPds: null,
     selectedRecordId: null,
 
     loading: false,
@@ -45,16 +254,19 @@ export const usePdsStore = defineStore('pds', {
 
     currentPdsId: (state) => state.currentPds?.id || state.selectedRecordId,
     formattedName: (state) => {
-      const p = state.currentPds
-      if (!p) return ''
-      const firstMiddle = [p.firstname, p.middlename].filter(Boolean).join(' ')
-      return [p.surname, firstMiddle].filter(Boolean).join(', ').toUpperCase()
+      const personalData = state.currentPds
+      if (!personalData) return ''
+      const firstMiddleName = [personalData.firstname, personalData.middlename]
+        .filter(Boolean)
+        .join(' ')
+      return [personalData.surname, firstMiddleName].filter(Boolean).join(', ').toUpperCase()
     },
   },
 
   actions: {
     resetCurrentPds() {
       this.currentPds = createPDS()
+      this.originalPds = null
       this.step = 1
     },
 
@@ -81,20 +293,21 @@ export const usePdsStore = defineStore('pds', {
       this.dialogOpen = true
     },
 
-    async openViewDialog(id) {
+    async openViewDialog(recordId) {
       this.mode = 'view'
-      this.selectedRecordId = id
+      this.selectedRecordId = recordId
       this.step = 1
       this.dialogOpen = true
-      await this.fetchRecord(id)
+      const res = await this.fetchRecord(recordId)
+      console.log(res)
     },
 
-    async openEditDialog(id) {
+    async openEditDialog(recordId) {
       this.mode = 'edit'
-      this.selectedRecordId = id
+      this.selectedRecordId = recordId
       this.step = 1
       this.dialogOpen = true
-      await this.fetchRecord(id)
+      await this.fetchRecord(recordId)
     },
 
     closeDialog() {
@@ -105,6 +318,10 @@ export const usePdsStore = defineStore('pds', {
       this.mode = 'edit'
     },
 
+    switchToView() {
+      this.mode = 'view'
+    },
+
     syncName() {
       const formatted = this.formattedName
       if (formatted && this.currentPds) {
@@ -112,33 +329,53 @@ export const usePdsStore = defineStore('pds', {
       }
     },
 
-    async fetchRecord(id) {
-      if (!id) {
+    async fetchRecord(recordId) {
+      if (!recordId) {
         this.resetCurrentPds()
         return
       }
 
       this.loading = true
       try {
-        const response = await pdsService.get(id)
+        const response = await pdsService.get(recordId)
         const backendData = response.data?.data || response.data
-        const empty = createPDS()
-        this.currentPds = {
-          ...empty,
-          ...backendData,
-          spouse_occupation:
-            backendData.occupation || backendData.spouse_occupation || empty.spouse_occupation,
-          occupation:
-            backendData.occupation || backendData.spouse_occupation || empty.occupation,
-          personal_addt: {
-            ...empty.personal_addt,
-            ...(backendData.personal_addt || {}),
-          },
-          pwd: {
-            ...empty.pwd,
-            ...(backendData.pwd || {}),
-          },
+        const emptyModel = createPDS()
+
+        const backendPersonalAddt = backendData.personal_addt || {}
+        const mergedPersonalAddt = {
+          ...emptyModel.personal_addt,
+          ...backendPersonalAddt,
+          ip: backendPersonalAddt.ip || 'NO',
+          pwd: backendPersonalAddt.pwd || 'NO',
+          solo_p: backendPersonalAddt.solo_p || 'NO',
         }
+
+        const normalizedDeclarations = {}
+        const declarationKeys = ['q1', 'q11', 'q2', 'q22', 'q3', 'q4', 'q5', 'q6', 'q7']
+        for (const k of declarationKeys) {
+          normalizedDeclarations[k] = backendData[k] || 'NO'
+        }
+
+        const backendPwd =
+          backendData.pwd && typeof backendData.pwd === 'object' ? backendData.pwd : {}
+        const mergedPwd = {
+          ...emptyModel.pwd,
+          ...backendPwd,
+        }
+
+        this.currentPds = {
+          ...emptyModel,
+          ...backendData,
+          ...normalizedDeclarations,
+          spouse_occupation:
+            backendData.occupation || backendData.spouse_occupation || emptyModel.spouse_occupation,
+          occupation:
+            backendData.occupation || backendData.spouse_occupation || emptyModel.occupation,
+          personal_addt: mergedPersonalAddt,
+          pwd: mergedPwd,
+        }
+        // Take deep snapshot for selective update diffing
+        this.originalPds = JSON.parse(JSON.stringify(this.currentPds))
         return this.currentPds
       } catch (error) {
         console.error('Failed to load PDS record:', error)
@@ -148,26 +385,38 @@ export const usePdsStore = defineStore('pds', {
       }
     },
 
-    async saveRecord(payload = null) {
+    async saveRecord(customPayload = null) {
       this.syncName()
       this.saving = true
-
-      const rawData = payload || JSON.parse(JSON.stringify(this.currentPds))
-      const dataToSave = uppercasePayload(rawData)
-
-      if (dataToSave.spouse_occupation && !dataToSave.occupation) {
-        dataToSave.occupation = dataToSave.spouse_occupation
-      }
 
       try {
         let response
 
         if (this.isCreate || !this.selectedRecordId) {
-          response = await pdsService.create(dataToSave)
-        } else {
-          response = await pdsService.update(this.selectedRecordId, dataToSave)
+          const rawData = customPayload || JSON.parse(JSON.stringify(this.currentPds))
+          if (rawData.personal_addt?.pwd !== 'YES') {
+            rawData.pwd = null
+          }
+          const payloadToSave = uppercasePayload(rawData)
+
+          if (payloadToSave.spouse_occupation && !payloadToSave.occupation) {
+            payloadToSave.occupation = payloadToSave.spouse_occupation
+          }
+
+          response = await pdsService.create(payloadToSave)
+          return response
         }
 
+        // Edit Mode: Build selective diff payload
+        const updateDiff =
+          customPayload || generatePdsUpdateDiff(this.originalPds || createPDS(), this.currentPds)
+
+        if (Object.keys(updateDiff).length === 0) {
+          return { noChanges: true }
+        }
+
+        response = await pdsService.update(this.selectedRecordId, updateDiff)
+        this.originalPds = JSON.parse(JSON.stringify(this.currentPds))
         return response
       } catch (error) {
         console.error('Failed to save PDS record:', error)
@@ -177,10 +426,10 @@ export const usePdsStore = defineStore('pds', {
       }
     },
 
-    async deleteRecord(id) {
+    async deleteRecord(recordId) {
       this.loading = true
       try {
-        const response = await pdsService.delete(id)
+        const response = await pdsService.delete(recordId)
         return response
       } catch (error) {
         console.error('Failed to delete PDS record:', error)

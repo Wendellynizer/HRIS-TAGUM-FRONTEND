@@ -87,7 +87,7 @@ export const createEmptyPdsData = () => ({
     countrydetails: '',
     date_filed: '',
     gender: '',
-    citizenship_status: 'by birth',
+    citizenship_status: 'byBirth',
     birth_country: '',
   },
   pwd: {
@@ -203,7 +203,7 @@ export const mockFullPdsData = {
     countrydetails: '',
     date_filed: '',
     gender: 'MAN',
-    citizenship_status: 'by birth',
+    citizenship_status: 'byBirth',
     birth_country: 'PHILIPPINES',
   },
   pwd: {

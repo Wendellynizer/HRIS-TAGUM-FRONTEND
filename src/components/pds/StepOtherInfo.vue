@@ -412,7 +412,16 @@
           </div>
         </template>
         <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
+          <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+            <q-btn
+              v-if="!readonly"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              @click="refDialog.editItem(cellProps.rowIndex)"
+            />
             <q-btn
               v-if="!readonly"
               flat
@@ -483,12 +492,12 @@
       </q-card-section>
     </q-card>
 
-    <!-- Add Reference Dialog -->
+    <!-- Add / Edit Reference Dialog -->
     <q-dialog persistent v-model="refDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-form @submit="refDialog.addItem">
+        <q-form @submit="refDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Reference</div>
+            <div class="text-h6">{{ refDialog.isEditing ? 'Edit Reference' : 'Add Reference' }}</div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -515,7 +524,12 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="refDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
@@ -528,8 +542,7 @@ import { useSelectFilter } from '@/composables/useSelectFilter'
 import { useFormTableDialog } from '@/composables/useFormTableDialog'
 import { refColumns } from '@/constants/columns'
 import { INDIGENOUS_OPTIONS } from '@/constants/pdsOptions'
-import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'
-import { ref } from 'vue'
+import { ref, watch } from 'vue'
 
 const props = defineProps({
   modelValue: {
@@ -554,6 +567,42 @@ if (!props.modelValue.pwd) {
     visual: '0',
   }
 }
+
+// Ensure declaration questions are not null
+const DECLARATION_KEYS = ['q1', 'q11', 'q2', 'q22', 'q3', 'q4', 'q5', 'q6', 'q7']
+DECLARATION_KEYS.forEach((key) => {
+  if (
+    props.modelValue[key] === null ||
+    props.modelValue[key] === undefined ||
+    props.modelValue[key] === ''
+  ) {
+    props.modelValue[key] = 'NO'
+  }
+})
+
+if (props.modelValue.personal_addt) {
+  ;['ip', 'pwd', 'solo_p'].forEach((key) => {
+    if (
+      props.modelValue.personal_addt[key] === null ||
+      props.modelValue.personal_addt[key] === undefined ||
+      props.modelValue.personal_addt[key] === ''
+    ) {
+      props.modelValue.personal_addt[key] = 'NO'
+    }
+  })
+}
+
+// Reset disability flags if PWD question changed to NO
+watch(
+  () => props.modelValue.personal_addt?.pwd,
+  (val) => {
+    if (val === 'NO' && props.modelValue.pwd) {
+      Object.keys(props.modelValue.pwd).forEach((k) => {
+        props.modelValue.pwd[k] = '0'
+      })
+    }
+  },
+)
 
 // Indigenous options
 const allIndigenous = ref(INDIGENOUS_OPTIONS)

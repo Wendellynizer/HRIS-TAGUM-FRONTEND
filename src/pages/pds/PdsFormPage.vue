@@ -189,8 +189,22 @@ const $q = useQuasar()
 const pdsStore = usePdsStore()
 
 async function handleSave() {
+  const isUpdating = pdsStore.isEdit
+
   try {
     const saved = await pdsStore.saveRecord()
+
+    if (saved?.noChanges) {
+      $q.notify({
+        type: 'info',
+        icon: 'info',
+        message: 'No changes detected.',
+        position: 'top',
+        timeout: 2500,
+      })
+      pdsStore.switchToView()
+      return
+    }
 
     $q.notify({
       type: 'positive',
@@ -201,7 +215,15 @@ async function handleSave() {
     })
 
     emit('save', saved)
-    pdsStore.closeDialog()
+
+    if (isUpdating) {
+      if (pdsStore.selectedRecordId) {
+        await pdsStore.fetchRecord(pdsStore.selectedRecordId)
+      }
+      pdsStore.switchToView()
+    } else {
+      pdsStore.closeDialog()
+    }
   } catch (error) {
     console.error('Failed to save PDS:', error)
 
@@ -236,7 +258,7 @@ async function handleSave() {
 }
 
 .action-btn {
-  border-radius: 8px;
+  border-radius: 4px;
   font-weight: 600;
 }
 

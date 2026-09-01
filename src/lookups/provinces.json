@@ -1,0 +1,412 @@
+[
+  {
+    "province_id": 1,
+    "region_id": 1,
+    "province_name": "METRO MANILA"
+  },
+  {
+    "province_id": 2,
+    "region_id": 3,
+    "province_name": "ILOCOS NORTE"
+  },
+  {
+    "province_id": 3,
+    "region_id": 3,
+    "province_name": "ILOCOS SUR"
+  },
+  {
+    "province_id": 4,
+    "region_id": 3,
+    "province_name": "LA UNION"
+  },
+  {
+    "province_id": 5,
+    "region_id": 3,
+    "province_name": "PANGASINAN"
+  },
+  {
+    "province_id": 6,
+    "region_id": 4,
+    "province_name": "BATANES"
+  },
+  {
+    "province_id": 7,
+    "region_id": 4,
+    "province_name": "CAGAYAN"
+  },
+  {
+    "province_id": 8,
+    "region_id": 4,
+    "province_name": "ISABELA"
+  },
+  {
+    "province_id": 9,
+    "region_id": 4,
+    "province_name": "NUEVA VIZCAYA"
+  },
+  {
+    "province_id": 10,
+    "region_id": 4,
+    "province_name": "QUIRINO"
+  },
+  {
+    "province_id": 11,
+    "region_id": 5,
+    "province_name": "BATAAN"
+  },
+  {
+    "province_id": 12,
+    "region_id": 5,
+    "province_name": "BULACAN"
+  },
+  {
+    "province_id": 13,
+    "region_id": 5,
+    "province_name": "NUEVA ECIJA"
+  },
+  {
+    "province_id": 14,
+    "region_id": 5,
+    "province_name": "PAMPANGA"
+  },
+  {
+    "province_id": 15,
+    "region_id": 5,
+    "province_name": "TARLAC"
+  },
+  {
+    "province_id": 16,
+    "region_id": 5,
+    "province_name": "ZAMBALES"
+  },
+  {
+    "province_id": 17,
+    "region_id": 5,
+    "province_name": "AURORA"
+  },
+  {
+    "province_id": 18,
+    "region_id": 6,
+    "province_name": "BATANGAS"
+  },
+  {
+    "province_id": 19,
+    "region_id": 6,
+    "province_name": "CAVITE"
+  },
+  {
+    "province_id": 20,
+    "region_id": 6,
+    "province_name": "LAGUNA"
+  },
+  {
+    "province_id": 21,
+    "region_id": 6,
+    "province_name": "QUEZON"
+  },
+  {
+    "province_id": 22,
+    "region_id": 6,
+    "province_name": "RIZAL"
+  },
+  {
+    "province_id": 23,
+    "region_id": 7,
+    "province_name": "MARINDUQUE"
+  },
+  {
+    "province_id": 24,
+    "region_id": 7,
+    "province_name": "OCCIDENTAL MINDORO"
+  },
+  {
+    "province_id": 25,
+    "region_id": 7,
+    "province_name": "ORIENTAL MINDORO"
+  },
+  {
+    "province_id": 26,
+    "region_id": 7,
+    "province_name": "PALAWAN"
+  },
+  {
+    "province_id": 27,
+    "region_id": 7,
+    "province_name": "ROMBLON"
+  },
+  {
+    "province_id": 28,
+    "region_id": 8,
+    "province_name": "ALBAY"
+  },
+  {
+    "province_id": 29,
+    "region_id": 8,
+    "province_name": "CAMARINES NORTE"
+  },
+  {
+    "province_id": 30,
+    "region_id": 8,
+    "province_name": "CAMARINES SUR"
+  },
+  {
+    "province_id": 31,
+    "region_id": 8,
+    "province_name": "CATANDUANES"
+  },
+  {
+    "province_id": 32,
+    "region_id": 8,
+    "province_name": "MASBATE"
+  },
+  {
+    "province_id": 33,
+    "region_id": 8,
+    "province_name": "SORSOGON"
+  },
+  {
+    "province_id": 34,
+    "region_id": 9,
+    "province_name": "AKLAN"
+  },
+  {
+    "province_id": 35,
+    "region_id": 9,
+    "province_name": "ANTIQUE"
+  },
+  {
+    "province_id": 36,
+    "region_id": 9,
+    "province_name": "CAPIZ"
+  },
+  {
+    "province_id": 37,
+    "region_id": 9,
+    "province_name": "ILOILO"
+  },
+  {
+    "province_id": 38,
+    "region_id": 9,
+    "province_name": "NEGROS OCCIDENTAL"
+  },
+  {
+    "province_id": 39,
+    "region_id": 9,
+    "province_name": "GUIMARAS"
+  },
+  {
+    "province_id": 40,
+    "region_id": 10,
+    "province_name": "BOHOL"
+  },
+  {
+    "province_id": 41,
+    "region_id": 10,
+    "province_name": "CEBU"
+  },
+  {
+    "province_id": 42,
+    "region_id": 10,
+    "province_name": "NEGROS ORIENTAL"
+  },
+  {
+    "province_id": 43,
+    "region_id": 10,
+    "province_name": "SIQUIJOR"
+  },
+  {
+    "province_id": 44,
+    "region_id": 11,
+    "province_name": "EASTERN SAMAR"
+  },
+  {
+    "province_id": 45,
+    "region_id": 11,
+    "province_name": "LEYTE"
+  },
+  {
+    "province_id": 46,
+    "region_id": 11,
+    "province_name": "NORTHERN SAMAR"
+  },
+  {
+    "province_id": 47,
+    "region_id": 11,
+    "province_name": "SAMAR"
+  },
+  {
+    "province_id": 48,
+    "region_id": 11,
+    "province_name": "SOUTHERN LEYTE"
+  },
+  {
+    "province_id": 49,
+    "region_id": 11,
+    "province_name": "BILIRAN"
+  },
+  {
+    "province_id": 50,
+    "region_id": 12,
+    "province_name": "ZAMBOANGA DEL NORTE"
+  },
+  {
+    "province_id": 51,
+    "region_id": 12,
+    "province_name": "ZAMBOANGA DEL SUR"
+  },
+  {
+    "province_id": 52,
+    "region_id": 12,
+    "province_name": "ZAMBOANGA SIBUGAY"
+  },
+  {
+    "province_id": 53,
+    "region_id": 13,
+    "province_name": "BUKIDNON"
+  },
+  {
+    "province_id": 54,
+    "region_id": 13,
+    "province_name": "CAMIGUIN"
+  },
+  {
+    "province_id": 55,
+    "region_id": 13,
+    "province_name": "LANAO DEL NORTE"
+  },
+  {
+    "province_id": 56,
+    "region_id": 13,
+    "province_name": "MISAMIS OCCIDENTAL"
+  },
+  {
+    "province_id": 57,
+    "region_id": 13,
+    "province_name": "MISAMIS ORIENTAL"
+  },
+  {
+    "province_id": 58,
+    "region_id": 14,
+    "province_name": "DAVAO DEL NORTE"
+  },
+  {
+    "province_id": 59,
+    "region_id": 14,
+    "province_name": "DAVAO DEL SUR"
+  },
+  {
+    "province_id": 60,
+    "region_id": 14,
+    "province_name": "DAVAO ORIENTAL"
+  },
+  {
+    "province_id": 61,
+    "region_id": 14,
+    "province_name": "DAVAO DE ORO"
+  },
+  {
+    "province_id": 62,
+    "region_id": 14,
+    "province_name": "DAVAO OCCIDENTAL"
+  },
+  {
+    "province_id": 63,
+    "region_id": 15,
+    "province_name": "COTABATO"
+  },
+  {
+    "province_id": 64,
+    "region_id": 15,
+    "province_name": "SOUTH COTABATO"
+  },
+  {
+    "province_id": 65,
+    "region_id": 15,
+    "province_name": "SULTAN KUDARAT"
+  },
+  {
+    "province_id": 66,
+    "region_id": 15,
+    "province_name": "SARANGANI"
+  },
+  {
+    "province_id": 67,
+    "region_id": 2,
+    "province_name": "ABRA"
+  },
+  {
+    "province_id": 68,
+    "region_id": 2,
+    "province_name": "BENGUET"
+  },
+  {
+    "province_id": 69,
+    "region_id": 2,
+    "province_name": "IFUGAO"
+  },
+  {
+    "province_id": 70,
+    "region_id": 2,
+    "province_name": "KALINGA"
+  },
+  {
+    "province_id": 71,
+    "region_id": 2,
+    "province_name": "MOUNTAIN PROVINCE"
+  },
+  {
+    "province_id": 72,
+    "region_id": 2,
+    "province_name": "APAYAO"
+  },
+  {
+    "province_id": 73,
+    "region_id": 17,
+    "province_name": "BASILAN"
+  },
+  {
+    "province_id": 74,
+    "region_id": 17,
+    "province_name": "LANAO DEL SUR"
+  },
+  {
+    "province_id": 75,
+    "region_id": 17,
+    "province_name": "MAGUINDANAO"
+  },
+  {
+    "province_id": 76,
+    "region_id": 17,
+    "province_name": "SULU"
+  },
+  {
+    "province_id": 77,
+    "region_id": 17,
+    "province_name": "TAWI-TAWI"
+  },
+  {
+    "province_id": 78,
+    "region_id": 16,
+    "province_name": "AGUSAN DEL NORTE"
+  },
+  {
+    "province_id": 79,
+    "region_id": 16,
+    "province_name": "AGUSAN DEL SUR"
+  },
+  {
+    "province_id": 80,
+    "region_id": 16,
+    "province_name": "SURIGAO DEL NORTE"
+  },
+  {
+    "province_id": 81,
+    "region_id": 16,
+    "province_name": "SURIGAO DEL SUR"
+  },
+  {
+    "province_id": 82,
+    "region_id": 16,
+    "province_name": "DINAGAT ISLANDS"
+  }
+]

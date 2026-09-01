@@ -14,7 +14,7 @@
           label="New Record"
           class="create-btn"
           size="sm"
-          @click="openAddDialog"
+          @click="openCreateDialog"
         />
       </div>
     </div>
@@ -249,7 +249,7 @@ function viewRecord(row) {
   pdsStore.openViewDialog(row.id)
 }
 
-function openAddDialog() {
+function openCreateDialog() {
   pdsStore.openCreateDialog()
 }
 

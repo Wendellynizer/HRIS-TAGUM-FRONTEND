@@ -1,23 +1,25 @@
 import { api } from '@/boot/api'
 import BASEURL from '@/services/baseUrls'
+import regions from '@/lookups/regions.json'
 
 export default {
   getRegions() {
-    return api.get(BASEURL.LOOKUP.REGION)
+    return Promise.resolve({ data: regions })
   },
-  getProvinces(regionId) {
-    return api.get(BASEURL.LOOKUP.PROVINCE, { params: { region_id: regionId } })
+  getProvinces(params) {
+    const query = typeof params === 'string' ? { region_name: params } : params
+    return api.get(BASEURL.LOOKUP.PROVINCE, { params: query })
   },
-  getMunicipalities(provinceId) {
-    return api.get(BASEURL.LOOKUP.MUNICIPALITY, { params: { province_id: provinceId } })
+  getMunicipalities(params) {
+    const query = typeof params === 'string' ? { province_name: params } : params
+    return api.get(BASEURL.LOOKUP.MUNICIPALITY, { params: query })
   },
-  getCities(provinceId) {
-    return this.getMunicipalities(provinceId)
+  getCities(params) {
+    return this.getMunicipalities(params)
   },
-  getBarangays(municipalityId) {
-    return api.get(BASEURL.LOOKUP.BARANGAY, {
-      params: { municipality_id: municipalityId, city_id: municipalityId },
-    })
+  getBarangays(params) {
+    const query = typeof params === 'string' ? { municipality_name: params } : params
+    return api.get(BASEURL.LOOKUP.BARANGAY, { params: query })
   },
 
   getEducations() {

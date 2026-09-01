@@ -32,7 +32,16 @@
           </div>
         </template>
         <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
+          <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+            <q-btn
+              v-if="!readonly"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              @click="educationDialog.editItem(cellProps.rowIndex)"
+            />
             <q-btn
               v-if="!readonly"
               flat
@@ -77,7 +86,16 @@
           </div>
         </template>
         <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
+          <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+            <q-btn
+              v-if="!readonly"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              @click="eligibilityDialog.editItem(cellProps.rowIndex)"
+            />
             <q-btn
               v-if="!readonly"
               flat
@@ -122,7 +140,16 @@
           </div>
         </template>
         <template #body-cell-actions="cellProps">
-          <q-td :props="cellProps" class="text-right">
+          <q-td :props="cellProps" class="text-right q-gutter-x-xs">
+            <q-btn
+              v-if="!readonly"
+              flat
+              round
+              dense
+              icon="edit"
+              color="primary"
+              @click="workDialog.editItem(cellProps.rowIndex)"
+            />
             <q-btn
               v-if="!readonly"
               flat
@@ -137,12 +164,14 @@
       </q-table>
     </q-card>
 
-    <!-- Add Education Dialog -->
+    <!-- Add / Edit Education Dialog -->
     <q-dialog persistent v-model="educationDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-form @submit="educationDialog.addItem">
+        <q-form @submit="educationDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Education</div>
+            <div class="text-h6">
+              {{ educationDialog.isEditing ? 'Edit Education' : 'Add Education' }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -214,9 +243,7 @@
             <div class="col-12 col-sm-6">
               <q-input
                 v-model="educationDialog.form.date_attended"
-                label="Period of Attendance From (Year)"
-                placeholder="YYYY"
-                mask="####"
+                label="Period of Attendance (Year)"
                 outlined
                 dense
                 hide-bottom-space
@@ -227,9 +254,7 @@
             <div class="col-12 col-sm-6">
               <q-input
                 v-model="educationDialog.form.year_level"
-                label="Period of Attendance To (Year)"
-                placeholder="YYYY"
-                mask="####"
+                label="Year Graduated"
                 outlined
                 dense
                 hide-bottom-space
@@ -278,18 +303,29 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="educationDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
     </q-dialog>
 
-    <!-- Add Eligibility Dialog -->
+    <!-- Add / Edit Eligibility Dialog -->
     <q-dialog persistent v-model="eligibilityDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-form @submit="eligibilityDialog.addItem">
+        <q-form @submit="eligibilityDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Civil Service Eligibility</div>
+            <div class="text-h6">
+              {{
+                eligibilityDialog.isEditing
+                  ? 'Edit Civil Service Eligibility'
+                  : 'Add Civil Service Eligibility'
+              }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -392,18 +428,25 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="eligibilityDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
     </q-dialog>
 
-    <!-- Add Work Experience Dialog -->
+    <!-- Add / Edit Work Experience Dialog -->
     <q-dialog persistent v-model="workDialog.isOpen">
       <q-card style="min-width: 500px">
-        <q-form @submit="workDialog.addItem">
+        <q-form @submit="workDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">Add Work Experience</div>
+            <div class="text-h6">
+              {{ workDialog.isEditing ? 'Edit Work Experience' : 'Add Work Experience' }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -495,7 +538,12 @@
 
           <q-card-actions align="right">
             <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-            <q-btn unelevated color="primary" label="Add" type="submit" />
+            <q-btn
+              unelevated
+              color="primary"
+              :label="workDialog.isEditing ? 'Update' : 'Add'"
+              type="submit"
+            />
           </q-card-actions>
         </q-form>
       </q-card>
@@ -600,6 +648,21 @@ const educationDialog = useFormTableDialog(
       orders: currentLength + 1,
     }
     delete item.highest_level
+    return item
+  },
+  (rawItem) => {
+    const item = { ...rawItem }
+    if (!item.highest_level) {
+      if (item.num_units && Number(item.num_units) > 0) {
+        item.highest_level = String(item.num_units)
+      } else if (
+        item.graduated === 'NO' &&
+        item.year_level &&
+        !/^\d{4}$/.test(String(item.year_level).trim())
+      ) {
+        item.highest_level = item.year_level
+      }
+    }
     return item
   },
 )

@@ -12,9 +12,9 @@ export default {
     return api.post(BASEURL.PDS, payload)
   },
   update(id, payload) {
-    return api.put(`${BASEURL.PDS}/${id}`, payload)
+    return api.post(`${BASEURL.PDS}/${id}`, payload)
   },
   delete(id) {
-    return api.delete(`${BASEURL.PDS}/${id}`)
+    return api.post(`${BASEURL.PDS}/${id}/delete`)
   },
 }
