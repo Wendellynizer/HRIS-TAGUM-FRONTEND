@@ -18,6 +18,27 @@ const routes = [
         path: 'test-page',
         component: () => import('@/pages/TestPage.vue'),
       },
+      {
+        path: 'service-records',
+        component: () => import('@/pages/serviceRecords/serviceRecordsPage.vue'),
+      },
+      {
+        path: 'service-records/:id',
+        component: () => import('@/pages/serviceRecords/serviceRecordList.vue'),
+        props: { mode: 'view' },
+      },
+      {
+        path: 'activity-logs',
+        component: () => import('@/pages/activityLogsPage.vue'),
+      },
+      {
+        path: 'user-access',
+        component: () => import('@/pages/userAccessPage.vue'),
+      },
+      {
+        path: 'profile',
+        component: () => import('@/pages/userProfilePage.vue'),
+      },
     ],
   },
 
