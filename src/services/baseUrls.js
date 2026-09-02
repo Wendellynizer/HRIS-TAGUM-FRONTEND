@@ -6,6 +6,8 @@
 const BASEURL = {
   PDS: '/pds',
   EMPLOYEE_PROFILE: '/employee-profile',
+  SERVICE_RECORD: '/service-record',
+  SERVICE: (serviceId) => `/service-record/services/${serviceId}`,
   LOOKUP: {
     REGION: '/lookups/regions',
     PROVINCE: '/lookups/provinces',
