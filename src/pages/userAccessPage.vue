@@ -142,32 +142,29 @@
         <q-card-section class="q-pa-md">
           <div class="form-grid">
             <q-input
-              v-model.trim="userForm.name"
+              v-model.trim="userForm.firstname"
               outlined
               dense
-              label="Full Name"
-              class="form-field span-2"
-              :rules="[(val) => !!val || 'Full name is required']"
+              label="First Name"
+              class="form-field"
+              :rules="[(val) => !!val || 'First name is required']"
             />
 
             <q-input
-              v-model.trim="userForm.email"
+              v-model.trim="userForm.lastname"
               outlined
               dense
-              type="email"
-              label="Email"
+              label="Last Name"
               class="form-field"
-              :rules="[
-                (val) => !!val || 'Email is required',
-                (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) || 'Enter a valid email',
-              ]"
+              :rules="[(val) => !!val || 'Last name is required']"
             />
+
             <q-input
               v-model.trim="userForm.username"
               outlined
               dense
               label="Username"
-              class="form-field"
+              class="form-field span-2"
               :rules="[
                 (val) => !!val || 'Username is required',
                 (val) => val.length >= 3 || 'Use at least 3 characters',
@@ -295,13 +292,6 @@ const columns = [
     sortable: true,
   },
   {
-    name: 'email',
-    label: 'Email',
-    field: 'email',
-    align: 'left',
-    sortable: true,
-  },
-  {
     name: 'role',
     label: 'Role',
     field: 'role',
@@ -328,7 +318,7 @@ const filteredRows = computed(() => {
   if (!query) return rows.value
 
   return rows.value.filter((row) =>
-    [row.name, row.username, row.email, row.role, row.status]
+    [row.name, row.username, row.role, row.status]
       .filter((value) => value !== null && value !== undefined)
       .some((value) => String(value).toLowerCase().includes(query)),
   )
@@ -360,9 +350,9 @@ watch(searchQuery, () => {
 
 function createEmptyUserForm() {
   return {
-    name: '',
+    firstname: '',
+    lastname: '',
     username: '',
-    email: '',
     role: 'Viewer',
     status: 'Active',
     password: '',
@@ -383,11 +373,14 @@ function closeAddUserModal() {
 
 function saveUser() {
   const nextId = rows.value.length > 0 ? Math.max(...rows.value.map((row) => row.id || 0)) + 1 : 1
+  const fullName = [userForm.value.firstname, userForm.value.lastname].filter(Boolean).join(' ')
+
   const newUser = {
     id: nextId,
-    name: userForm.value.name,
+    name: fullName,
+    firstname: userForm.value.firstname,
+    lastname: userForm.value.lastname,
     username: userForm.value.username,
-    email: userForm.value.email,
     role: userForm.value.role,
     status: userForm.value.status,
   }
