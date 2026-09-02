@@ -27,4 +27,5 @@ yarn-error.log*
 
 .agents/
 .claude/
+.fallow/
 skills-lock.json

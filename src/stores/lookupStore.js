@@ -1,5 +1,7 @@
 import { defineStore } from 'pinia'
 import lookupService from '@/services/lookupService'
+import regionsData from '@/lookups/regions.json'
+import provincesData from '@/lookups/provinces.json'
 
 function extractArray(res) {
   const raw = res?.data
@@ -10,7 +12,7 @@ function extractArray(res) {
 
 export const useLookupStore = defineStore('lookup', {
   state: () => ({
-    regions: [],
+    regions: regionsData,
     provincesByRegion: {},
     citiesByProvince: {},
     barangaysByCity: {},
@@ -41,6 +43,38 @@ export const useLookupStore = defineStore('lookup', {
       } finally {
         this.loading = false
       }
+    },
+
+    normalizeRegionName(val) {
+      if (!val && val !== 0) return ''
+      if (typeof val === 'object') {
+        return val.region_name || val.name || val.region_description || ''
+      }
+      const str = String(val).trim().toUpperCase()
+      const found = this.regions.find(
+        (r) =>
+          String(r.region_name).trim().toUpperCase() === str ||
+          String(r.region_description).trim().toUpperCase() === str ||
+          String(r.region_id) === str,
+      )
+      return found ? found.region_name : val
+    },
+
+    inferRegionFromProvince(provinceVal) {
+      if (!provinceVal) return ''
+      const pStr = String(
+        typeof provinceVal === 'object'
+          ? provinceVal.province_name || provinceVal.name
+          : provinceVal,
+      )
+        .trim()
+        .toUpperCase()
+      const foundProv = provincesData.find(
+        (p) => String(p.province_name).trim().toUpperCase() === pStr,
+      )
+      if (!foundProv) return ''
+      const foundReg = this.regions.find((r) => r.region_id === foundProv.region_id)
+      return foundReg ? foundReg.region_name : ''
     },
 
     async fetchProvinces(regionName) {
@@ -135,6 +169,49 @@ export const useLookupStore = defineStore('lookup', {
         return []
       } finally {
         this.loading = false
+      }
+    },
+
+    async populateAddress(addressModel) {
+      if (!addressModel) return
+      await this.fetchRegions()
+
+      // Residential address normalization & lookup
+      if (!addressModel.rregion && addressModel.rprovince) {
+        const inferred = this.inferRegionFromProvince(addressModel.rprovince)
+        if (inferred) addressModel.rregion = inferred
+      }
+      const normalizedRRegion = this.normalizeRegionName(addressModel.rregion)
+      if (normalizedRRegion && addressModel.rregion !== normalizedRRegion) {
+        addressModel.rregion = normalizedRRegion
+      }
+      if (normalizedRRegion) {
+        await this.fetchProvinces(normalizedRRegion)
+      }
+      if (addressModel.rprovince) {
+        await this.fetchCities(addressModel.rprovince, normalizedRRegion)
+      }
+      if (addressModel.rcity) {
+        await this.fetchBarangays(addressModel.rcity, addressModel.rprovince)
+      }
+
+      // Permanent address normalization & lookup
+      if (!addressModel.pregion && addressModel.pprovince) {
+        const inferred = this.inferRegionFromProvince(addressModel.pprovince)
+        if (inferred) addressModel.pregion = inferred
+      }
+      const normalizedPRegion = this.normalizeRegionName(addressModel.pregion)
+      if (normalizedPRegion && addressModel.pregion !== normalizedPRegion) {
+        addressModel.pregion = normalizedPRegion
+      }
+      if (normalizedPRegion) {
+        await this.fetchProvinces(normalizedPRegion)
+      }
+      if (addressModel.pprovince) {
+        await this.fetchCities(addressModel.pprovince, normalizedPRegion)
+      }
+      if (addressModel.pcity) {
+        await this.fetchBarangays(addressModel.pcity, addressModel.pprovince)
       }
     },
   },
