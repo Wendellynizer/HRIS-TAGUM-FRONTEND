@@ -18,7 +18,7 @@
               :readonly="readonly"
               class="pds-field upper-field"
               hide-bottom-space
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
 
@@ -30,7 +30,7 @@
               dense
               :readonly="readonly"
               class="pds-field upper-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               hide-bottom-space
             />
           </div>
@@ -59,7 +59,7 @@
               :readonly="readonly"
               class="pds-field"
               hide-bottom-space
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
 
@@ -72,7 +72,7 @@
               :readonly="readonly"
               class="pds-field upper-field"
               hide-bottom-space
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
         </div>
@@ -89,7 +89,7 @@
               :readonly="readonly"
               hide-bottom-space
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
 
@@ -103,7 +103,7 @@
               hide-bottom-space
               :readonly="readonly"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
         </div>
@@ -120,7 +120,7 @@
               :readonly="readonly"
               hide-bottom-space
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
           <div class="col-12 col-sm-6 col-md-3">
@@ -134,7 +134,7 @@
               :readonly="readonly"
               hide-bottom-space
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
           <div class="col-12 col-sm-6 col-md-3">
@@ -148,7 +148,7 @@
               :readonly="readonly"
               hide-bottom-space
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
         </div>
@@ -164,7 +164,7 @@
               dense
               :readonly="readonly"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
           <div class="col-12 col-sm-6 col-md-2">
@@ -365,7 +365,7 @@
               :readonly="readonly"
               class="pds-field full-width"
               @update:model-value="onReligionSelect"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
 
@@ -381,7 +381,7 @@
               @update:model-value="onCustomReligionInput"
               :rules="
                 selectedReligion === 'OTHER RELIGIOUS AFFILIATIONS'
-                  ? [(val) => !!val || VALIDATION_ERROR_MESSAGE]
+                  ? requiredRules
                   : []
               "
             />
@@ -397,7 +397,7 @@
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.rregion"
-              :options="residentialAddr.state.regions"
+              :options="regions"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -414,7 +414,7 @@
               dense
               hide-bottom-space
               :readonly="readonly"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               class="pds-field"
               @update:model-value="onResidentialRegionChange"
             />
@@ -423,7 +423,7 @@
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.rprovince"
-              :options="residentialAddr.state.provinces"
+              :options="residentialProvinces"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -446,7 +446,7 @@
               dense
               hide-bottom-space
               :readonly="readonly"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               class="pds-field"
               @update:model-value="onResidentialProvinceChange"
             />
@@ -455,7 +455,7 @@
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.rcity"
-              :options="residentialAddr.state.cities"
+              :options="residentialCities"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -487,7 +487,7 @@
               dense
               hide-bottom-space
               :readonly="readonly"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               class="pds-field"
               @update:model-value="onResidentialCityChange"
             />
@@ -498,7 +498,7 @@
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.rbarangay"
-              :options="residentialAddr.state.barangays"
+              :options="residentialBarangays"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -521,7 +521,7 @@
               dense
               hide-bottom-space
               :readonly="readonly"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               class="pds-field"
             />
           </div>
@@ -568,7 +568,7 @@
               hide-bottom-space
               :readonly="readonly"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
         </div>
@@ -590,7 +590,7 @@
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.pregion"
-              :options="permanentAddr.state.regions"
+              :options="regions"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -609,14 +609,14 @@
               :readonly="readonly || sameAsResidential"
               :disable="sameAsResidential"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               @update:model-value="onPermRegionChange"
             />
           </div>
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.pprovince"
-              :options="permanentAddr.state.provinces"
+              :options="permanentProvinces"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -642,14 +642,14 @@
               hide-bottom-space
               :readonly="readonly || sameAsResidential"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               @update:model-value="onPermProvinceChange"
             />
           </div>
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.pcity"
-              :options="permanentAddr.state.cities"
+              :options="permanentCities"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -683,7 +683,7 @@
               hide-bottom-space
               :readonly="readonly || sameAsResidential"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
               @update:model-value="onPermCityChange"
             />
           </div>
@@ -693,7 +693,7 @@
           <div class="col-12 col-md-4">
             <q-select
               v-model="modelValue.personal_addt.pbarangay"
-              :options="permanentAddr.state.barangays"
+              :options="permanentBarangays"
               :option-label="
                 (opt) =>
                   typeof opt === 'object'
@@ -719,7 +719,7 @@
               hide-bottom-space
               :readonly="readonly || sameAsResidential"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
           <div class="col-12 col-md-4">
@@ -764,7 +764,7 @@
               hide-bottom-space
               :readonly="readonly || sameAsResidential"
               class="pds-field"
-              :rules="[(val) => !!val || VALIDATION_ERROR_MESSAGE]"
+              :rules="requiredRules"
             />
           </div>
         </div>
@@ -783,8 +783,10 @@ import {
   CITIZENSHIP_OPTIONS,
   RELIGION_OPTIONS,
 } from '@/constants/pdsOptions'
-import { useAddressLookup } from '@/composables/useAddressLookup'
-import { ref, watch, onMounted } from 'vue'
+import { useLookupStore } from '@/stores/lookupStore'
+import { ref, computed, watch, onMounted } from 'vue'
+
+const requiredRules = [(val) => !!val || VALIDATION_ERROR_MESSAGE]
 
 const props = defineProps({
   modelValue: {
@@ -797,60 +799,149 @@ const props = defineProps({
   },
 })
 
-// TODO: find a way to dedup api callings
-// Address Lookups for Residential and Permanent
-const residentialAddr = useAddressLookup('r')
-const permanentAddr = useAddressLookup('p')
+const lookupStore = useLookupStore()
 
-onMounted(() => {
+onMounted(async () => {
+  await lookupStore.fetchRegions()
   if (props.modelValue?.personal_addt) {
-    residentialAddr.populateAll(props.modelValue.personal_addt)
-    permanentAddr.populateAll(props.modelValue.personal_addt)
+    lookupStore.populateAddress(props.modelValue.personal_addt)
   }
 })
 
+// Address computed option lists from centralized lookup store
+const regions = computed(() => lookupStore.regions)
+
+const residentialProvinces = computed(() => {
+  const regionName = props.modelValue?.personal_addt?.rregion
+  return regionName ? lookupStore.provincesByRegion[regionName] || [] : []
+})
+
+const residentialCities = computed(() => {
+  const addt = props.modelValue?.personal_addt
+  if (!addt?.rprovince) return []
+  return (
+    lookupStore.citiesByProvince[`${addt.rregion}:${addt.rprovince}`] ||
+    lookupStore.citiesByProvince[addt.rprovince] ||
+    []
+  )
+})
+
+const residentialBarangays = computed(() => {
+  const addt = props.modelValue?.personal_addt
+  if (!addt?.rcity) return []
+  return (
+    lookupStore.barangaysByCity[`${addt.rprovince}:${addt.rcity}`] ||
+    lookupStore.barangaysByCity[addt.rcity] ||
+    []
+  )
+})
+
+const permanentProvinces = computed(() => {
+  const regionName = props.modelValue?.personal_addt?.pregion
+  return regionName ? lookupStore.provincesByRegion[regionName] || [] : []
+})
+
+const permanentCities = computed(() => {
+  const addt = props.modelValue?.personal_addt
+  if (!addt?.pprovince) return []
+  return (
+    lookupStore.citiesByProvince[`${addt.pregion}:${addt.pprovince}`] ||
+    lookupStore.citiesByProvince[addt.pprovince] ||
+    []
+  )
+})
+
+const permanentBarangays = computed(() => {
+  const addt = props.modelValue?.personal_addt
+  if (!addt?.pcity) return []
+  return (
+    lookupStore.barangaysByCity[`${addt.pprovince}:${addt.pcity}`] ||
+    lookupStore.barangaysByCity[addt.pcity] ||
+    []
+  )
+})
+
+// Populate address lookups when record is mounted/changed
 watch(
   () => [
     props.modelValue?.id,
     props.modelValue?.personal_addt?.rregion,
     props.modelValue?.personal_addt?.rprovince,
-    props.modelValue?.personal_addt?.rcity,
     props.modelValue?.personal_addt?.pregion,
     props.modelValue?.personal_addt?.pprovince,
-    props.modelValue?.personal_addt?.pcity,
   ],
   () => {
     if (props.modelValue?.personal_addt) {
-      residentialAddr.populateAll(props.modelValue.personal_addt)
-      permanentAddr.populateAll(props.modelValue.personal_addt)
+      lookupStore.populateAddress(props.modelValue.personal_addt)
     }
   },
   { immediate: true },
 )
 
-function onResidentialRegionChange(val) {
-  console.log(val)
-  residentialAddr.onRegionChange(val, props.modelValue?.personal_addt)
+function onResidentialRegionChange(region) {
+  const addt = props.modelValue?.personal_addt
+  if (addt) {
+    addt.rprovince = ''
+    addt.rcity = ''
+    addt.rbarangay = ''
+  }
+  if (region) {
+    lookupStore.fetchProvinces(region)
+  }
 }
 
-function onResidentialProvinceChange(val) {
-  residentialAddr.onProvinceChange(val, props.modelValue?.personal_addt)
+function onResidentialProvinceChange(province) {
+  const addt = props.modelValue?.personal_addt
+  if (addt) {
+    addt.rcity = ''
+    addt.rbarangay = ''
+  }
+  if (province) {
+    lookupStore.fetchCities(province, addt?.rregion)
+  }
 }
 
-function onResidentialCityChange(val) {
-  residentialAddr.onCityChange(val, props.modelValue?.personal_addt)
+function onResidentialCityChange(city) {
+  const addt = props.modelValue?.personal_addt
+  if (addt) {
+    addt.rbarangay = ''
+  }
+  if (city) {
+    lookupStore.fetchBarangays(city, addt?.rprovince)
+  }
 }
 
-function onPermRegionChange(val) {
-  permanentAddr.onRegionChange(val, props.modelValue?.personal_addt)
+function onPermRegionChange(region) {
+  const addt = props.modelValue?.personal_addt
+  if (addt) {
+    addt.pprovince = ''
+    addt.pcity = ''
+    addt.pbarangay = ''
+  }
+  if (region) {
+    lookupStore.fetchProvinces(region)
+  }
 }
 
-function onPermProvinceChange(val) {
-  permanentAddr.onProvinceChange(val, props.modelValue?.personal_addt)
+function onPermProvinceChange(province) {
+  const addt = props.modelValue?.personal_addt
+  if (addt) {
+    addt.pcity = ''
+    addt.pbarangay = ''
+  }
+  if (province) {
+    lookupStore.fetchCities(province, addt?.pregion)
+  }
 }
 
-function onPermCityChange(val) {
-  permanentAddr.onCityChange(val, props.modelValue?.personal_addt)
+function onPermCityChange(city) {
+  const addt = props.modelValue?.personal_addt
+  if (addt) {
+    addt.pbarangay = ''
+  }
+  if (city) {
+    lookupStore.fetchBarangays(city, addt?.pprovince)
+  }
 }
 
 // Religion logic
@@ -913,10 +1004,6 @@ function copyResidential(val) {
     addt.pstreet = addt.rstreet || ''
     addt.phouse = addt.rhouse || ''
     addt.pzip = addt.rzip || ''
-
-    permanentAddr.state.provinces = [...residentialAddr.state.provinces]
-    permanentAddr.state.cities = [...residentialAddr.state.cities]
-    permanentAddr.state.barangays = [...residentialAddr.state.barangays]
   }
 }
 
@@ -947,3 +1034,4 @@ watch(
   background: #f8fafc;
 }
 </style>
+

@@ -378,12 +378,7 @@
     <!-- References Section -->
     <q-card class="card" flat bordered>
       <q-card-section class="row items-center justify-between q-py-sm">
-        <div>
-          <div class="text-subtitle1 text-weight-bold text-uppercase">REFERENCES</div>
-          <div class="text-caption text-grey-7">
-            Person not related by consanguinity or affinity to applicant / appointee
-          </div>
-        </div>
+        <div class="text-subtitle1 text-weight-bold text-uppercase">REFERENCES</div>
         <q-btn
           v-if="!readonly"
           unelevated
@@ -441,7 +436,9 @@
       <q-card-section class="q-py-sm">
         <div class="text-subtitle1 text-weight-bold text-uppercase">Picture</div>
       </q-card-section>
+
       <q-separator />
+
       <q-card-section>
         <div>
           <q-btn
@@ -497,7 +494,9 @@
       <q-card style="min-width: 500px">
         <q-form @submit="refDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">{{ refDialog.isEditing ? 'Edit Reference' : 'Add Reference' }}</div>
+            <div class="text-h6">
+              {{ refDialog.isEditing ? 'Edit Reference' : 'Add Reference' }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
