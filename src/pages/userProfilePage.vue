@@ -76,17 +76,12 @@
                 :readonly="!isEditing"
                 :rules="[(val) => !!val || 'Username is required']"
               />
-              <q-input
-                v-model.trim="profileForm.email"
+               <q-input
+                v-model.trim="profileForm.contactNo"
                 outlined
                 dense
-                type="email"
-                label="Email"
+                label="Contact No."
                 :readonly="!isEditing"
-                :rules="[
-                  (val) => !!val || 'Email is required',
-                  (val) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val) || 'Enter a valid email',
-                ]"
               />
               <q-input
                 v-model.trim="profileForm.department"
@@ -96,13 +91,7 @@
                 :readonly="!isEditing"
                 class="span-2"
               />
-              <q-input
-                v-model.trim="profileForm.contactNo"
-                outlined
-                dense
-                label="Contact No."
-                :readonly="!isEditing"
-              />
+             
               <!-- <div v-if="isEditing" class="photo-actions row items-center q-gutter-sm">
                 <q-btn
                   outline
