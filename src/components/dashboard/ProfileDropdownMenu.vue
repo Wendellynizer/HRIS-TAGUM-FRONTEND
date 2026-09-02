@@ -2,8 +2,9 @@
   <q-menu :anchor="anchor" :self="self" :offset="offset" transition-duration="100">
     <q-list class="user-menu" style="min-width: 180px">
       <div class="q-pa-sm row items-center">
-        <q-avatar>
+        <q-avatar class="user-avatar">
           <img v-if="photo" :src="photo" :alt="fullName" />
+          <span v-else>{{ userInitials }}</span>
         </q-avatar>
 
         <div class="menu-name-container q-ml-md">
@@ -36,13 +37,15 @@
 </template>
 
 <script setup>
+import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/userStore.js'
 
 const router = useRouter()
 const userStore = useUserStore()
-const { photo, role, fullName } = storeToRefs(userStore)
+const { photo, role, fullName, firstname, lastname } = storeToRefs(userStore)
+
 defineProps({
   self: {
     type: String,
@@ -58,17 +61,26 @@ defineProps({
   },
 })
 
+const userInitials = computed(() => {
+  const firstInitial = firstname.value?.charAt(0) || ''
+  const lastInitial = lastname.value?.charAt(0) || ''
+
+  return `${firstInitial}${lastInitial}`.toUpperCase()
+})
+
 function logout() {
   router.push('/login')
 }
 </script>
 
 <style scoped>
-/* .menu-name-container {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-} */
+.user-avatar {
+  background: #eaf6ed;
+  color: #176b2c;
+  font-size: 38px;
+  font-weight: 700;
+  border: 1px solid #d5ead9;
+}
 
 .name {
   font-size: 16px;

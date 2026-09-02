@@ -102,6 +102,16 @@ const menuItems = [
     icon: 'description',
     to: '/service-records',
   },
+  {
+    label: 'Activity Logs',
+    icon: 'history',
+    to: '/activity-logs',
+  },
+  {
+    label: 'User Access',
+    icon: 'manage_accounts',
+    to: '/user-access',
+  },
   //   {
   //     label: 'Departments',
   //     icon: 'corporate_fare',
