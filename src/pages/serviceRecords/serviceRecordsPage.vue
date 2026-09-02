@@ -49,7 +49,7 @@
             <q-td :props="props">
               <div class="control-badge">
                 <q-icon name="tag" size="14px" class="q-mr-xs text-primary" />
-                <span class="text-weight-bold text-dark font-mono">{{ props.row.ControlNo }}</span>
+                <span class="text-weight-bold text-dark font-mono">{{ props.value }}</span>
               </div>
             </q-td>
           </template>
@@ -174,8 +174,11 @@ const pageTo = computed(() =>
   ),
 )
 
+// GET /service-record returns lowercase keys (pmid, control_no, ...) —
+// check those first, fall back to PascalCase in case a caller ever passes
+// a row shaped like the /show endpoint's response instead.
 function viewRecord(row) {
-  const profileId = row?.PMID || row?.pmid || row?.ControlNo || row?.control_no
+  const profileId = row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo
   // const employeeName = formatEmployeeName(row) || `PMID ${profileId}`
 
   // activityLogsStore.addLog('Service Records Viewed', `Viewed service records for ${employeeName}.`)
@@ -183,26 +186,27 @@ function viewRecord(row) {
 }
 
 // function formatEmployeeName(row) {
-//   const firstMiddle = [row?.Firstname, row?.Middlename].filter(Boolean).join(' ')
-//   return [row?.Surname, firstMiddle].filter(Boolean).join(', ').toUpperCase()
+//   const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename].filter(Boolean).join(' ')
+//   return [row?.surname ?? row?.Surname, firstMiddle].filter(Boolean).join(', ').toUpperCase()
 // }
 
 function getRecordRowKey(row) {
-  return row?.PMID || row?.pmid || row?.ControlNo || row?.control_no
+  return row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo
 }
 
 function getSearchValue(row) {
-  const firstMiddle = [row?.Firstname, row?.Middlename].filter(Boolean).join(' ')
-  const fullName = [row?.Surname, firstMiddle].filter(Boolean).join(', ')
+  const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename]
+    .filter(Boolean)
+    .join(' ')
+  const surname = row?.surname ?? row?.Surname
+  const fullName = [surname, firstMiddle].filter(Boolean).join(', ')
 
   return [
-    row?.ControlNo,
-    row?.control_no,
-    row?.PMID,
-    row?.pmid,
-    row?.Firstname,
-    row?.Middlename,
-    row?.Surname,
+    row?.control_no ?? row?.ControlNo,
+    row?.pmid ?? row?.PMID,
+    row?.firstname ?? row?.Firstname,
+    row?.middlename ?? row?.Middlename,
+    surname,
     fullName,
   ]
     .filter((value) => value !== null && value !== undefined)
