@@ -1,5 +1,5 @@
 <template>
-  <div class="pds-page">
+  <div class="q-pa-md pds-page">
     <!-- Header -->
     <div class="row items-center justify-between q-mb-md">
       <div>
@@ -72,7 +72,12 @@
                   size="34px"
                   class="employee-avatar q-mr-sm flex items-center justify-center"
                 >
-                  <span>{{ getInitials(props.value) }}</span>
+                  <img
+                    v-if="props.row.profile_picture"
+                    :src="props.row.profile_picture"
+                    alt="profile"
+                  />
+                  <span v-else>{{ getInitials(props.value) }}</span>
                 </q-avatar>
                 <div>
                   <div class="text-weight-bold text-dark text-uppercase">{{ props.value }}</div>
@@ -114,6 +119,11 @@
                   <q-tooltip>Edit Record</q-tooltip>
                 </q-btn>
 
+                <!-- Print PDS Button -->
+                <q-btn flat round dense color="blue" icon="print">
+                  <q-tooltip>Print PDS</q-tooltip>
+                </q-btn>
+
                 <!-- Delete Button -->
                 <q-btn
                   flat
@@ -136,7 +146,7 @@
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
                   v-model="pagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
+                  :options="PAGINATION_ROWS_PER_PAG_OPTION"
                   dense
                   outlined
                   options-dense
@@ -200,35 +210,47 @@
     </q-dialog>
 
     <!-- PDS Multi-Step Form Modal -->
-    <PDSForm @save="fetchRecords" />
+    <PDSForm
+      v-model="pdsModalOpen"
+      :record-id="selectedPdsId"
+      :initial-mode="pdsModalMode"
+      @save="fetchRecords"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
 import pdsService from '@/services/pdsService'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import PDSForm from '@/pages/pds/PDSForm.vue'
 import { PDS_LIST_COLUMNS } from '@/constants/columns'
+import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
+import { getInitials } from '@/utils/stringUtils'
+import { useLookupStore } from '@/stores/lookupStore'
 
 const $q = useQuasar()
 const pdsStore = usePdsStore()
+const lookupStore = useLookupStore()
 
 const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
-  usePaginatedTable(pdsService.list)
+  usePaginatedTable(pdsService.list, {
+    initialPagination: {
+      sortBy: 'name',
+      descending: false,
+      rowsPerPage: 5,
+    },
+  })
 
-// Dialog States
+// Modal & Dialog States
+const pdsModalOpen = ref(false)
+const pdsModalMode = ref('view')
+const selectedPdsId = ref(null)
+
 const deleteDialog = ref(false)
 const recordToDelete = ref(null)
-
-function getInitials(name) {
-  if (!name) return ''
-  const parts = name.split(',')[0].trim().split(' ')
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
-  return (parts[0][0] + parts[1][0]).toUpperCase()
-}
 
 function getStatusColor(status) {
   switch (status) {
@@ -246,15 +268,21 @@ function getStatusColor(status) {
 }
 
 function viewRecord(row) {
-  pdsStore.openViewDialog(row.id)
+  selectedPdsId.value = row.id
+  pdsModalMode.value = 'view'
+  pdsModalOpen.value = true
 }
 
 function openCreateDialog() {
-  pdsStore.openCreateDialog()
+  selectedPdsId.value = null
+  pdsModalMode.value = 'create'
+  pdsModalOpen.value = true
 }
 
 function editRecord(row) {
-  pdsStore.openEditDialog(row.id)
+  selectedPdsId.value = row.id
+  pdsModalMode.value = 'edit'
+  pdsModalOpen.value = true
 }
 
 function confirmDelete(row) {
@@ -284,6 +312,10 @@ async function executeDelete() {
   deleteDialog.value = false
   recordToDelete.value = null
 }
+
+onMounted(async () => {
+  await lookupStore.fetchRegions()
+})
 </script>
 
 <style scoped>
@@ -297,9 +329,9 @@ async function executeDelete() {
   padding: 8px 16px;
 }
 
-.search-input :deep(.q-field__control) {
-  /* border-radius: 8px; */
-}
+/* .search-input :deep(.q-field__control) {
+  
+} */
 
 .rows-per-page-select {
   width: 80px;
