@@ -1,7 +1,5 @@
 import { defineStore } from 'pinia'
 import lookupService from '@/services/lookupService'
-// import regionsData from '@/lookups/regions.json'
-import provincesData from '@/lookups/provinces.json'
 
 function extractArray(res) {
   const raw = res?.data
@@ -34,8 +32,7 @@ export const useLookupStore = defineStore('lookup', {
 
       try {
         const response = await lookupService.getRegions()
-
-        this.regions = response.data
+        this.regions = extractArray(response)
         return this.regions
       } catch (error) {
         console.error('Failed to fetch regions:', error)
@@ -43,38 +40,6 @@ export const useLookupStore = defineStore('lookup', {
       } finally {
         this.loading = false
       }
-    },
-
-    normalizeRegionName(val) {
-      if (!val && val !== 0) return ''
-      if (typeof val === 'object') {
-        return val.region_name || val.name || val.region_description || ''
-      }
-      const str = String(val).trim().toUpperCase()
-      const found = this.regions.find(
-        (r) =>
-          String(r.region_name).trim().toUpperCase() === str ||
-          String(r.region_description).trim().toUpperCase() === str ||
-          String(r.region_id) === str,
-      )
-      return found ? found.region_name : val
-    },
-
-    inferRegionFromProvince(provinceVal) {
-      if (!provinceVal) return ''
-      const pStr = String(
-        typeof provinceVal === 'object'
-          ? provinceVal.province_name || provinceVal.name
-          : provinceVal,
-      )
-        .trim()
-        .toUpperCase()
-      const foundProv = provincesData.find(
-        (p) => String(p.province_name).trim().toUpperCase() === pStr,
-      )
-      if (!foundProv) return ''
-      const foundReg = this.regions.find((r) => r.region_id === foundProv.region_id)
-      return foundReg ? foundReg.region_name : ''
     },
 
     async fetchProvinces(regionName) {
@@ -88,8 +53,6 @@ export const useLookupStore = defineStore('lookup', {
         const response = await lookupService.getProvinces({ region_name: regionName })
 
         const list = response.data
-
-        console.log(list)
 
         if (list.length > 0) this.provincesByRegion[regionName] = list
 
@@ -203,22 +166,23 @@ export const useLookupStore = defineStore('lookup', {
     async ensureAddressInLookup(model, prefix) {
       if (!model) return
 
-      const rawRegion = model[prefix + 'region']
-      const region = this.normalizeRegionName(rawRegion) || rawRegion
-      if (!region) return
-
       await this.fetchRegions()
 
+      const region = model[prefix + 'region']
       const province = model[prefix + 'province']
-      if (!province) return
-
-      await this.fetchProvinces(region)
-
       const municipality = model[prefix + 'city']
-      if (!municipality) return
 
-      await this.fetchMunicipalities(province, region)
-      await this.fetchBarangays(municipality, province)
+      if (region) {
+        await this.fetchProvinces(region)
+      }
+
+      if (province) {
+        await this.fetchMunicipalities(province, region)
+      }
+
+      if (municipality) {
+        await this.fetchBarangays(municipality, province)
+      }
     },
   },
 })
