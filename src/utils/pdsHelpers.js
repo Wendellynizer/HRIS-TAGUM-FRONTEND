@@ -281,15 +281,11 @@ export function normalizeRegionName(val) {
 export function inferRegionFromProvince(provinceVal) {
   if (!provinceVal) return ''
   const pStr = String(
-    typeof provinceVal === 'object'
-      ? provinceVal.province_name || provinceVal.name
-      : provinceVal,
+    typeof provinceVal === 'object' ? provinceVal.province_name || provinceVal.name : provinceVal,
   )
     .trim()
     .toUpperCase()
-  const foundProv = provincesData.find(
-    (p) => String(p.province_name).trim().toUpperCase() === pStr,
-  )
+  const foundProv = provincesData.find((p) => String(p.province_name).trim().toUpperCase() === pStr)
   if (!foundProv) return ''
   const foundReg = regionsData.find((r) => Number(r.region_id) === Number(foundProv.region_id))
   return foundReg ? foundReg.region_name : ''

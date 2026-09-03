@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import lookupService from '@/services/lookupService'
-import regionsData from '@/lookups/regions.json'
+// import regionsData from '@/lookups/regions.json'
 import provincesData from '@/lookups/provinces.json'
 
 function extractArray(res) {
@@ -12,10 +12,10 @@ function extractArray(res) {
 
 export const useLookupStore = defineStore('lookup', {
   state: () => ({
-    regions: regionsData,
+    regions: [],
     provincesByRegion: {},
-    citiesByProvince: {},
-    barangaysByCity: {},
+    municipalitiesByProvince: {},
+    barangaysByMunicipality: {},
 
     educations: [],
     civilServices: [],
@@ -33,9 +33,9 @@ export const useLookupStore = defineStore('lookup', {
       this.loading = true
 
       try {
-        const res = await lookupService.getRegions()
+        const response = await lookupService.getRegions()
 
-        this.regions = extractArray(res)
+        this.regions = response.data
         return this.regions
       } catch (error) {
         console.error('Failed to fetch regions:', error)
@@ -79,12 +79,20 @@ export const useLookupStore = defineStore('lookup', {
 
     async fetchProvinces(regionName) {
       if (!regionName) return []
+
       if (this.provincesByRegion[regionName]?.length > 0) return this.provincesByRegion[regionName]
+
       this.loading = true
+
       try {
-        const res = await lookupService.getProvinces({ region_name: regionName })
-        const list = extractArray(res)
+        const response = await lookupService.getProvinces({ region_name: regionName })
+
+        const list = response.data
+
+        console.log(list)
+
         if (list.length > 0) this.provincesByRegion[regionName] = list
+
         return list
       } catch (error) {
         console.error(`Failed to fetch provinces for region ${regionName}:`, error)
@@ -94,17 +102,26 @@ export const useLookupStore = defineStore('lookup', {
       }
     },
 
-    async fetchCities(provinceName, regionName = '') {
+    async fetchMunicipalities(provinceName, regionName = '') {
       if (!provinceName) return []
+
       const cacheKey = regionName ? `${regionName}:${provinceName}` : `${provinceName}`
-      if (this.citiesByProvince[cacheKey]?.length > 0) return this.citiesByProvince[cacheKey]
+      if (this.municipalitiesByProvince[cacheKey]?.length > 0)
+        return this.municipalitiesByProvince[cacheKey]
+
       this.loading = true
+
       try {
         const params = { province_name: provinceName }
+
         if (regionName) params.region_name = regionName
-        const res = await lookupService.getCities(params)
-        const list = extractArray(res)
-        if (list.length > 0) this.citiesByProvince[cacheKey] = list
+
+        const response = await lookupService.getCities(params)
+
+        const list = response.data
+
+        if (list.length > 0) this.municipalitiesByProvince[cacheKey] = list
+
         return list
       } catch (error) {
         console.error(`Failed to fetch municipalities/cities for province ${provinceName}:`, error)
@@ -114,21 +131,24 @@ export const useLookupStore = defineStore('lookup', {
       }
     },
 
-    async fetchMunicipalities(provinceName, regionName = '') {
-      return this.fetchCities(provinceName, regionName)
-    },
-
     async fetchBarangays(municipalityName, provinceName = '') {
       if (!municipalityName) return []
+
       const cacheKey = provinceName ? `${provinceName}:${municipalityName}` : `${municipalityName}`
-      if (this.barangaysByCity[cacheKey]?.length > 0) return this.barangaysByCity[cacheKey]
+
+      if (this.barangaysByMunicipality[cacheKey]?.length > 0)
+        return this.barangaysByMunicipality[cacheKey]
+
       this.loading = true
+
       try {
         const params = { municipality_name: municipalityName }
         if (provinceName) params.province_name = provinceName
-        const res = await lookupService.getBarangays(params)
-        const list = extractArray(res)
-        if (list.length > 0) this.barangaysByCity[cacheKey] = list
+        const response = await lookupService.getBarangays(params)
+        const list = response.data
+
+        if (list.length > 0) this.barangaysByMunicipality[cacheKey] = list
+
         return list
       } catch (error) {
         console.error(`Failed to fetch barangays for municipality ${municipalityName}:`, error)
@@ -172,47 +192,33 @@ export const useLookupStore = defineStore('lookup', {
       }
     },
 
-    async populateAddress(addressModel) {
+    // populates address fields in view/edit using data from returned PDS
+    async populateAddressFields(addressModel) {
       if (!addressModel) return
+
+      await this.ensureAddressInLookup(addressModel, 'r')
+      await this.ensureAddressInLookup(addressModel, 'p')
+    },
+
+    async ensureAddressInLookup(model, prefix) {
+      if (!model) return
+
+      const rawRegion = model[prefix + 'region']
+      const region = this.normalizeRegionName(rawRegion) || rawRegion
+      if (!region) return
+
       await this.fetchRegions()
 
-      // Residential address normalization & lookup
-      if (!addressModel.rregion && addressModel.rprovince) {
-        const inferred = this.inferRegionFromProvince(addressModel.rprovince)
-        if (inferred) addressModel.rregion = inferred
-      }
-      const normalizedRRegion = this.normalizeRegionName(addressModel.rregion)
-      if (normalizedRRegion && addressModel.rregion !== normalizedRRegion) {
-        addressModel.rregion = normalizedRRegion
-      }
-      if (normalizedRRegion) {
-        await this.fetchProvinces(normalizedRRegion)
-      }
-      if (addressModel.rprovince) {
-        await this.fetchCities(addressModel.rprovince, normalizedRRegion)
-      }
-      if (addressModel.rcity) {
-        await this.fetchBarangays(addressModel.rcity, addressModel.rprovince)
-      }
+      const province = model[prefix + 'province']
+      if (!province) return
 
-      // Permanent address normalization & lookup
-      if (!addressModel.pregion && addressModel.pprovince) {
-        const inferred = this.inferRegionFromProvince(addressModel.pprovince)
-        if (inferred) addressModel.pregion = inferred
-      }
-      const normalizedPRegion = this.normalizeRegionName(addressModel.pregion)
-      if (normalizedPRegion && addressModel.pregion !== normalizedPRegion) {
-        addressModel.pregion = normalizedPRegion
-      }
-      if (normalizedPRegion) {
-        await this.fetchProvinces(normalizedPRegion)
-      }
-      if (addressModel.pprovince) {
-        await this.fetchCities(addressModel.pprovince, normalizedPRegion)
-      }
-      if (addressModel.pcity) {
-        await this.fetchBarangays(addressModel.pcity, addressModel.pprovince)
-      }
+      await this.fetchProvinces(region)
+
+      const municipality = model[prefix + 'city']
+      if (!municipality) return
+
+      await this.fetchMunicipalities(province, region)
+      await this.fetchBarangays(municipality, province)
     },
   },
 })

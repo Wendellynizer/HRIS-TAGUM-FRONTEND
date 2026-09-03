@@ -1,10 +1,12 @@
 import { api } from '@/boot/api'
 import BASEURL from '@/services/baseUrls'
-import regions from '@/lookups/regions.json'
+// import regions from '@/lookups/regions.json'
 
 export default {
   getRegions() {
-    return Promise.resolve({ data: regions })
+    // return Promise.resolve({ data: regions })
+
+    return api.get(BASEURL.LOOKUP.REGION)
   },
   getProvinces(params) {
     const query = typeof params === 'string' ? { region_name: params } : params
