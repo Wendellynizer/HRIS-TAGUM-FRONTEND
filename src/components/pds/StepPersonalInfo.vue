@@ -394,9 +394,9 @@
             <q-select
               v-model="modelValue.personal_addt.rregion"
               :options="regions"
-              :option-label="getRegionLabel"
-              :option-value="getRegionLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.rregion)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rregion)"
               emit-value
               map-options
               label="Region"
@@ -414,14 +414,12 @@
             <q-select
               v-model="modelValue.personal_addt.rprovince"
               :options="residentialProvinces"
-              :option-label="getProvinceLabel"
-              :option-value="getProvinceLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.rprovince)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rprovince)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.rregion == null || modelValue.personal_addt.rregion === ''
-              "
+              :disable="!modelValue.personal_addt.rregion"
               label="Province"
               outlined
               dense
@@ -437,15 +435,12 @@
             <q-select
               v-model="modelValue.personal_addt.rcity"
               :options="residentialCities"
-              :option-label="getCityLabel"
-              :option-value="getCityLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.rcity)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rcity)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.rprovince == null ||
-                modelValue.personal_addt.rprovince === ''
-              "
+              :disable="!modelValue.personal_addt.rprovince"
               label="City/Municipality"
               outlined
               dense
@@ -463,14 +458,12 @@
             <q-select
               v-model="modelValue.personal_addt.rbarangay"
               :options="residentialBarangays"
-              :option-label="getBarangayLabel"
-              :option-value="getBarangayLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.rbarangay)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rbarangay)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.rcity == null || modelValue.personal_addt.rcity === ''
-              "
+              :disable="!modelValue.personal_addt.rcity"
               label="Barangay"
               outlined
               dense
@@ -547,9 +540,9 @@
             <q-select
               v-model="modelValue.personal_addt.pregion"
               :options="regions"
-              :option-label="getRegionLabel"
-              :option-value="getRegionLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.pregion)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pregion)"
               emit-value
               map-options
               label="Region"
@@ -567,16 +560,12 @@
             <q-select
               v-model="modelValue.personal_addt.pprovince"
               :options="permanentProvinces"
-              :option-label="getProvinceLabel"
-              :option-value="getProvinceLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.pprovince)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pprovince)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.pregion == null ||
-                modelValue.personal_addt.pregion === '' ||
-                sameAsResidential
-              "
+              :disable="!modelValue.personal_addt.pregion || sameAsResidential"
               label="Province"
               outlined
               dense
@@ -591,16 +580,12 @@
             <q-select
               v-model="modelValue.personal_addt.pcity"
               :options="permanentCities"
-              :option-label="getCityLabel"
-              :option-value="getCityLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.pcity)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pcity)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.pprovince == null ||
-                modelValue.personal_addt.pprovince === '' ||
-                sameAsResidential
-              "
+              :disable="!modelValue.personal_addt.pprovince || sameAsResidential"
               label="City/Municipality"
               outlined
               dense
@@ -618,16 +603,12 @@
             <q-select
               v-model="modelValue.personal_addt.pbarangay"
               :options="permanentBarangays"
-              :option-label="getBarangayLabel"
-              :option-value="getBarangayLabel"
-              :display-value="getAddressDisplay(modelValue.personal_addt.pbarangay)"
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pbarangay)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.pcity == null ||
-                modelValue.personal_addt.pcity === '' ||
-                sameAsResidential
-              "
+              :disable="!modelValue.personal_addt.pcity || sameAsResidential"
               label="Barangay"
               outlined
               dense
@@ -722,47 +703,9 @@ const customReligion = ref('')
 // Same as Residential logic
 const sameAsResidential = ref(false)
 
-function getAddressDisplay(val) {
-  if (val == null || val === '') return undefined
-  if (typeof val === 'object') {
-    return (
-      val.region_name ||
-      val.province_name ||
-      val.municipality_name ||
-      val.barangay_name ||
-      val.name ||
-      undefined
-    )
-  }
-  return String(val)
-}
-
-function getRegionLabel(opt) {
-  if (typeof opt === 'object' && opt !== null) {
-    return opt.region_name || opt.name || opt.region_description || ''
-  }
-  return opt || ''
-}
-
-function getProvinceLabel(opt) {
-  if (typeof opt === 'object' && opt !== null) {
-    return opt.province_name || opt.name || opt.province || ''
-  }
-  return opt || ''
-}
-
-function getCityLabel(opt) {
-  if (typeof opt === 'object' && opt !== null) {
-    return opt.municipality_name || opt.city_name || opt.name || opt.municipality || ''
-  }
-  return opt || ''
-}
-
-function getBarangayLabel(opt) {
-  if (typeof opt === 'object' && opt !== null) {
-    return opt.barangay_name || opt.name || opt.barangay || ''
-  }
-  return opt || ''
+function getAddressLabel(val) {
+  if (!val) return undefined
+  return val.region_name || val.province_name || val.municipality_name || val.barangay_name || val
 }
 
 // Address computed option lists from centralized lookup store
