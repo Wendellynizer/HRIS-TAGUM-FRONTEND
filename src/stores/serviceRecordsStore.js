@@ -23,11 +23,22 @@ function normalizeIndexResponse(responseData) {
   }
 }
 
-function getIndexSearchValue(row) {
-  const firstMiddle = [row?.Firstname, row?.Middlename].filter(Boolean).join(' ')
-  const fullName = [row?.Surname, firstMiddle].filter(Boolean).join(', ')
 
-  return [row?.ControlNo, row?.PMID, row?.Firstname, row?.Middlename, row?.Surname, fullName]
+function getIndexSearchValue(row) {
+  const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename]
+    .filter(Boolean)
+    .join(' ')
+  const surname = row?.surname ?? row?.Surname
+  const fullName = [surname, firstMiddle].filter(Boolean).join(', ')
+
+  return [
+    row?.control_no ?? row?.ControlNo,
+    row?.pmid ?? row?.PMID,
+    row?.firstname ?? row?.Firstname,
+    row?.middlename ?? row?.Middlename,
+    surname,
+    fullName,
+  ]
     .filter((value) => value !== null && value !== undefined)
     .join(' ')
     .toLowerCase()
@@ -35,7 +46,17 @@ function getIndexSearchValue(row) {
 
 function getIndexSortValue(row, sortBy) {
   if (sortBy === 'name') {
-    return [row?.Surname, row?.Firstname, row?.Middlename].filter(Boolean).join(' ')
+    return [
+      row?.surname ?? row?.Surname,
+      row?.firstname ?? row?.Firstname,
+      row?.middlename ?? row?.Middlename,
+    ]
+      .filter(Boolean)
+      .join(' ')
+  }
+
+  if (sortBy === 'ControlNo') {
+    return row?.control_no ?? row?.ControlNo
   }
 
   return row?.[sortBy]
@@ -62,7 +83,13 @@ function sortRows(rows, sortBy, descending) {
 }
 
 function getIndexRowKey(row) {
-  return row?.PMID ?? row?.pmid ?? row?.ControlNo ?? row?.control_no ?? JSON.stringify(row)
+  return (
+    row?.pmid ??
+    row?.PMID ??
+    row?.control_no ??
+    row?.ControlNo ??
+    JSON.stringify(row)
+  )
 }
 
 function uniqueRows(rows) {
@@ -86,12 +113,13 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       total: 0,
       last_page: 1,
     },
+ 
     columns: [
       {
         name: 'ControlNo',
         required: true,
         label: 'Control No.',
-        field: 'ControlNo',
+        field: (row) => row?.control_no ?? row?.ControlNo,
         align: 'center',
         sortable: true,
         style: 'width: 160px',
@@ -102,8 +130,10 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         required: true,
         label: 'Name',
         field: (row) => {
-          const firstMiddle = [row?.Firstname, row?.Middlename].filter(Boolean).join(' ')
-          return [row?.Surname, firstMiddle].filter(Boolean).join(', ')
+          const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename]
+            .filter(Boolean)
+            .join(' ')
+          return [row?.surname ?? row?.Surname, firstMiddle].filter(Boolean).join(', ')
         },
         align: 'left',
         sortable: true,

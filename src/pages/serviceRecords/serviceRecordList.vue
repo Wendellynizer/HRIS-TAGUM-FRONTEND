@@ -573,7 +573,7 @@ const servicePagination = ref({
   page: 1,
   rowsPerPage: 10,
   sortBy: 'dateFrom',
-  descending: false,
+  descending: true,
 })
 
 const dateRangeLabel = computed(() => {
@@ -641,143 +641,6 @@ const filteredServiceRows = computed(() => {
     return matchesSearch && matchesFromDate && matchesToDate && matchesStatus
   })
 })
-// const exportRows = computed(() =>
-//   exportSettings.useFilteredRows ? filteredServiceRows.value : allServiceRows.value,
-// )
-// const exportEmployee = computed(() => {
-//   const row = employee.value || {}
-//   return {
-//     surname: row.Surname || row.surname || '',
-//     givenName: row.Firstname || row.firstname || '',
-//     middleName: row.Middlename || row.middlename || '',
-//   }
-// })
-// const printableExportHtml = computed(() => {
-//   const rows = exportRows.value
-//     .map(
-//       (row) => `
-//         <tr>
-//           <td>${escapeHtml(shortDate(serviceValue(row, ['from_date', 'FromDate'])))}</td>
-//           <td>${escapeHtml(shortDate(serviceValue(row, ['to_date', 'ToDate'])))}</td>
-//           <td>${escapeHtml(serviceValue(row, ['designation', 'Designation', 'desig_code', 'DesigCode']) || '')}</td>
-//           <td>${escapeHtml(serviceValue(row, ['status', 'Status', 'stat_code', 'StatCode']) || '')}</td>
-//           <td>${escapeHtml(moneyLabel(serviceValue(row, ['annual_rate', 'rate_year', 'RateYear'])))}</td>
-//           <td>${escapeHtml(serviceValue(row, ['office', 'Office', 'off_code', 'OffCode']) || '')}</td>
-//           <td>${escapeHtml(serviceValue(row, ['branch', 'Branch', 'bran_code', 'BranCode']) || '')}</td>
-//           <td>${escapeHtml(serviceValue(row, ['division', 'divisions', 'Divisions']) || '')}</td>
-//           <td>${escapeHtml(serviceValue(row, ['lv_remarks', 'LVRemarks']) || 'NONE')}</td>
-//           <td>${escapeHtml(shortDate(serviceValue(row, ['sep_date', 'SepData'])))}</td>
-//           <td>${escapeHtml(serviceValue(row, ['sep_cause', 'SepCause']) || '')}</td>
-//         </tr>`,
-//     )
-//     .join('')
-
-//   return `<!doctype html>
-//     <html>
-//       <head>
-//         <title>Service Record</title>
-//         <style>
-//           @page { size: legal portrait; margin: 0.45in; }
-//           * { box-sizing: border-box; }
-//           body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #000; }
-//           .page { width: 100%; font-size: 10px; }
-//           .header { display: flex; align-items: center; justify-content: center; gap: 12px; }
-//           .seal { width: 58px; height: 58px; border-radius: 50%; border: 3px solid #008000; color: #008000; display: flex; align-items: center; justify-content: center; font-weight: 800; }
-//           .heading { width: 80%; }
-//           .small-green { color: #008000; font-size: 9px; line-height: 1.1; }
-//           .city { color: #008000; font-size: 18px; line-height: 1; font-weight: 900; }
-//           .office { background: #008000; color: #fff; font-size: 17px; line-height: 1.15; font-weight: 900; padding-left: 8px; }
-//           .title { text-align: center; margin-top: 10px; font-size: 18px; font-weight: 900; }
-//           .subtitle { text-align: center; font-size: 10px; margin-bottom: 12px; }
-//           .bio { display: grid; grid-template-columns: 40px 1fr 1fr 1fr; gap: 4px 8px; align-items: end; margin: 0 0 18px; font-weight: 700; }
-//           .bio-line { border-bottom: 1px solid #000; text-align: center; min-height: 15px; }
-//           .bio-caption { text-align: center; font-weight: 400; }
-//           .cert { margin: 0 auto 10px; width: 88%; text-align: justify; font-weight: 700; line-height: 1.3; }
-//           table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-//           th, td { border: 1px solid #000; padding: 2px 3px; text-align: center; vertical-align: middle; line-height: 1.12; overflow-wrap: anywhere; }
-//           th { font-size: 8px; font-weight: 900; }
-//           th span { font-size: 7px; }
-//           td { font-size: 7px; }
-//           .footer { display: grid; grid-template-columns: 1fr 1fr; margin-top: 8px; gap: 24px; font-size: 10px; }
-//           .purpose { margin-top: 8px; font-weight: 900; display: grid; grid-template-columns: 62px 1fr; }
-//           .purpose span { border-bottom: 1px solid #000; text-align: center; display: block; }
-//           .purpose em { display: block; font-style: normal; border-top: 1px solid #000; margin-top: 4px; padding-top: 2px; }
-//           .certified { text-align: center; font-weight: 900; }
-//           .certified strong { display: block; margin-top: 22px; border-bottom: 1px solid #000; }
-//           .certified span { display: block; font-size: 10px; }
-//         </style>
-//       </head>
-//       <body>
-//         <div class="page">
-//           <div class="header">
-//             <div class="seal">CT</div>
-//             <div class="heading">
-//               <div class="small-green">REPUBLIC OF THE PHILIPPINES</div>
-//               <div class="small-green">PROVINCE OF DAVAO DEL NORTE</div>
-//               <div class="city">CITY OF TAGUM</div>
-//               <div class="office">${escapeHtml(exportSettings.officeName)}</div>
-//             </div>
-//           </div>
-//           <div class="title">SERVICE RECORD</div>
-//           <div class="subtitle">( To be accomplished by employer )</div>
-//           <div class="bio">
-//             <div>Name</div>
-//             <div class="bio-line">${escapeHtml(exportEmployee.value.surname)}</div>
-//             <div class="bio-line">${escapeHtml(exportEmployee.value.givenName)}</div>
-//             <div class="bio-line">${escapeHtml(exportEmployee.value.middleName)}</div>
-//             <div></div>
-//             <div class="bio-caption">( Surname )</div>
-//             <div class="bio-caption">( Given Name )</div>
-//             <div class="bio-caption">( Middle Name )</div>
-//           </div>
-//           <p class="cert">${escapeHtml(exportSettings.note)}</p>
-//           <table>
-//             <thead>
-//               <tr>
-//                 <th colspan="2">SERVICE<br><span>Inclusive Dates</span></th>
-//                 <th colspan="3">RECORD OF APPOINTMENT</th>
-//                 <th colspan="3">OFFICE/ENTITY/DIVISION</th>
-//                 <th>LV/ABS</th>
-//                 <th colspan="2">SEPARATION</th>
-//               </tr>
-//               <tr>
-//                 <th>From</th><th>To</th><th>Designation</th><th>Status</th><th>Salary</th>
-//                 <th>Station/Place</th><th>Branch</th><th>Div/Pay</th><th>W/o Pay</th><th>Date</th><th>Cause</th>
-//               </tr>
-//             </thead>
-//             <tbody>${rows}</tbody>
-//           </table>
-//           <div class="footer">
-//             <div>
-//               <div>O.R. No. <strong>${escapeHtml(exportSettings.orNo)}</strong></div>
-//               <div>Amount: <strong>${escapeHtml(exportSettings.amount)}</strong></div>
-//               <div>Date: <strong>${escapeHtml(longDate(exportSettings.reportDate))}</strong></div>
-//               <div class="purpose"><div>PURPOSE:</div><span><strong>${escapeHtml(exportSettings.purpose)}</strong><em>${escapeHtml(longDate(exportSettings.reportDate))}</em></span></div>
-//             </div>
-//             <div class="certified">
-//               <div>CERTIFIED CORRECT</div>
-//               <strong>${escapeHtml(exportSettings.certifierName)}</strong>
-//               <span>${escapeHtml(exportSettings.certifierTitle)}</span>
-//             </div>
-//           </div>
-//         </div>
-//       </body>
-//     </html>`
-// })
-
-// function createDefaultExportSettings() {
-//   return {
-//     reportDate: new Date().toISOString().split('T')[0],
-//     purpose: 'RECORDS UPDATE',
-//     orNo: '',
-//     amount: '0.00',
-//     certifierName: 'JANYLENE A. PALERMO, MM',
-//     certifierTitle: 'Chief or Head of Office / Acting HRM Officer',
-//     officeName: 'CITY HUMAN RESOURCE MANAGEMENT OFFICE',
-//     note: 'This is to certify that employee name herein above actually rendered services in this office as shown by the service record below, each line of which is supported by appointment and other papers actually issued by this office and approved by the authorities concerned:',
-//     useFilteredRows: true,
-//   }
-// }
 
 function resetFilters() {
   filters.dateRange = { from: '', to: '' }
@@ -789,60 +652,6 @@ function resetFilters() {
 function openExportPreview() {
   exportPreviewOpen.value = true
 }
-
-// function printExportPdf() {
-//   const printWindow = window.open('', '_blank', 'width=1100,height=800')
-//   if (!printWindow) {
-//     notify('negative', 'Unable to open export window. Please allow pop-ups and try again.', 'error')
-//     return
-//   }
-
-//   printWindow.document.open()
-//   printWindow.document.write(printableExportHtml.value)
-//   printWindow.document.close()
-//   printWindow.focus()
-//   printWindow.print()
-// }
-
-// function shortDate(value) {
-//   if (!value) return ''
-//   const date = new Date(value)
-//   if (Number.isNaN(date.getTime())) return ''
-//   return date.toLocaleDateString('en-US', {
-//     month: '2-digit',
-//     day: '2-digit',
-//     year: '2-digit',
-//   })
-// }
-
-// function longDate(value) {
-//   if (!value) return ''
-//   const date = new Date(value)
-//   if (Number.isNaN(date.getTime())) return ''
-//   return date.toLocaleDateString('en-US', {
-//     month: 'long',
-//     day: 'numeric',
-//     year: 'numeric',
-//   })
-// }
-
-// function moneyLabel(value) {
-//   const amount = Number(value || 0)
-//   if (!amount) return ''
-//   return `P ${amount.toLocaleString('en-US', {
-//     minimumFractionDigits: 2,
-//     maximumFractionDigits: 2,
-//   })}`
-// }
-
-// function escapeHtml(value) {
-//   return String(value ?? '')
-//     .replaceAll('&', '&amp;')
-//     .replaceAll('<', '&lt;')
-//     .replaceAll('>', '&gt;')
-//     .replaceAll('"', '&quot;')
-//     .replaceAll("'", '&#039;')
-// }
 
 function serviceValue(row, fields) {
   const fieldList = Array.isArray(fields) ? fields : [fields]

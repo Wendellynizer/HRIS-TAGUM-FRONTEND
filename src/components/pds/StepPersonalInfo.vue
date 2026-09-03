@@ -667,7 +667,7 @@
       </q-card-section>
     </q-card>
   </div>
-</template>
+</template>https://github.com/Wendellynizer/HRIS-TAGUM-FRONTEND/pull/15/conflict?name=src%252Fcomponents%252Fpds%252FStepPersonalInfo.vue&ancestor_oid=4f48ee95ab39a5728f56f168bc24e0a9d7d7c768&base_oid=9c426fab0e9d3443d29c25bf8a62b4db71ae2cc0&head_oid=8eea81fe053df328f1fab9a350107e8e7ce8b9a6
 
 <script setup>
 import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'
