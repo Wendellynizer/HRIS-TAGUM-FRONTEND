@@ -20,7 +20,7 @@
         <q-card-section class="column items-center text-center">
           <div class="profile-photo-wrap q-mb-md">
             <q-avatar size="125px" class="profile-avatar">
-              <img v-if="displayPhoto" :src="displayPhoto" :alt="fullName" />
+              <img v-if="displayPhoto" :src="displayPhoto" :alt="fullName" class="object-fit" />
               <span v-else>{{ userInitials }}</span>
             </q-avatar>
             <input
@@ -30,21 +30,35 @@
               class="hidden-photo-input"
               @change="handlePhotoInputChange"
             />
-            <q-btn
-              round
-              dense
-              unelevated
-              color="primary"
-              icon="edit"
-              class="photo-edit-btn"
-              @click="openPhotoPicker"
-            >
-              <q-tooltip>Upload profile image</q-tooltip>
-            </q-btn>
           </div>
+
           <div class="text-h6 text-weight-bold text-dark">{{ fullName }}</div>
           <div class="text-body2 text-grey-7">{{ role }}</div>
-          <q-badge color="positive" label="Active" rounded class="q-mt-sm" />
+          <q-badge color="positive" label="Active" rounded class="q-mt-sm q-px-md" />
+
+          <div v-if="isEditing" class="photo-actions row items-center q-gutter-sm q-mb-sm q-mt-md">
+            <q-btn
+              outline
+              dense
+              no-caps
+              color="primary"
+              icon="upload"
+              label="Upload Photo"
+              class="q-px-sm"
+              @click="openPhotoPicker"
+            />
+            <q-btn
+              outline
+              dense
+              no-caps
+              color="grey-8"
+              icon="close"
+              label="Clear"
+              class="q-px-md"
+              :disable="!displayPhoto"
+              @click="clearPhoto"
+            />
+          </div>
         </q-card-section>
       </q-card>
 
@@ -76,7 +90,7 @@
                 :readonly="!isEditing"
                 :rules="[(val) => !!val || 'Username is required']"
               />
-               <q-input
+              <q-input
                 v-model.trim="profileForm.contactNo"
                 outlined
                 dense
@@ -91,7 +105,7 @@
                 :readonly="!isEditing"
                 class="span-2"
               />
-             
+
               <!-- <div v-if="isEditing" class="photo-actions row items-center q-gutter-sm">
                 <q-btn
                   outline
@@ -123,15 +137,12 @@ import { useUserStore } from '@/stores/userStore.js'
 
 const userStore = useUserStore()
 const activityLogsStore = useActivityLogsStore()
-const { fullName, role, photo } = storeToRefs(userStore)
+const { fullName, role } = storeToRefs(userStore)
 const isEditing = ref(false)
 const profileForm = reactive(createProfileForm())
 const photoInputRef = ref(null)
 
-const displayPhoto = computed(() => {
-  if (isEditing.value) return profileForm.photo
-  return photo.value
-})
+const displayPhoto = computed(() => profileForm.photo)
 
 const userInitials = computed(() => {
   const firstInitial = userStore.firstname?.charAt(0) || ''
@@ -174,9 +185,18 @@ function openPhotoPicker() {
   photoInputRef.value?.click()
 }
 
+function clearPhoto() {
+  profileForm.photo = ''
+  resetPhotoInput()
+}
+
 function handlePhotoInputChange(event) {
   const [file] = event.target.files || []
   if (!file) return
+
+  if (!isEditing.value) {
+    isEditing.value = true
+  }
 
   const reader = new FileReader()
   reader.onload = () => {
@@ -184,11 +204,6 @@ function handlePhotoInputChange(event) {
   }
   reader.readAsDataURL(file)
 }
-
-// function clearPhoto() {
-//   profileForm.photo = ''
-//   resetPhotoInput()
-// }
 
 function resetPhotoInput() {
   if (photoInputRef.value) {
@@ -221,6 +236,13 @@ function resetPhotoInput() {
   font-size: 30px;
   font-weight: 700;
   border: 1px solid #d5ead9;
+}
+
+.profile-avatar img.object-fit {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
 }
 
 .profile-photo-wrap {

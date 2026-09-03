@@ -160,6 +160,13 @@ const menuItems = [
   padding-top: 12px;
 }
 
+.profile-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
 /* .sidebar-item {
   min-height: 46px;
   margin: 3px 10px;
