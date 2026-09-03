@@ -34,8 +34,7 @@ export const useLookupStore = defineStore('lookup', {
 
       try {
         const response = await lookupService.getRegions()
-
-        this.regions = response.data
+        this.regions = extractArray(response)
         return this.regions
       } catch (error) {
         console.error('Failed to fetch regions:', error)
@@ -88,8 +87,6 @@ export const useLookupStore = defineStore('lookup', {
         const response = await lookupService.getProvinces({ region_name: regionName })
 
         const list = response.data
-
-        console.log(list)
 
         if (list.length > 0) this.provincesByRegion[regionName] = list
 
@@ -203,22 +200,23 @@ export const useLookupStore = defineStore('lookup', {
     async ensureAddressInLookup(model, prefix) {
       if (!model) return
 
-      const rawRegion = model[prefix + 'region']
-      const region = this.normalizeRegionName(rawRegion) || rawRegion
-      if (!region) return
-
       await this.fetchRegions()
 
+      const region = model[prefix + 'region']
       const province = model[prefix + 'province']
-      if (!province) return
-
-      await this.fetchProvinces(region)
-
       const municipality = model[prefix + 'city']
-      if (!municipality) return
 
-      await this.fetchMunicipalities(province, region)
-      await this.fetchBarangays(municipality, province)
+      if (region) {
+        await this.fetchProvinces(region)
+      }
+
+      if (province) {
+        await this.fetchMunicipalities(province, region)
+      }
+
+      if (municipality) {
+        await this.fetchBarangays(municipality, province)
+      }
     },
   },
 })

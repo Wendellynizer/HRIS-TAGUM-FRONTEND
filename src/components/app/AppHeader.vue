@@ -63,6 +63,13 @@ const userInitials = computed(() => {
   border: 1px solid #d5ead9;
 }
 
+.user-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
 .user-menu {
   color: #1f2933;
 }

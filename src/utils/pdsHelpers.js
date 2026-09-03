@@ -260,37 +260,6 @@ export function diffProfilePicture(originalRecord, currentRecord) {
   return hadPhoto && !hasCurrentPhoto ? null : undefined
 }
 
-import regionsData from '@/lookups/regions.json'
-import provincesData from '@/lookups/provinces.json'
-
-export function normalizeRegionName(val) {
-  if (!val && val !== 0) return ''
-  if (typeof val === 'object') {
-    return val.region_name || val.name || val.region_description || ''
-  }
-  const str = String(val).trim().toUpperCase()
-  const found = regionsData.find(
-    (r) =>
-      String(r.region_name).trim().toUpperCase() === str ||
-      String(r.region_description).trim().toUpperCase() === str ||
-      String(r.region_id) === str,
-  )
-  return found ? found.region_name : val
-}
-
-export function inferRegionFromProvince(provinceVal) {
-  if (!provinceVal) return ''
-  const pStr = String(
-    typeof provinceVal === 'object' ? provinceVal.province_name || provinceVal.name : provinceVal,
-  )
-    .trim()
-    .toUpperCase()
-  const foundProv = provincesData.find((p) => String(p.province_name).trim().toUpperCase() === pStr)
-  if (!foundProv) return ''
-  const foundReg = regionsData.find((r) => Number(r.region_id) === Number(foundProv.region_id))
-  return foundReg ? foundReg.region_name : ''
-}
-
 /**
  * Normalizes and hydrates raw PDS data received from backend.
  */
@@ -304,22 +273,6 @@ export function normalizePdsRecord(backendData = {}) {
     ip: backendPersonalAddt.ip || 'NO',
     pwd: backendPersonalAddt.pwd || 'NO',
     solo_p: backendPersonalAddt.solo_p || 'NO',
-  }
-
-  // Normalize residential region
-  if (!mergedPersonalAddt.rregion && mergedPersonalAddt.rprovince) {
-    mergedPersonalAddt.rregion = inferRegionFromProvince(mergedPersonalAddt.rprovince) || ''
-  } else if (mergedPersonalAddt.rregion) {
-    mergedPersonalAddt.rregion =
-      normalizeRegionName(mergedPersonalAddt.rregion) || mergedPersonalAddt.rregion
-  }
-
-  // Normalize permanent region
-  if (!mergedPersonalAddt.pregion && mergedPersonalAddt.pprovince) {
-    mergedPersonalAddt.pregion = inferRegionFromProvince(mergedPersonalAddt.pprovince) || ''
-  } else if (mergedPersonalAddt.pregion) {
-    mergedPersonalAddt.pregion =
-      normalizeRegionName(mergedPersonalAddt.pregion) || mergedPersonalAddt.pregion
   }
 
   const normalizedDeclarations = {}
