@@ -1,10 +1,10 @@
 export const EMPLOYMENT_PROFILE_COLUMNS = [
   {
-    name: 'ControlNo',
+    name: 'control_no',
     required: true,
     label: 'Control No.',
     align: 'center',
-    field: 'ControlNo',
+    field: 'control_no',
     sortable: true,
     style: 'width: 160px',
     headerStyle: 'width: 160px',
@@ -15,8 +15,8 @@ export const EMPLOYMENT_PROFILE_COLUMNS = [
     label: 'Name',
     align: 'left',
     field: (row) => {
-      const firstMiddle = [row?.Firstname, row?.Middlename].filter(Boolean).join(' ')
-      return [row?.Surname, firstMiddle].filter(Boolean).join(', ')
+      const firstMiddle = [row?.firstname, row?.middlename].filter(Boolean).join(' ')
+      return [row?.surname, firstMiddle].filter(Boolean).join(', ')
     },
     sortable: true,
   },
@@ -30,3 +30,5 @@ export const EMPLOYMENT_PROFILE_COLUMNS = [
     headerStyle: 'width: 120px',
   },
 ]
+
+

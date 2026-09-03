@@ -38,7 +38,7 @@
           flat
           :rows="records.data || []"
           :columns="EMPLOYMENT_PROFILE_COLUMNS"
-          row-key="PMID"
+          row-key="id"
           v-model:pagination="pagination"
           :loading="loading"
           @request="onRequest"
@@ -46,11 +46,11 @@
           no-data-label="No employee profile records found"
         >
           <!-- Control No Slot -->
-          <template #body-cell-ControlNo="props">
+          <template #body-cell-control_no="props">
             <q-td :props="props">
               <div class="control-badge">
                 <q-icon name="tag" size="14px" class="q-mr-xs text-primary" />
-                <span class="text-weight-bold text-dark font-mono">{{ props.row.ControlNo }}</span>
+                <span class="text-weight-bold text-dark font-mono">{{ props.row.control_no }}</span>
               </div>
             </q-td>
           </template>
@@ -63,7 +63,12 @@
                   size="34px"
                   class="employee-avatar q-mr-sm flex items-center justify-center"
                 >
-                  <span>{{ getInitials(props.value) }}</span>
+                  <img
+                    v-if="props.row.profile_picture"
+                    :src="props.row.profile_picture"
+                    alt="profile"
+                  />
+                  <span v-else>{{ getInitials(props.value) }}</span>
                 </q-avatar>
                 <div>
                   <div class="text-weight-bold text-dark text-uppercase">{{ props.value }}</div>
@@ -82,7 +87,7 @@
                   dense
                   color="primary"
                   icon="visibility"
-                  @click="openProfileModal(props.row.PMID)"
+                  @click="openProfileModal(props.row.id)"
                 >
                   <q-tooltip>View Employee Profile</q-tooltip>
                 </q-btn>
@@ -97,7 +102,7 @@
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
                   v-model="pagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
+                  :options="PAGINATION_ROWS_PER_PAG_OPTION"
                   dense
                   outlined
                   options-dense
@@ -139,22 +144,23 @@ import employeeProfileService from '@/services/employeeProfileService'
 import EmployeeProfileModal from '@/components/employee/EmployeeProfileModal.vue'
 import { EMPLOYMENT_PROFILE_COLUMNS } from '@/constants/columns/empProfileColumns'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
+import { getInitials } from '@/utils/stringUtils'
 
 const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
-  usePaginatedTable(employeeProfileService.list)
+  usePaginatedTable(employeeProfileService.list, {
+    initialPagination: {
+      sortBy: 'name',
+      descending: false,
+      rowsPerPage: 5,
+    },
+  })
 
 const profileModalOpen = ref(false)
 const selectedProfileId = ref(null)
 
-function getInitials(name) {
-  if (!name) return ''
-  const parts = name.split(',')[0].trim().split(' ')
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
-  return (parts[0][0] + parts[1][0]).toUpperCase()
-}
-
-function openProfileModal(pmid) {
-  selectedProfileId.value = pmid
+function openProfileModal(profileId) {
+  selectedProfileId.value = profileId
   profileModalOpen.value = true
 }
 </script>
@@ -162,10 +168,6 @@ function openProfileModal(pmid) {
 <style scoped>
 .employee-profile-page {
   min-height: 100%;
-}
-
-.search-input :deep(.q-field__control) {
-  /* border-radius: 8px; */
 }
 
 .rows-per-page-select {
