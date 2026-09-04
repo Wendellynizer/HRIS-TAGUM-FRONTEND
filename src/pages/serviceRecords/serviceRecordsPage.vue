@@ -152,7 +152,7 @@ const tablePagination = ref({
 })
 
 const filteredRecords = computed(() => {
-  const query = searchQuery.value.toLowerCase().trim()
+  const query = (searchQuery.value || '').toLowerCase().trim()
   if (!query) return allIndexRows.value
 
   return allIndexRows.value.filter((row) => getSearchValue(row).includes(query))

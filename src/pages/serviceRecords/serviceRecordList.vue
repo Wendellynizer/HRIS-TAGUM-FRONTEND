@@ -620,7 +620,7 @@ const statusFilterOptions = computed(() =>
 )
 const designationOptions = computed(() => getUniqueOptions(['designation', 'desig_code']))
 const filteredServiceRows = computed(() => {
-  const query = serviceSearchQuery.value.toLowerCase().trim()
+  const query = (serviceSearchQuery.value || '').toLowerCase().trim()
 
   return allServiceRows.value.filter((row) => {
     const serviceRow = row || {}
