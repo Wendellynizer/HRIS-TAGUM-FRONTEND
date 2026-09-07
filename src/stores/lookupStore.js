@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import lookupService from '@/services/lookupService'
-// import regionsData from '@/lookups/regions.json'
-import provincesData from '@/lookups/provinces.json'
+
 
 function extractArray(res) {
   const raw = res?.data
@@ -68,12 +67,14 @@ export const useLookupStore = defineStore('lookup', {
       )
         .trim()
         .toUpperCase()
-      const foundProv = provincesData.find(
-        (p) => String(p.province_name).trim().toUpperCase() === pStr,
-      )
-      if (!foundProv) return ''
-      const foundReg = this.regions.find((r) => r.region_id === foundProv.region_id)
-      return foundReg ? foundReg.region_name : ''
+
+      for (const [regionName, provinces] of Object.entries(this.provincesByRegion)) {
+        const found = (provinces || []).find(
+          (p) => String(p.province_name || p.name || p).trim().toUpperCase() === pStr,
+        )
+        if (found) return regionName
+      }
+      return ''
     },
 
     async fetchProvinces(regionName) {
