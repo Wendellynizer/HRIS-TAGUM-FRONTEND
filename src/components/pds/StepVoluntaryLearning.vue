@@ -286,7 +286,9 @@
       <q-card style="min-width: 500px">
         <q-form @submit="volDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">{{ volDialog.isEditing ? 'Edit Voluntary Work' : 'Add Voluntary Work' }}</div>
+            <div class="text-h6">
+              {{ volDialog.isEditing ? 'Edit Voluntary Work' : 'Add Voluntary Work' }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -367,7 +369,11 @@
       <q-card style="min-width: 500px">
         <q-form @submit="ldDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">{{ ldDialog.isEditing ? 'Edit Learning & Development' : 'Add Learning & Development' }}</div>
+            <div class="text-h6">
+              {{
+                ldDialog.isEditing ? 'Edit Learning & Development' : 'Add Learning & Development'
+              }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -455,7 +461,9 @@
       <q-card style="min-width: 450px">
         <q-form @submit="skillDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">{{ skillDialog.isEditing ? 'Edit Skill / Hobby' : 'Add Skill / Hobby' }}</div>
+            <div class="text-h6">
+              {{ skillDialog.isEditing ? 'Edit Skill / Hobby' : 'Add Skill / Hobby' }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -492,7 +500,9 @@
       <q-card style="min-width: 450px">
         <q-form @submit="distDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">{{ distDialog.isEditing ? 'Edit Distinction' : 'Add Distinction' }}</div>
+            <div class="text-h6">
+              {{ distDialog.isEditing ? 'Edit Distinction' : 'Add Distinction' }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 
@@ -529,7 +539,9 @@
       <q-card style="min-width: 450px">
         <q-form @submit="memberDialog.saveItem">
           <q-card-section class="row items-center justify-between">
-            <div class="text-h6">{{ memberDialog.isEditing ? 'Edit Membership' : 'Add Membership' }}</div>
+            <div class="text-h6">
+              {{ memberDialog.isEditing ? 'Edit Membership' : 'Add Membership' }}
+            </div>
             <q-btn v-close-popup icon="close" flat round dense />
           </q-card-section>
 

@@ -23,7 +23,6 @@ function normalizeIndexResponse(responseData) {
   }
 }
 
-
 function getIndexSearchValue(row) {
   const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename]
     .filter(Boolean)
@@ -83,13 +82,7 @@ function sortRows(rows, sortBy, descending) {
 }
 
 function getIndexRowKey(row) {
-  return (
-    row?.pmid ??
-    row?.PMID ??
-    row?.control_no ??
-    row?.ControlNo ??
-    JSON.stringify(row)
-  )
+  return row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo ?? JSON.stringify(row)
 }
 
 function uniqueRows(rows) {
@@ -113,7 +106,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       total: 0,
       last_page: 1,
     },
- 
+
     columns: [
       {
         name: 'ControlNo',
