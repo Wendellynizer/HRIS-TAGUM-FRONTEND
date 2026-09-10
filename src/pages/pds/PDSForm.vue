@@ -75,12 +75,7 @@
           </q-step>
 
           <!-- Step 2 -->
-          <q-step
-            :name="2"
-            title="Family Background"
-            icon="family_restroom"
-            :done="step > 2"
-          >
+          <q-step :name="2" title="Family Background" icon="family_restroom" :done="step > 2">
             <StepFamilyBackground
               v-if="pdsStore.currentPds"
               v-model="pdsStore.currentPds"
@@ -104,12 +99,7 @@
           </q-step>
 
           <!-- Step 5 -->
-          <q-step
-            :name="5"
-            title="Other Info"
-            icon="assignment_turned_in"
-            :done="step === 5"
-          >
+          <q-step :name="5" title="Other Info" icon="assignment_turned_in" :done="step === 5">
             <StepOtherInfo v-model="pdsStore.currentPds" :readonly="!isEditable" />
           </q-step>
 

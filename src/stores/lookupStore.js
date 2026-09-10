@@ -1,7 +1,6 @@
 import { defineStore } from 'pinia'
 import lookupService from '@/services/lookupService'
 
-
 function extractArray(res) {
   const raw = res?.data
   if (Array.isArray(raw)) return raw
@@ -70,7 +69,10 @@ export const useLookupStore = defineStore('lookup', {
 
       for (const [regionName, provinces] of Object.entries(this.provincesByRegion)) {
         const found = (provinces || []).find(
-          (p) => String(p.province_name || p.name || p).trim().toUpperCase() === pStr,
+          (p) =>
+            String(p.province_name || p.name || p)
+              .trim()
+              .toUpperCase() === pStr,
         )
         if (found) return regionName
       }

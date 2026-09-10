@@ -73,3 +73,10 @@ button {
     text-transform: uppercase;
   }
 }
+
+@import '@fontsource/jetbrains-mono';
+
+.font-mono {
+  font-family: 'JetBrains Mono', monospace !important;
+  font-variant-numeric: tabular-nums;
+}
