@@ -3,16 +3,10 @@
     <div class="row items-center justify-between q-mb-md">
       <div>
         <div class="text-h5 text-weight-bold text-dark">User Profile</div>
-        <div class="text-caption text-grey-7">Manage your account details and contact profile.</div>
+        <div class="text-caption text-grey-7">
+          Review your signed-in account details and update your contact profile. (TEMP)
+        </div>
       </div>
-      <q-btn
-        unelevated
-        color="primary"
-        :icon="isEditing ? 'close' : 'edit'"
-        :label="isEditing ? 'Cancel' : 'Edit Profile'"
-        class="profile-action-btn"
-        @click="toggleEditing"
-      />
     </div>
 
     <div class="profile-layout">
@@ -32,11 +26,11 @@
             />
           </div>
 
-          <div class="text-h6 text-weight-bold text-dark">{{ fullName }}</div>
-          <div class="text-body2 text-grey-7">{{ role }}</div>
-          <q-badge color="positive" label="Active" rounded class="q-mt-sm q-px-md" />
+          <div class="text-h6 text-weight-bold text-dark">{{ fullName || username || 'User' }}</div>
+          <div class="text-body2 text-grey-7">{{ role || 'No role assigned' }}</div>
+          <q-badge :color="statusColor" :label="statusLabel" rounded class="q-mt-sm q-px-md" />
 
-          <div v-if="isEditing" class="photo-actions row items-center q-gutter-sm q-mb-sm q-mt-md">
+          <div class="photo-actions row items-center q-gutter-sm q-mb-sm q-mt-md">
             <q-btn
               outline
               dense
@@ -62,93 +56,202 @@
         </q-card-section>
       </q-card>
 
-      <q-card class="profile-details card">
-        <q-form @submit.prevent="saveProfile">
-          <q-card-section>
-            <div class="form-grid">
-              <q-input
-                v-model.trim="profileForm.firstname"
-                outlined
-                dense
-                label="First Name"
-                :readonly="!isEditing"
-                :rules="[(val) => !!val || 'First name is required']"
-              />
-              <q-input
-                v-model.trim="profileForm.lastname"
-                outlined
-                dense
-                label="Last Name"
-                :readonly="!isEditing"
-                :rules="[(val) => !!val || 'Last name is required']"
-              />
-              <q-input
-                v-model.trim="profileForm.username"
-                outlined
-                dense
-                label="Username"
-                :readonly="!isEditing"
-                :rules="[(val) => !!val || 'Username is required']"
-              />
-              <q-input
-                v-model.trim="profileForm.contactNo"
-                outlined
-                dense
-                label="Contact No."
-                :readonly="!isEditing"
-              />
-              <q-input
-                v-model.trim="profileForm.department"
-                outlined
-                dense
-                label="Department"
-                :readonly="!isEditing"
-                class="span-2"
-              />
-
-              <!-- <div v-if="isEditing" class="photo-actions row items-center q-gutter-sm">
-                <q-btn
-                  outline
-                  color="primary"
-                  icon="upload"
-                  label="Upload Image"
-                  @click="openPhotoPicker"
+      <div class="profile-details-stack">
+        <q-card class="profile-details card">
+          <q-form @submit.prevent="saveProfile">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold q-mb-sm">Account details</div>
+              <div class="form-grid">
+                <q-input
+                  v-model.trim="profileForm.firstname"
+                  outlined
+                  dense
+                  label="First Name"
+                  :rules="[(val) => !!val || 'First name is required']"
                 />
-                <q-btn flat color="grey-8" icon="person" label="Use Initials" @click="clearPhoto" />
-              </div> -->
-            </div>
-          </q-card-section>
+                <q-input
+                  v-model.trim="profileForm.lastname"
+                  outlined
+                  dense
+                  label="Last Name"
+                  :rules="[(val) => !!val || 'Last name is required']"
+                />
+                <q-input
+                  v-model.trim="profileForm.username"
+                  outlined
+                  dense
+                  label="Username"
+                  readonly
+                />
+                <q-input v-model.trim="profileForm.role" outlined dense label="Role" readonly />
+                <!-- <q-input
+                  v-model.trim="profileForm.email"
+                  outlined
+                  dense
+                  label="Email"
+                />
+                <q-input
+                  v-model.trim="profileForm.contactNo"
+                  outlined
+                  dense
+                  label="Contact No."
+                /> -->
+                <!-- <q-input
+                  v-model.trim="profileForm.department"
+                  outlined
+                  dense
+                  label="Department"
+                  class="span-2"
+                /> -->
+              </div>
+            </q-card-section>
 
-          <q-card-actions v-if="isEditing" class="row justify-end q-pa-md profile-actions">
-            <q-btn flat color="grey-8" label="Reset" @click="resetForm" />
-            <q-btn unelevated color="primary" icon="save" label="Save Changes" type="submit" />
-          </q-card-actions>
-        </q-form>
-      </q-card>
+            <q-card-actions class="row justify-end q-pa-md profile-actions">
+              <q-btn flat color="grey-8" label="Reset" :disable="saving" @click="resetForm" />
+              <q-btn
+                unelevated
+                color="primary"
+                icon="save"
+                label="Save Changes"
+                type="submit"
+                :loading="saving"
+              />
+            </q-card-actions>
+          </q-form>
+        </q-card>
+
+        <q-card class="profile-details card">
+          <q-form @submit.prevent="savePassword">
+            <q-card-section>
+              <div class="text-subtitle1 text-weight-bold q-mb-sm">Change password</div>
+              <div class="form-grid">
+                <q-input
+                  v-model="passwordForm.currentPassword"
+                  outlined
+                  dense
+                  :type="showCurrentPassword ? 'text' : 'password'"
+                  label="Current Password"
+                  autocomplete="current-password"
+                  class="span-2"
+                  :rules="[(val) => !!val || 'Current password is required']"
+                >
+                  <template #append>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      :icon="showCurrentPassword ? 'visibility_off' : 'visibility'"
+                      @click="showCurrentPassword = !showCurrentPassword"
+                    />
+                  </template>
+                </q-input>
+                <q-input
+                  v-model="passwordForm.password"
+                  outlined
+                  dense
+                  :type="showNewPassword ? 'text' : 'password'"
+                  label="New Password"
+                  autocomplete="new-password"
+                  :rules="[
+                    (val) => !!val || 'New password is required',
+                    (val) => val.length >= 8 || 'Use at least 8 characters',
+                  ]"
+                >
+                  <template #append>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      :icon="showNewPassword ? 'visibility_off' : 'visibility'"
+                      @click="showNewPassword = !showNewPassword"
+                    />
+                  </template>
+                </q-input>
+                <q-input
+                  v-model="passwordForm.confirmPassword"
+                  outlined
+                  dense
+                  :type="showConfirmPassword ? 'text' : 'password'"
+                  label="Confirm New Password"
+                  autocomplete="new-password"
+                  :rules="[
+                    (val) => !!val || 'Confirm password is required',
+                    (val) => val === passwordForm.password || 'Passwords do not match',
+                  ]"
+                >
+                  <template #append>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      :icon="showConfirmPassword ? 'visibility_off' : 'visibility'"
+                      @click="showConfirmPassword = !showConfirmPassword"
+                    />
+                  </template>
+                </q-input>
+              </div>
+            </q-card-section>
+
+            <q-card-actions class="row justify-end q-pa-md profile-actions">
+              <q-btn
+                unelevated
+                color="primary"
+                icon="lock_reset"
+                label="Update Password"
+                type="submit"
+                :loading="savingPassword"
+              />
+            </q-card-actions>
+          </q-form>
+        </q-card>
+      </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
+import { Notify } from 'quasar'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
+import { useAuthStore } from '@/stores/authStore'
 import { useUserStore } from '@/stores/userStore.js'
 
 const userStore = useUserStore()
+const authStore = useAuthStore()
 const activityLogsStore = useActivityLogsStore()
-const { fullName, role } = storeToRefs(userStore)
+const { fullName, role, username } = storeToRefs(userStore)
 const isEditing = ref(false)
+const saving = ref(false)
+const savingPassword = ref(false)
+const showCurrentPassword = ref(false)
+const showNewPassword = ref(false)
+const showConfirmPassword = ref(false)
 const profileForm = reactive(createProfileForm())
+const passwordForm = reactive(createPasswordForm())
 const photoInputRef = ref(null)
 
 const displayPhoto = computed(() => profileForm.photo)
 
 const userInitials = computed(() => {
-  const firstInitial = userStore.firstname?.charAt(0) || ''
-  const lastInitial = userStore.lastname?.charAt(0) || ''
-  return `${firstInitial}${lastInitial}`.toUpperCase()
+  const firstInitial = profileForm.firstname?.charAt(0) || ''
+  const lastInitial = profileForm.lastname?.charAt(0) || ''
+  return `${firstInitial}${lastInitial}`.toUpperCase() || 'U'
 })
+
+const statusLabel = computed(() => profileForm.status || 'Active')
+const statusColor = computed(() =>
+  String(statusLabel.value).toLowerCase() === 'active' ? 'positive' : 'grey-7',
+)
+
+watch(
+  () => authStore.user,
+  () => {
+    if (!isEditing.value) {
+      resetForm()
+    }
+  },
+)
 
 function createProfileForm() {
   return {
@@ -156,9 +259,19 @@ function createProfileForm() {
     lastname: userStore.lastname,
     username: userStore.username,
     email: userStore.email,
+    role: userStore.role,
     department: userStore.department,
     contactNo: userStore.contactNo,
     photo: userStore.photo,
+    status: userStore.status,
+  }
+}
+
+function createPasswordForm() {
+  return {
+    currentPassword: '',
+    password: '',
+    confirmPassword: '',
   }
 }
 
@@ -167,18 +280,81 @@ function resetForm() {
   resetPhotoInput()
 }
 
-function toggleEditing() {
-  if (isEditing.value) {
-    resetForm()
-  }
-  isEditing.value = !isEditing.value
+function resetPasswordForm() {
+  Object.assign(passwordForm, createPasswordForm())
+  showCurrentPassword.value = false
+  showNewPassword.value = false
+  showConfirmPassword.value = false
 }
 
-function saveProfile() {
-  userStore.updateProfile(profileForm)
-  activityLogsStore.addLog('Profile Updated', `${userStore.fullName} updated their profile.`)
-  isEditing.value = false
-  resetPhotoInput()
+async function saveProfile() {
+  saving.value = true
+
+  try {
+    try {
+      await authStore.updateProfile({
+        firstname: profileForm.firstname,
+        lastname: profileForm.lastname,
+        email: profileForm.email,
+        contact_no: profileForm.contactNo,
+        department: profileForm.department,
+        photo: profileForm.photo,
+      })
+    } catch (err) {
+      const status = err.response?.status
+      if (![404, 405, 501].includes(status)) {
+        throw err
+      }
+
+      userStore.updateProfile(profileForm)
+    }
+
+    activityLogsStore.addLog('Profile Updated', `${userStore.fullName} updated their profile.`)
+    isEditing.value = false
+    resetForm()
+    Notify.create({ type: 'positive', message: 'Profile updated.' })
+  } catch (err) {
+    Notify.create({
+      type: 'negative',
+      message: err.response?.data?.message || 'Unable to update profile. Please try again.',
+    })
+  } finally {
+    saving.value = false
+    resetPhotoInput()
+  }
+}
+
+async function savePassword() {
+  savingPassword.value = true
+
+  try {
+    await authStore.changePassword({
+      current_password: passwordForm.currentPassword,
+      password: passwordForm.password,
+      password_confirmation: passwordForm.confirmPassword,
+    })
+
+    resetPasswordForm()
+    activityLogsStore.addLog('Password Updated', `${userStore.fullName} changed their password.`)
+    Notify.create({ type: 'positive', message: 'Password updated.' })
+  } catch (err) {
+    if (err.response?.status === 401) {
+      Notify.create({ type: 'negative', message: 'Current password is incorrect.' })
+    } else if (err.response?.status === 422) {
+      const errors = err.response.data?.errors || {}
+      Notify.create({
+        type: 'negative',
+        message: Object.values(errors).flat().join(' ') || 'Please check your password details.',
+      })
+    } else {
+      Notify.create({
+        type: 'negative',
+        message: err.response?.data?.message || 'Unable to update password. Please try again.',
+      })
+    }
+  } finally {
+    savingPassword.value = false
+  }
 }
 
 function openPhotoPicker() {
@@ -219,10 +395,9 @@ function resetPhotoInput() {
   gap: 16px;
 }
 
-.profile-action-btn {
-  border-radius: 4px;
-  font-weight: 600;
-  padding: 8px 16px;
+.profile-details-stack {
+  display: grid;
+  gap: 16px;
 }
 
 .profile-summary,
@@ -231,11 +406,11 @@ function resetPhotoInput() {
 }
 
 .profile-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #e3f2fd;
+  color: #1565c0;
   font-size: 30px;
   font-weight: 700;
-  border: 1px solid #d5ead9;
+  border: 1px solid #bbdefb;
 }
 
 .profile-avatar img.object-fit {
@@ -256,17 +431,6 @@ function resetPhotoInput() {
 
 .profile-photo-wrap .profile-avatar {
   box-shadow: 0 0 0 4px #ffffff;
-}
-
-.photo-edit-btn {
-  position: absolute;
-  right: 2px;
-  bottom: 8px;
-  width: 30px;
-  height: 30px;
-  min-height: 30px;
-  min-width: 30px;
-  box-shadow: 0 3px 8px rgba(23, 107, 44, 0.25);
 }
 
 .hidden-photo-input {

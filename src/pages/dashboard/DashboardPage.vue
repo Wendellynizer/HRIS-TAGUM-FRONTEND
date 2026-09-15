@@ -311,10 +311,12 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { storeToRefs } from 'pinia'
 import KPICard from '@/components/dashboard/KPICard.vue'
 import { useUserStore } from '@/stores/userStore.js'
 
-const { firstname } = useUserStore()
+const userStore = useUserStore()
+const { firstname } = storeToRefs(userStore)
 
 const totalEmployees = 565
 

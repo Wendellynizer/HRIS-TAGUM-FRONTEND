@@ -49,6 +49,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/userStore.js'
+import { useAuthStore } from '@/stores/authStore'
 import ProfileDropdownMenu from '@/components/dashboard/ProfileDropdownMenu.vue'
 import AppSidebarLink from './AppSidebarLink.vue'
 
@@ -62,7 +63,9 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const userStore = useUserStore()
+const authStore = useAuthStore()
 const { photo, firstname, lastname, fullName, role } = storeToRefs(userStore)
+const { isSuperadmin } = storeToRefs(authStore)
 
 const userInitial = computed(() => {
   const firstInitial = firstname.value?.charAt(0) || ''
@@ -76,7 +79,7 @@ const drawerOpen = computed({
   set: (value) => emit('update:modelValue', value),
 })
 
-const menuItems = [
+const allMenuItems = [
   {
     label: 'Dashboard',
     icon: 'dashboard',
@@ -92,15 +95,15 @@ const menuItems = [
     icon: 'group',
     to: '/employee-profiles',
   },
-  //   {
-  //     label: 'Appointment Processing Checklist',
-  //     icon: 'fact_check',
-  //     to: '/employees',
-  //   },
   {
     label: 'Service Records',
     icon: 'description',
     to: '/service-records',
+  },
+  {
+    label: 'Request Status',
+    icon: 'hourglass_top',
+    to: '/request-status',
   },
   {
     label: 'Activity Logs',
@@ -111,35 +114,14 @@ const menuItems = [
     label: 'User Access',
     icon: 'manage_accounts',
     to: '/user-access',
+    superadminOnly: true,
   },
-  //   {
-  //     label: 'Departments',
-  //     icon: 'corporate_fare',
-  //     to: '/departments',
-  //   },
-  //   {
-  //     label: 'Positions',
-  //     icon: 'work',
-  //     to: '/positions',
-  //   },
-  //   {
-  //     label: 'Attendance',
-  //     icon: 'schedule',
-  //     to: '/attendance',
-  //   },
-  //   {
-  //     label: 'Leave Management',
-  //     icon: 'event_available',
-  //     to: '/leave',
-  //   },
-  //   {
-  //     label: 'Reports',
-  //     icon: 'assessment',
-  //     to: '/reports',
-  //   },
 ]
-</script>
 
+const menuItems = computed(() =>
+  allMenuItems.filter((item) => !item.superadminOnly || isSuperadmin.value),
+)
+</script>
 <style scoped>
 .sidebar {
   background: #ffffff;
@@ -152,8 +134,8 @@ const menuItems = [
 }
 
 .brand-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #eaeff6;
+  color: #1976d2;
 }
 
 .sidebar-list {
@@ -205,14 +187,14 @@ const menuItems = [
 }
 
 .profile-card:hover {
-  background: #e7e9e8;
+  background: #efefef;
   transition:
     background 0.2s ease,
     color 0.2s ease;
 }
 
 .profile-avatar {
-  background: #176b2c;
+  background: #1976d2;
   color: #ffffff;
 }
 </style>
