@@ -133,6 +133,10 @@ function parseChangeRequestValues(value) {
   }
 }
 
+function getServiceRowId(row) {
+  return row?.service_id ?? row?.ServiceID ?? row?.id ?? row?.pmid ?? row?.PMID
+}
+
 function normalizeChangeRequest(raw) {
   const record = raw?.data ?? raw ?? {}
   const original = parseChangeRequestValues(
@@ -249,6 +253,15 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       total: 0,
       last_page: 1,
     },
+
+    lookups: {
+      branches: [],
+      offices: [],
+      statuses: [],
+      salarySchedules: [],
+      sections: [],
+    },
+    lookupsLoaded: false,
 
     columns: [
       {
