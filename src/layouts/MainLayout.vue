@@ -15,12 +15,17 @@
 import { ref } from 'vue'
 import AppSidebar from '@/components/app/AppSidebar.vue'
 import AppHeader from '@/components/app/AppHeader.vue'
+import { useIdleLogout } from '@/composables/useIdleLogout'
 
 const leftDrawerOpen = ref(false)
 
 function toggleLeftDrawer() {
   leftDrawerOpen.value = !leftDrawerOpen.value
 }
+
+// Auto-logout after 10 minutes of inactivity.
+// Only runs here because MainLayout only mounts once the user is authenticated.
+useIdleLogout()
 </script>
 
 <style scoped>
