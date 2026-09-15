@@ -1,6 +1,11 @@
 <template>
   <div class="q-pa-lg flex flex-center">
-    <q-card class="card pds-upload-card q-pa-md" flat bordered style="width: 100%; max-width: 520px">
+    <q-card
+      class="card pds-upload-card q-pa-md"
+      flat
+      bordered
+      style="width: 100%; max-width: 520px"
+    >
       <q-card-section class="q-pb-none">
         <div class="text-h6 text-weight-bold text-dark">Image File Upload</div>
         <div class="text-caption text-grey-7">

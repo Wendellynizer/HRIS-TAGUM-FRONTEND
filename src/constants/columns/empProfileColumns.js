@@ -30,5 +30,3 @@ export const EMPLOYMENT_PROFILE_COLUMNS = [
     headerStyle: 'width: 120px',
   },
 ]
-
-

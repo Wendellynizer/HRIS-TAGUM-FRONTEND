@@ -22,7 +22,6 @@ function normalizeIndexResponse(responseData) {
   }
 }
 
-
 function getIndexSearchValue(row) {
   const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename]
     .filter(Boolean)
@@ -83,10 +82,6 @@ function sortRows(rows, sortBy, descending) {
 
 function getIndexRowKey(row) {
   return row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo ?? JSON.stringify(row)
-}
-
-function getServiceRowId(row) {
-  return row?.service_id ?? row?.ServiceID ?? row?.id ?? row?.pmid ?? row?.PMID
 }
 
 function getServiceRequestKey(serviceId) {
@@ -250,15 +245,6 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       total: 0,
       last_page: 1,
     },
-
-    lookups: {
-      branches: [],
-      offices: [],
-      sections: [],
-      statuses: [], // each: { code, description, designations: [{ code, description, grade }] }
-      salarySchedules: [], // { status, grade, steps, rate }
-    },
-    lookupsLoaded: false,
 
     columns: [
       {
