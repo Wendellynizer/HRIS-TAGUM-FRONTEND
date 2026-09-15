@@ -40,12 +40,12 @@ defineProps({
 
 .sidebar-item:hover {
   background: #f2f8f3;
-  color: #176b2c;
+  color: #1976d2;
 }
 
 .sidebar-item-active {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #eaeff6;
+  color: #1976d2;
   font-weight: 600;
 }
 </style>
