@@ -77,6 +77,12 @@ button {
 @import '@fontsource/jetbrains-mono';
 
 .font-mono {
-  font-family: 'JetBrains Mono', monospace !important;
+  font-family: $font-family-mono !important;
   font-variant-numeric: tabular-nums;
+}
+
+code,
+pre,
+kbd {
+  font-family: $font-family-mono;
 }

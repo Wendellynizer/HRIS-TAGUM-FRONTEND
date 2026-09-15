@@ -84,6 +84,10 @@ function getIndexRowKey(row) {
   return row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo ?? JSON.stringify(row)
 }
 
+function getServiceRowId(row) {
+  return row?.service_id ?? row?.ServiceID ?? row?.id ?? row?.pmid ?? row?.PMID
+}
+
 function getServiceRequestKey(serviceId) {
   if (serviceId === null || serviceId === undefined || serviceId === '') return null
   return String(serviceId)

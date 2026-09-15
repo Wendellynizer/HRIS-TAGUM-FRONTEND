@@ -115,25 +115,13 @@
                 </q-btn>
 
                 <!-- Edit Button -->
-                <q-btn flat round dense color="warning" icon="edit" @click="editRecord(props.row)">
+                <!-- <q-btn flat round dense color="warning" icon="edit" @click="editRecord(props.row)">
                   <q-tooltip>Edit Record</q-tooltip>
-                </q-btn>
+                </q-btn> -->
 
                 <!-- Print PDS Button -->
                 <q-btn flat round dense color="blue" icon="print">
                   <q-tooltip>Print PDS</q-tooltip>
-                </q-btn>
-
-                <!-- Delete Button -->
-                <q-btn
-                  flat
-                  round
-                  dense
-                  color="negative"
-                  icon="delete_outline"
-                  @click="confirmDelete(props.row)"
-                >
-                  <q-tooltip>Delete Record</q-tooltip>
                 </q-btn>
               </div>
             </q-td>
@@ -178,36 +166,6 @@
       </q-card-section>
     </q-card>
 
-    <!-- Delete Confirmation Dialog -->
-    <q-dialog v-model="deleteDialog" backdrop-filter="blur(4px)">
-      <q-card style="width: 400px; max-width: 90vw" class="modal-card">
-        <q-card-section class="row items-center q-pb-none">
-          <q-avatar icon="warning" color="red-1" text-color="negative" />
-          <span class="q-ml-sm text-subtitle1 text-weight-bold">Delete Record</span>
-        </q-card-section>
-
-        <q-card-section class="q-pt-sm text-body2 text-grey-8">
-          Are you sure you want to delete the PDS record for
-          <strong class="text-dark">{{
-            recordToDelete?.name ||
-            [
-              recordToDelete?.surname,
-              [recordToDelete?.firstname, recordToDelete?.middlename].filter(Boolean).join(' '),
-            ]
-              .filter(Boolean)
-              .join(', ')
-          }}</strong>
-          (Control No:
-          <span class="font-mono text-weight-bold">{{ recordToDelete?.control_no }}</span
-          >)? This action cannot be undone.
-        </q-card-section>
-
-        <q-card-actions align="right" class="q-pa-md">
-          <q-btn v-close-popup flat label="Cancel" color="grey-7" />
-          <q-btn unelevated label="Delete" color="negative" @click="executeDelete" />
-        </q-card-actions>
-      </q-card>
-    </q-dialog>
 
     <!-- PDS Multi-Step Form Modal -->
     <PDSForm
@@ -221,8 +179,7 @@
 
 <script setup>
 import { onMounted, ref } from 'vue'
-import { useQuasar } from 'quasar'
-import { usePdsStore } from '@/stores/pdsStore'
+import { useRouter } from 'vue-router'
 import pdsService from '@/services/pdsService'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import PDSForm from '@/pages/pds/PDSForm.vue'
@@ -231,8 +188,7 @@ import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
 import { getInitials } from '@/utils/stringUtils'
 import { useLookupStore } from '@/stores/lookupStore'
 
-const $q = useQuasar()
-const pdsStore = usePdsStore()
+const router = useRouter()
 const lookupStore = useLookupStore()
 
 const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
@@ -246,11 +202,8 @@ const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRo
 
 // Modal & Dialog States
 const pdsModalOpen = ref(false)
-const pdsModalMode = ref('view')
+const pdsModalMode = ref('create')
 const selectedPdsId = ref(null)
-
-const deleteDialog = ref(false)
-const recordToDelete = ref(null)
 
 function getStatusColor(status) {
   switch (status) {
@@ -268,9 +221,7 @@ function getStatusColor(status) {
 }
 
 function viewRecord(row) {
-  selectedPdsId.value = row.id
-  pdsModalMode.value = 'view'
-  pdsModalOpen.value = true
+  router.push(`/pds/${row.id}`)
 }
 
 function openCreateDialog() {
@@ -279,39 +230,11 @@ function openCreateDialog() {
   pdsModalOpen.value = true
 }
 
-function editRecord(row) {
-  selectedPdsId.value = row.id
-  pdsModalMode.value = 'edit'
-  pdsModalOpen.value = true
-}
-
-function confirmDelete(row) {
-  recordToDelete.value = row
-  deleteDialog.value = true
-}
-
-async function executeDelete() {
-  if (recordToDelete.value) {
-    try {
-      await pdsStore.deleteRecord(recordToDelete.value.id)
-      await fetchRecords()
-      $q.notify({
-        type: 'positive',
-        message: 'PDS record deleted successfully',
-        position: 'top',
-      })
-    } catch (error) {
-      console.error('Failed to delete PDS record:', error)
-      $q.notify({
-        type: 'negative',
-        message: error?.response?.data?.message || 'Failed to delete PDS record',
-        position: 'top',
-      })
-    }
-  }
-  deleteDialog.value = false
-  recordToDelete.value = null
-}
+// function editRecord(row) {
+//   selectedPdsId.value = row.id
+//   pdsModalMode.value = 'edit'
+//   pdsModalOpen.value = true
+// }
 
 onMounted(async () => {
   await lookupStore.fetchRegions()

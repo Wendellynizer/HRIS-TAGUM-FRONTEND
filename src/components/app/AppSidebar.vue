@@ -112,6 +112,11 @@ const menuItems = [
     icon: 'manage_accounts',
     to: '/user-access',
   },
+  {
+    label: 'PDS View',
+    icon: 'manage_accounts',
+    to: '/pds/view',
+  },
   //   {
   //     label: 'Departments',
   //     icon: 'corporate_fare',

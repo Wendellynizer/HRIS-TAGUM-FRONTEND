@@ -747,7 +747,7 @@
 
 <script setup>
 import { ref, computed, watch } from 'vue'
-import { useQuasar } from 'quasar'
+import { useQuasar, date } from 'quasar'
 import employeeProfileService from '@/services/employeeProfileService'
 
 const hasPhoto = computed(() => {
@@ -872,19 +872,15 @@ function formatCurrency(val) {
   return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-function formatDate(val) {
+function formatDate(val, mask = 'MMM DD, YYYY') {
   if (!val) return '—'
-  const date = new Date(
-    typeof val === 'string' && val.includes('-') && !val.includes('T')
-      ? val.replace(/-/g, '/')
-      : val,
-  )
-  if (isNaN(date.getTime())) return val
-  return date.toLocaleDateString('en-US', {
-    year: 'numeric',
-    month: 'short',
-    day: 'numeric',
-  })
+  const parsed = date.extractDate(val, 'YYYY-MM-DD')
+  if (!date.isValid(parsed)) {
+    const d = new Date(val)
+    if (isNaN(d.getTime())) return val
+    return date.formatDate(d, mask)
+  }
+  return date.formatDate(parsed, mask)
 }
 
 async function fetchProfile(id) {
