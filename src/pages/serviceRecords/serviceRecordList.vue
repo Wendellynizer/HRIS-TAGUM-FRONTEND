@@ -90,6 +90,19 @@
                 class="search-input"
               />
             </div>
+            <div class="col-12 col-sm-3 col-md-2">
+              <q-select
+                v-model="filters.pendingStatus"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="Pending"
+                :options="pendingStatusOptions"
+                class="search-input"
+              />
+            </div>
             <div class="items-center justify-center">
               <q-btn flat round dense icon="restart_alt" color="grey-7" @click="resetFilters">
                 <q-tooltip>Reset Filters</q-tooltip>
@@ -110,23 +123,65 @@
           class="pds-table"
           :no-data-label="error || 'No service records found'"
         >
-          <template #body-cell-charges="props">
+          <!-- <template #body-cell-charges="props">
             <q-td :props="props">
-              <div class="control-badge">
+              <div :class="['control-badge', pendingBadgeClass(props.row)]">
                 <q-icon name="receipt_long" size="14px" class="q-mr-xs text-primary" />
                 <span class="text-weight-bold text-dark">{{ props.value || 'No charges' }}</span>
+              </div>
+            </q-td>
+          </template> -->
+
+          <template #body-cell-charges="props">
+            <q-td :props="props">
+              <div :class="['control-badge', pendingBadgeClass(props.row)]">
+                <q-icon name="receipt_long" size="14px" class="q-mr-xs text-primary" />
+                <span :class="['text-dark', pendingNameClass(props.row)]">
+                  {{ props.value || 'No charges' }}
+                </span>
+                <q-icon
+                  v-if="getPendingType(props.row)"
+                  :name="
+                    getPendingType(props.row) === 'create'
+                      ? 'add_circle'
+                      : getPendingType(props.row) === 'delete'
+                        ? 'remove_circle'
+                        : 'create'
+                  "
+                  :color="
+                    getPendingType(props.row) === 'create'
+                      ? 'positive'
+                      : getPendingType(props.row) === 'delete'
+                        ? 'negative'
+                        : 'warning'
+                  "
+                  size="14px"
+                  class="q-ml-xs"
+                >
+                  <q-tooltip>{{ pendingTooltip(props.row) }}</q-tooltip>
+                </q-icon>
               </div>
             </q-td>
           </template>
 
           <template #body-cell-status="props">
             <q-td :props="props">
-              <q-badge
-                :color="getStatusColor(props.value)"
-                :label="props.value || 'N/A'"
-                class="q-px-sm q-py-xs"
-                rounded
-              />
+              <div class="row items-center q-gutter-xs no-wrap justify-center">
+                <q-badge
+                  :color="getStatusColor(props.value)"
+                  :label="props.value || 'N/A'"
+                  class="q-px-sm q-py-xs"
+                  rounded
+                />
+                <q-icon
+                  v-if="getPendingType(props.row)"
+                  name="hourglass_top"
+                  color="warning"
+                  size="16px"
+                >
+                  <q-tooltip>{{ pendingTooltip(props.row) }}</q-tooltip>
+                </q-icon>
+              </div>
             </q-td>
           </template>
 
@@ -143,8 +198,22 @@
                 >
                   <q-tooltip>View Service Record</q-tooltip>
                 </q-btn>
-                <q-btn flat round dense color="warning" icon="edit" @click="editRecord(props.row)">
-                  <q-tooltip>Edit Record</q-tooltip>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  color="warning"
+                  icon="edit"
+                  :disable="isRowLocked(props.row)"
+                  @click="editRecord(props.row)"
+                >
+                  <q-tooltip>
+                    {{
+                      isRowLocked(props.row)
+                        ? 'Cannot edit while approval is pending'
+                        : 'Edit Record'
+                    }}
+                  </q-tooltip>
                 </q-btn>
                 <q-btn
                   flat
@@ -152,9 +221,16 @@
                   dense
                   color="negative"
                   icon="delete_outline"
+                  :disable="isRowLocked(props.row)"
                   @click="confirmDelete(props.row)"
                 >
-                  <q-tooltip>Delete Record</q-tooltip>
+                  <q-tooltip>
+                    {{
+                      isRowLocked(props.row)
+                        ? 'Cannot change while approval is pending'
+                        : 'Delete Record'
+                    }}
+                  </q-tooltip>
                 </q-btn>
               </div>
             </q-td>
@@ -230,7 +306,7 @@
         </div>
 
         <div class="row items-center q-gutter-sm no-wrap">
-          <q-btn
+          <!-- <q-btn
             v-if="isView"
             unelevated
             outline
@@ -239,8 +315,9 @@
             label="Edit"
             class="action-btn"
             size="sm"
+            :disable="serviceRecordsStore.hasPendingEdit(selectedServiceId)"
             @click="serviceModalMode = 'edit'"
-          />
+          /> -->
           <q-btn flat round dense icon="close" color="white" @click="closeServiceModal" />
         </div>
       </q-card-section>
@@ -254,145 +331,282 @@
           style="z-index: 999; background: rgba(255, 255, 255, 0.85); backdrop-filter: blur(2px)"
         />
 
+        <div
+          v-if="activePendingRequest"
+          class="pending-status-line q-mx-xs q-mt-xs"
+          :class="pendingBarClass"
+        >
+          <q-icon :name="pendingBarIcon" size="16px" class="q-mr-xs" />
+          <span class="text-weight-bold">{{ pendingStatusLabel }}</span>
+          <span class="text-caption q-ml-xs pending-status-sub"
+            >— submitted {{ formatPendingDate(activePendingRequest.requestedAt) }}</span
+          >
+        </div>
+
+        <div
+          v-if="!isFormEditable && pendingDiffRows.length > 0"
+          class="pending-changes-panel q-mx-md q-mt-md"
+        >
+          <div class="text-subtitle2 text-weight-bold">Changed data</div>
+          <div v-for="row in pendingDiffRows" :key="row.key" class="pending-change-row">
+            <div class="text-caption text-weight-bold text-grey-8">{{ row.label }}</div>
+            <div class="row items-center q-gutter-sm">
+              <span class="col text-negative">Was: {{ row.before }}</span>
+              <q-icon name="arrow_forward" size="16px" color="grey-6" />
+              <span class="col text-positive text-weight-bold">Changed to: {{ row.after }}</span>
+            </div>
+          </div>
+        </div>
+
         <q-form class="service-form" @submit.prevent="saveServiceRecord">
           <div class="form-section">
-            <div class="section-title">Assignment Details</div>
+            <div class="section-title">Assignment Details</div> 
+            <div class="form-grid1">
+              <div class="pds-field-wrap">
+                <q-input
+                  v-model="serviceForm.from_date"
+                  outlined
+                  dense
+                  type="date"
+                  label="Date From"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('from_date') }"
+                  :readonly="!isFormEditable"
+                >
+                  <span v-if="isFieldPending('from_date')" class="pds-field-was"
+                    >Was: {{ previousValueFor('from_date') }}</span
+                  >
+                </q-input>
+              </div>
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('to_date')" class="pds-field-was"
+                  >Was: {{ previousValueFor('to_date') }}</span
+                >
+                <q-input
+                  v-model="serviceForm.to_date"
+                  outlined
+                  dense
+                  type="date"
+                  label="Date To"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('to_date') }"
+                  :readonly="!isFormEditable"
+                />
+              </div>
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('status')" class="pds-field-was"
+                  >Was: {{ previousValueFor('status') }}</span
+                >
+                <q-select
+                  v-model="serviceForm.status"
+                  outlined
+                  dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
+                  label="Status"
+                  :input-value="comboInputs.status"
+                  :options="filteredStatusOptions"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('status') }"
+                  :readonly="!isFormEditable"
+                  @input-value="setComboInput('status', $event)"
+                  @update:model-value="selectComboOption('status', $event)"
+                  @blur="commitComboInput('status')"
+                  @popup-hide="commitComboInput('status')"
+                />
+              </div>
+              <div class="pds-field-wrap span-3">
+                <span v-if="isFieldPending('designation')" class="pds-field-was"
+                  >Was: {{ previousValueFor('designation') }}</span
+                >
+                <q-select
+                  v-model="serviceForm.designation"
+                  outlined
+                  dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
+                  label="Designation"
+                  :input-value="comboInputs.designation"
+                  :options="filteredDesignationOptions"
+                  class="pds-field span-3"
+                  :class="{ 'pds-field-pending': isFieldPending('designation') }"
+                  :readonly="!isFormEditable"
+                  @input-value="setComboInput('designation', $event)"
+                  @update:model-value="selectComboOption('designation', $event)"
+                  @blur="commitComboInput('designation')"
+                  @popup-hide="commitComboInput('designation')"
+                />
+              </div>
+            </div>
             <div class="form-grid">
-              <q-input
-                v-model="serviceForm.from_date"
-                outlined
-                dense
-                type="date"
-                label="Date From"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-input
-                v-model="serviceForm.to_date"
-                outlined
-                dense
-                type="date"
-                label="Date To"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-select
-                v-model="serviceForm.branch"
-                outlined
-                dense
-                use-input
-                hide-selected
-                fill-input
-                input-debounce="0"
-                new-value-mode="add-unique"
-                label="Branch"
-                :input-value="comboInputs.branch"
-                :options="branchOptions"
-                class="pds-field span-2"
-                :readonly="!isFormEditable"
-                @input-value="setComboInput('branch', $event)"
-                @update:model-value="selectComboOption('branch', $event)"
-                @blur="commitComboInput('branch')"
-                @popup-hide="commitComboInput('branch')"
-              />
-              <q-select
-                v-model="serviceForm.office"
-                outlined
-                dense
-                use-input
-                hide-selected
-                fill-input
-                input-debounce="0"
-                new-value-mode="add-unique"
-                label="Office"
-                :input-value="comboInputs.office"
-                :options="officeOptions"
-                class="pds-field"
-                :readonly="!isFormEditable"
-                @input-value="setComboInput('office', $event)"
-                @update:model-value="selectComboOption('office', $event)"
-                @blur="commitComboInput('office')"
-                @popup-hide="commitComboInput('office')"
-              />
-              <q-input
-                v-model="serviceForm.division"
-                outlined
-                dense
-                label="Division"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-input
-                v-model="serviceForm.section"
-                outlined
-                dense
-                label="Section"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-select
-                v-model="serviceForm.status"
-                outlined
-                dense
-                use-input
-                hide-selected
-                fill-input
-                input-debounce="0"
-                new-value-mode="add-unique"
-                label="Status"
-                :input-value="comboInputs.status"
-                :options="statusOptions"
-                class="pds-field"
-                :readonly="!isFormEditable"
-                @input-value="setComboInput('status', $event)"
-                @update:model-value="selectComboOption('status', $event)"
-                @blur="commitComboInput('status')"
-                @popup-hide="commitComboInput('status')"
-              />
-              <q-select
-                v-model="serviceForm.designation"
-                outlined
-                dense
-                use-input
-                hide-selected
-                fill-input
-                input-debounce="0"
-                new-value-mode="add-unique"
-                label="Designation"
-                :input-value="comboInputs.designation"
-                :options="designationOptions"
-                class="pds-field span-2"
-                :readonly="!isFormEditable"
-                @input-value="setComboInput('designation', $event)"
-                @update:model-value="selectComboOption('designation', $event)"
-                @blur="commitComboInput('designation')"
-                @popup-hide="commitComboInput('designation')"
-              />
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('branch')" class="pds-field-was"
+                  >Was: {{ previousValueFor('branch') }}</span
+                >
+                <q-select
+                  v-model="serviceForm.branch"
+                  outlined
+                  dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
+                  label="Branch"
+                  :input-value="comboInputs.branch"
+                  :options="filteredBranchOptions"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('branch') }"
+                  :readonly="!isFormEditable"
+                  @input-value="setComboInput('branch', $event)"
+                  @update:model-value="selectComboOption('branch', $event)"
+                  @blur="commitComboInput('branch')"
+                  @popup-hide="commitComboInput('branch')"
+                />
+              </div>
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('office')" class="pds-field-was"
+                  >Was: {{ previousValueFor('office') }}</span
+                >
+                <q-select
+                  v-model="serviceForm.office"
+                  outlined
+                  dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
+                  label="Office"
+                  :input-value="comboInputs.office"
+                  :options="filteredOfficeOptions"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('office') }"
+                  :readonly="!isFormEditable"
+                  @input-value="setComboInput('office', $event)"
+                  @update:model-value="selectComboOption('office', $event)"
+                  @blur="commitComboInput('office')"
+                  @popup-hide="commitComboInput('office')"
+                />
+              </div>
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('division')" class="pds-field-was"
+                  >Was: {{ previousValueFor('division') }}</span
+                >
+                <q-select
+                  v-model="serviceForm.division"
+                  outlined
+                  dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
+                  label="Division"
+                  :input-value="comboInputs.division"
+                  :options="filteredDivisionOptions"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('division') }"
+                  :readonly="!isFormEditable"
+                  @input-value="setComboInput('division', $event)"
+                  @update:model-value="selectComboOption('division', $event)"
+                  @blur="commitComboInput('division')"
+                  @popup-hide="commitComboInput('division')"
+                />
+              </div>
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('section')" class="pds-field-was"
+                  >Was: {{ previousValueFor('section') }}</span
+                >
+                <q-select
+                  v-model="serviceForm.section"
+                  outlined
+                  dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
+                  label="Section"
+                  :input-value="comboInputs.section"
+                  :options="filteredSectionOptions"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('section') }"
+                  :readonly="!isFormEditable"
+                  @input-value="setComboInput('section', $event)"
+                  @update:model-value="selectComboOption('section', $event)"
+                  @blur="commitComboInput('section')"
+                  @popup-hide="commitComboInput('section')"
+                />
+              </div>
             </div>
           </div>
 
           <div class="form-section">
             <div class="section-title">Salary Details</div>
             <div class="salary-grid">
-              <div class="sg-step-row">
-                <q-input
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('salary_grade')" class="pds-field-was"
+                  >Was: {{ previousValueFor('salary_grade') }}</span
+                >
+                <q-select
                   v-model="serviceForm.salary_grade"
                   outlined
                   dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
                   label="SG"
+                  :input-value="comboInputs.salary_grade"
+                  :options="filteredSalaryGradeOptions"
                   class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('salary_grade') }"
                   :readonly="!isFormEditable"
+                  @input-value="setComboInput('salary_grade', $event)"
+                  @update:model-value="selectComboOption('salary_grade', $event)"
+                  @blur="commitComboInput('salary_grade')"
+                  @popup-hide="commitComboInput('salary_grade')"
                 />
-                <q-input
+              </div>
+
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('step')" class="pds-field-was"
+                  >Was: {{ previousValueFor('step') }}</span
+                >
+                <q-select
                   v-model="serviceForm.step"
                   outlined
                   dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
                   label="Step"
+                  :input-value="comboInputs.step"
+                  :options="filteredStepOptions"
                   class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('step') }"
                   :readonly="!isFormEditable"
+                  @input-value="setComboInput('step', $event)"
+                  @update:model-value="selectComboOption('step', $event)"
+                  @blur="commitComboInput('step')"
+                  @popup-hide="commitComboInput('step')"
                 />
               </div>
-              <div class="rate-row">
+
+              <div class="pds-field-wrap span-2">
+                <span v-if="isFieldPending('salary_schedule')" class="pds-field-was"
+                  >Was: {{ previousValueFor('salary_schedule') }}</span
+                >
                 <q-input
                   v-model.number="serviceForm.daily_rate"
                   outlined
@@ -401,9 +615,16 @@
                   step="0.01"
                   label="Daily Rate"
                   class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('daily_rate') }"
                   :readonly="!isFormEditable"
                   @update:model-value="lastRateInput = 'daily'"
                 />
+              </div>
+
+              <div class="pds-field-wrap span-2">
+                <span v-if="isFieldPending('monthly_rate')" class="pds-field-was"
+                  >Was: {{ previousValueFor('monthly_rate') }}</span
+                >
                 <q-input
                   v-model.number="serviceForm.monthly_rate"
                   outlined
@@ -411,10 +632,16 @@
                   type="number"
                   step="0.01"
                   label="Monthly Rate"
-                  class="pds-field"
+                  class="pds-field span-2"
+                  :class="{ 'pds-field-pending': isFieldPending('monthly_rate') }"
                   :readonly="!isFormEditable"
                   @update:model-value="lastRateInput = 'monthly'"
                 />
+              </div>
+              <div class="pds-field-wrap span-2">
+                <span v-if="isFieldPending('annual_rate')" class="pds-field-was"
+                  >Was: {{ previousValueFor('annual_rate') }}</span
+                >
                 <q-input
                   v-model.number="serviceForm.annual_rate"
                   outlined
@@ -422,18 +649,10 @@
                   type="number"
                   step="0.01"
                   label="Yearly Rate"
-                  class="pds-field"
+                  class="pds-field span-2"
+                  :class="{ 'pds-field-pending': isFieldPending('annual_rate') }"
                   :readonly="!isFormEditable"
                   @update:model-value="lastRateInput = 'annual'"
-                />
-                <q-btn
-                  outline
-                  color="primary"
-                  icon="calculate"
-                  label="Compute"
-                  class="compute-btn"
-                  :disable="!isFormEditable"
-                  @click="computeRates"
                 />
               </div>
             </div>
@@ -442,52 +661,99 @@
           <div class="form-section">
             <div class="section-title">Separation & Remarks</div>
             <div class="form-grid">
-              <q-input
-                v-model="serviceForm.SepData"
-                outlined
-                dense
-                type="date"
-                label="Sep. Date"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-input
-                v-model="serviceForm.SepCause"
-                outlined
-                dense
-                label="Sep. Cause"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-input
-                v-model="serviceForm.LVRemarks"
-                outlined
-                dense
-                label="LV Remarks"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-input
-                v-model="serviceForm.renew"
-                outlined
-                dense
-                label="Renew"
-                class="pds-field"
-                :readonly="!isFormEditable"
-              />
-              <q-input
-                v-model="serviceForm.charges"
-                outlined
-                dense
-                label="Charges"
-                class="pds-field span-2"
-                :readonly="!isFormEditable"
-              />
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('SepDate')" class="pds-field-was"
+                  >Was: {{ previousValueFor('SepDate') }}</span
+                >
+                <q-input
+                  v-model="serviceForm.SepDate"
+                  outlined
+                  dense
+                  type="date"
+                  label="Sep. Date"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('SepDate') }"
+                  :readonly="!isFormEditable"
+                />
+              </div>
+
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('SepCause')" class="pds-field-was"
+                  >Was: {{ previousValueFor('SepCause') }}</span
+                >
+                <q-input
+                  v-model="serviceForm.SepCause"
+                  outlined
+                  dense
+                  label="Sep. Cause"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('SepCause') }"
+                  :readonly="!isFormEditable"
+                />
+              </div>
+
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('LVRemarks')" class="pds-field-was"
+                  >Was: {{ previousValueFor('LVRemarks') }}</span
+                >
+                <q-input
+                  v-model="serviceForm.LVRemarks"
+                  outlined
+                  dense
+                  label="LV Remarks"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('LVRemarks') }"
+                  :readonly="!isFormEditable"
+                />
+              </div>
+
+              <div class="pds-field-wrap">
+                <span v-if="isFieldPending('renew')" class="pds-field-was"
+                  >Was: {{ previousValueFor('renew') }}</span
+                >
+                <q-input
+                  v-model="serviceForm.renew"
+                  outlined
+                  dense
+                  label="Renew"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('renew') }"
+                  :readonly="!isFormEditable"
+                />
+              </div>
+
+              <div class="pds-field-wrap span-2">
+                <span v-if="isFieldPending('charges')" class="pds-field-was"
+                  >Was: {{ previousValueFor('charges') }}</span
+                >
+                <q-input
+                  v-model="serviceForm.charges"
+                  outlined
+                  dense
+                  label="Charges"
+                  class="pds-field"
+                  :class="{ 'pds-field-pending': isFieldPending('charges') }"
+                  :readonly="!isFormEditable"
+                />
+              </div>
             </div>
           </div>
 
-          <q-card-actions class="service-form-actions row justify-end q-pa-md">
+          <q-card-actions class="service-form-actions row justify-end q-pa-sm q-pb-none">
             <q-btn flat color="grey-8" label="CANCEL" @click="closeServiceModal" />
+
+            <template v-if="canReviewPending">
+              <q-btn flat color="negative" label="Reject" @click="openRejectDialog" />
+              <q-btn
+                unelevated
+                color="positive"
+                icon="check_circle"
+                label="Approve"
+                :loading="approving"
+                @click="approvePending"
+              />
+            </template>
+
             <q-btn
               v-if="isFormEditable"
               unelevated
@@ -503,6 +769,44 @@
     </q-card>
   </q-dialog>
 
+  <q-dialog v-model="confirmEditOpen" backdrop-filter="blur(4px)">
+    <q-card style="width: 520px; max-width: 92vw">
+      <q-card-section class="row items-center q-gutter-sm">
+        <q-icon name="fact_check" color="primary" size="24px" />
+        <span class="text-subtitle1 text-weight-bold"
+          >Confirm changes before sending for approval</span
+        >
+      </q-card-section>
+
+      <q-card-section class="q-pt-none">
+        <div class="text-caption text-grey-7 q-mb-sm">
+          This won't apply until a superadmin approves it.
+        </div>
+        <div v-for="row in editDiff" :key="row.label" class="q-mb-sm">
+          <div class="text-caption text-weight-bold text-grey-8">{{ row.label }}</div>
+          <div class="row items-center q-gutter-sm">
+            <div class="col text-negative" style="text-decoration: line-through">
+              {{ row.before }}
+            </div>
+            <q-icon name="arrow_forward" size="16px" />
+            <div class="col text-positive text-weight-bold">{{ row.after }}</div>
+          </div>
+        </div>
+      </q-card-section>
+
+      <q-card-actions align="right">
+        <q-btn flat label="Back to editing" color="grey-7" @click="confirmEditOpen = false" />
+        <q-btn
+          unelevated
+          color="primary"
+          label="Submit for approval"
+          :loading="saving"
+          @click="confirmSubmitEdit"
+        />
+      </q-card-actions>
+    </q-card>
+  </q-dialog>
+
   <q-dialog v-model="deleteDialog" backdrop-filter="blur(4px)">
     <q-card style="width: 400px; max-width: 90vw" class="modal-card">
       <q-card-section class="row items-center q-pb-none">
@@ -510,19 +814,23 @@
         <span class="q-ml-sm text-subtitle1 text-weight-bold">Delete Record</span>
       </q-card-section>
 
-      <q-card-section class="q-pt-sm text-body2 text-grey-8">
-        Are you sure you want to delete this service record
-        <strong class="text-dark">{{
-          recordToDelete?.designation || recordToDelete?.charges
-        }}</strong
-        >? This action cannot be undone.
+      <q-card-section class="q-pt-sm text-body2 text-grey-8 q-mt-xs">
+        <div class="q-px-md">Are you sure you want to delete this service record?</div>
+        <div class="text-dark text-weight-bold q-mt-xs q-px-md">
+          {{ recordToDelete?.designation || recordToDelete?.charges }}
+        </div>
+      </q-card-section>
+      <q-card-section class="q-pt-none">
+        <span class="text-caption text-grey-7 q-px-md">
+          This won't apply until admin approves it.
+        </span>
       </q-card-section>
 
       <q-card-actions align="right" class="q-pa-md">
         <q-btn v-close-popup flat label="Cancel" color="grey-7" />
         <q-btn
           unelevated
-          label="Delete"
+          label="REQUEST DELETE"
           color="negative"
           :loading="deleting"
           @click="executeDelete"
@@ -533,22 +841,33 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch, nextTick } from 'vue'
 import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 import ServiceRecordExportDialog from '@/components/serviceRecords/ServiceRecordExportPreview.vue'
 
 const route = useRoute()
+const authStore = useAuthStore()
 const $q = useQuasar()
 const activityLogsStore = useActivityLogsStore()
 const serviceRecordsStore = useServiceRecordsStore()
-const { employee, recordColumns, allServiceRows, loading, error, serviceSearchQuery } =
-  storeToRefs(serviceRecordsStore)
-const { fetchServices, fetchServiceById, createService, updateService, deleteService } =
-  serviceRecordsStore
+const { isSuperadmin } = storeToRefs(authStore)
+
+const {
+  employee,
+  recordColumns,
+  allServiceRows,
+  loading,
+  error,
+  serviceSearchQuery,
+  pendingCreates,
+} = storeToRefs(serviceRecordsStore)
+//add this after the approve side from the superadmin is done = updateService
+const { fetchServices, fetchServiceById } = serviceRecordsStore
 
 const serviceModalOpen = ref(false)
 const serviceModalMode = ref('view')
@@ -559,15 +878,21 @@ const deleting = ref(false)
 const deleteDialog = ref(false)
 const recordToDelete = ref(null)
 const lastRateInput = ref(null)
+const originalSnapshot = ref(null)
+const confirmEditOpen = ref(false)
+const pendingPayload = ref(null)
 const comboInputs = reactive({
   branch: '',
   office: '',
   status: '',
   designation: '',
+  division: '',
+  section: '',
 })
 const filters = reactive({
   dateRange: { from: '', to: '' },
   status: null,
+  pendingStatus: null,
 })
 const servicePagination = ref({
   page: 1,
@@ -587,42 +912,104 @@ function clearDateRange() {
   filters.dateRange = { from: '', to: '' }
 }
 
-const defaultStatusOptions = [
-  'Permanent',
-  'Co-terminous',
-  'Casual',
-  'Contractual',
-  'Elective',
-  'Job Order',
+const mergedServiceRows = computed(() => {
+  const creates = pendingCreates.value
+    .filter((p) => String(p.employeeProfileId) === String(route.params.id))
+    .map((p) => ({
+      ...p.requested,
+      id: p.tempId,
+      _pendingType: 'create',
+      _tempId: p.tempId,
+    }))
+
+  return [...allServiceRows.value, ...creates]
+})
+
+const pendingStatusOptions = [
+  { label: 'Pending Addition', value: 'create' },
+  { label: 'Pending Edit', value: 'edit' },
+  { label: 'Pending Deletion', value: 'delete' },
 ]
-const defaultBranchOptions = ['LGU-TAGUM', 'National', 'Provincial', 'City', 'Barangay']
 
 const serviceForm = reactive(createEmptyServiceForm())
 const exportPreviewOpen = ref(false)
+// const activePendingEdit = computed(() =>
+//   serviceRecordsStore.getPendingEditByServiceId(selectedServiceId.value),
+// )
 // const exportSettings = reactive(createDefaultExportSettings())
 
 const isCreate = computed(() => serviceModalMode.value === 'create')
 const isEdit = computed(() => serviceModalMode.value === 'edit')
-const isView = computed(() => serviceModalMode.value === 'view')
+// const isView = computed(() => serviceModalMode.value === 'view')
 const isFormEditable = computed(() => isCreate.value || isEdit.value)
-const branchOptions = computed(() =>
-  getUniqueOptions(['branch', 'bran_code'], defaultBranchOptions),
-)
-const officeOptions = computed(() => getUniqueOptions(['office', 'off_code']))
-const statusOptions = computed(() =>
-  getUniqueOptions(['status', 'stat_code'], defaultStatusOptions),
-)
+
+const branchOptions = computed(() => serviceRecordsStore.lookups.branches.map((b) => b.description))
+const officeOptions = computed(() => serviceRecordsStore.lookups.offices.map((o) => o.description))
+const statusOptions = computed(() => serviceRecordsStore.lookups.statuses.map((s) => s.description))
+const designationOptions = computed(() => {
+  const selectedStatus = serviceRecordsStore.lookups.statuses.find(
+    (s) => s.description === serviceForm.status,
+  )
+  return (selectedStatus?.designations ?? []).map((d) => d.description)
+})
 const statusFilterOptions = computed(() =>
   statusOptions.value.map((status) => ({
     label: status,
     value: status,
   })),
 )
-const designationOptions = computed(() => getUniqueOptions(['designation', 'desig_code']))
+const salaryGradeOptions = computed(() => [
+  ...new Set(serviceRecordsStore.lookups.salarySchedules.map((s) => s.grade)),
+])
+const stepOptions = computed(() => [
+  ...new Set(
+    serviceRecordsStore.lookups.salarySchedules
+      .filter(
+        (s) =>
+          String(s.grade) === String(serviceForm.salary_grade) &&
+          scheduleMatchesStatus(s.status, serviceForm.status),
+      )
+      .map((s) => s.steps),
+  ),
+])
+
+const selectedOffice = computed(() =>
+  serviceRecordsStore.lookups.offices.find((o) => o.description === serviceForm.office),
+)
+const divisionOptions = computed(() =>
+  (selectedOffice.value?.divisions ?? []).map((d) => d.description),
+)
+const sectionOptions = computed(() =>
+  serviceRecordsStore.lookups.sections.map((s) => s.description),
+)
+
+// const filteredServiceRows = computed(() => {
+//   const query = (serviceSearchQuery.value || '').toLowerCase().trim()
+
+//   return allServiceRows.value.filter((row) => {
+//     const serviceRow = row || {}
+//     const rowFromDate = normalizeDate(serviceValue(serviceRow, ['from_date', 'FromDate']))
+//     const rowToDate = normalizeDate(serviceValue(serviceRow, ['to_date', 'ToDate'])) || rowFromDate
+//     const rowStatus = serviceValue(serviceRow, ['status', 'Status', 'stat_code', 'StatCode']) || ''
+//     const matchesSearch =
+//       !query ||
+//       searchableValues(serviceRow)
+//         .filter((value) => value !== null && value !== undefined)
+//         .some((value) => String(value).toLowerCase().includes(query))
+//     const matchesFromDate =
+//       !filters.dateRange.from || !rowToDate || rowToDate >= filters.dateRange.from
+//     const matchesToDate =
+//       !filters.dateRange.to || !rowFromDate || rowFromDate <= filters.dateRange.to
+//     const matchesStatus = !filters.status || rowStatus === filters.status
+
+//     return matchesSearch && matchesFromDate && matchesToDate && matchesStatus
+//   })
+// })
+
 const filteredServiceRows = computed(() => {
   const query = (serviceSearchQuery.value || '').toLowerCase().trim()
 
-  return allServiceRows.value.filter((row) => {
+  return mergedServiceRows.value.filter((row) => {
     const serviceRow = row || {}
     const rowFromDate = normalizeDate(serviceValue(serviceRow, ['from_date', 'FromDate']))
     const rowToDate = normalizeDate(serviceValue(serviceRow, ['to_date', 'ToDate'])) || rowFromDate
@@ -637,14 +1024,19 @@ const filteredServiceRows = computed(() => {
     const matchesToDate =
       !filters.dateRange.to || !rowFromDate || rowFromDate <= filters.dateRange.to
     const matchesStatus = !filters.status || rowStatus === filters.status
+    const matchesPendingStatus =
+      !filters.pendingStatus || getPendingType(serviceRow) === filters.pendingStatus
 
-    return matchesSearch && matchesFromDate && matchesToDate && matchesStatus
+    return (
+      matchesSearch && matchesFromDate && matchesToDate && matchesStatus && matchesPendingStatus
+    )
   })
 })
 
 function resetFilters() {
   filters.dateRange = { from: '', to: '' }
   filters.status = null
+  filters.pendingStatus = null
   serviceSearchQuery.value = ''
   servicePagination.value.page = 1
 }
@@ -714,11 +1106,13 @@ function createEmptyServiceForm() {
   return {
     from_date: '',
     to_date: '',
-    branch: 'LGU-TAGUM',
+    branch: '',
     office: '',
     off_code: '',
     division: '',
+    div_code: '',
     section: '',
+    sec_code: '',
     status: '',
     designation: '',
     app_code: '0',
@@ -727,12 +1121,204 @@ function createEmptyServiceForm() {
     daily_rate: 0,
     monthly_rate: 0,
     annual_rate: 0,
-    SepData: '',
+    SepDate: '',
     SepCause: '',
     LVRemarks: '',
     renew: '',
     charges: '',
   }
+}
+
+const fieldLabels = {
+  from_date: 'Date From',
+  to_date: 'Date To',
+  branch: 'Branch',
+  office: 'Office',
+  division: 'Division',
+  section: 'Section',
+  status: 'Status',
+  designation: 'Designation',
+  salary_grade: 'SG',
+  step: 'Step',
+  daily_rate: 'Daily Rate',
+  monthly_rate: 'Monthly Rate',
+  annual_rate: 'Yearly Rate',
+  SepDate: 'Sep. Date',
+  SepCause: 'Sep. Cause',
+  LVRemarks: 'LV Remarks',
+  renew: 'Renew',
+  charges: 'Charges',
+}
+
+function buildDiff(before, after) {
+  return Object.keys(fieldLabels)
+    .filter(
+      (key) =>
+        normalizeComparisonValue(serviceFieldValue(before, key), key) !==
+        normalizeComparisonValue(serviceFieldValue(after, key), key),
+    )
+    .map((key) => ({
+      key,
+      label: fieldLabels[key],
+      before: displayFieldValue(serviceFieldValue(before, key), key),
+      after: displayFieldValue(serviceFieldValue(after, key), key),
+    }))
+}
+
+const editDiff = computed(() =>
+  originalSnapshot.value ? buildDiff(originalSnapshot.value, serviceForm) : [],
+)
+
+// const liveDiffKeys = computed(() => {
+//   if (!isEdit.value || !originalSnapshot.value) return new Set()
+//   return new Set(buildDiff(originalSnapshot.value, serviceForm).map((row) => row.key))
+// })
+
+// function isFieldDirty(key) {
+//   return liveDiffKeys.value.has(key)
+// }
+
+const suppressAutoRate = ref(false)
+
+async function loadServiceForModal(row) {
+  const serviceId = getServiceId(row)
+  selectedServiceId.value = serviceId
+
+  suppressAutoRate.value = true
+  fillServiceForm(row)
+  originalSnapshot.value = { ...serviceForm }
+
+  if (!serviceId || row?._pendingType === 'create') {
+    await nextTick()
+    suppressAutoRate.value = false
+    return
+  }
+
+  formLoading.value = true
+  try {
+    const response = await fetchServiceById(serviceId)
+    fillServiceForm(response.data || response.service || response)
+    originalSnapshot.value = { ...serviceForm }
+  } catch (error) {
+    console.error('Failed to load service record:', error)
+    notify('negative', 'Failed to load service record details.', 'error')
+  } finally {
+    formLoading.value = false
+    await nextTick()
+    suppressAutoRate.value = false
+  }
+}
+
+const activePendingRequest = computed(() => {
+  if (!selectedServiceId.value) return null
+
+  return (
+    serviceRecordsStore.getPendingEdit(selectedServiceId.value) ||
+    pendingCreates.value.find((request) => request.tempId === selectedServiceId.value) ||
+    null
+  )
+})
+
+const pendingRequestType = computed(() => {
+  if (!selectedServiceId.value) return null
+
+  const isPendingCreate = pendingCreates.value.some((p) => p.tempId === selectedServiceId.value)
+  if (isPendingCreate) return 'create'
+
+  return serviceRecordsStore.getPendingEdit(selectedServiceId.value)?.type || null
+})
+
+const pendingStatusLabel = computed(() => {
+  if (pendingRequestType.value === 'create') return 'Pending addition approval'
+  if (pendingRequestType.value === 'delete') return 'Pending deletion approval'
+  if (pendingRequestType.value === 'edit') return 'Pending edit approval'
+  return 'Pending approval'
+})
+
+const pendingBarClass = computed(() => {
+  if (pendingRequestType.value === 'create') return 'pending-status-line--create'
+  if (pendingRequestType.value === 'delete') return 'pending-status-line--delete'
+  return 'pending-status-line--edit'
+})
+
+const pendingBarIcon = computed(() => {
+  if (pendingRequestType.value === 'create') return 'add_circle'
+  if (pendingRequestType.value === 'delete') return 'remove_circle'
+  return 'create'
+})
+
+const pendingDiffRows = computed(() =>
+  activePendingRequest.value
+    ? buildDiff(activePendingRequest.value.original, activePendingRequest.value.requested)
+    : [],
+)
+
+function previousValueFor(key) {
+  return displayFieldValue(serviceFieldValue(activePendingRequest.value?.original, key), key)
+}
+
+const pendingFieldKeys = computed(() => new Set(pendingDiffRows.value.map((row) => row.key)))
+
+function isFieldPending(key) {
+  return isFormEditable.value && pendingFieldKeys.value.has(key)
+}
+
+function formatPendingDate(iso) {
+  return iso ? new Date(iso).toLocaleString() : ''
+}
+
+const RATE_KEYS = ['daily_rate', 'monthly_rate', 'annual_rate']
+
+function normalizeComparisonValue(value, key) {
+  if (key === 'from_date' || key === 'to_date' || key === 'SepDate') {
+    return normalizeComparisonText(normalizeDate(value))
+  }
+  if (RATE_KEYS.includes(key)) {
+    const num = Number(value)
+    return Number.isFinite(num) ? num.toFixed(2) : normalizeComparisonText(value)
+  }
+  return normalizeComparisonText(value)
+}
+
+function serviceFieldValue(source, key) {
+  const aliases = {
+    from_date: ['from_date', 'FromDate'],
+    to_date: ['to_date', 'ToDate'],
+    branch: ['branch', 'bran_code', 'Branch', 'BranCode'],
+    office: ['office', 'off_code', 'Office', 'OffCode'],
+    division: ['division', 'divisions', 'div_code', 'Division', 'Divisions'],
+    section: ['section', 'sections', 'sec_code', 'Section', 'Sections'],
+    status: ['status', 'stat_code', 'Status', 'StatCode'],
+    designation: ['designation', 'desig_code', 'Designation', 'DesigCode'],
+    salary_grade: ['salary_grade', 'grades', 'sg', 'grade'],
+    step: ['step', 'steps'],
+    daily_rate: ['daily_rate', 'rate_day', 'daily'],
+    monthly_rate: ['monthly_rate', 'rate_mon', 'monthly', 'salary'],
+    annual_rate: ['annual_rate', 'rate_year', 'annual'],
+    SepDate: ['SepDate', 'separation_date', 'sep_date'],
+    SepCause: ['SepCause', 'separation_cause', 'sep_cause'],
+    LVRemarks: ['LVRemarks', 'leave_remarks', 'lv_remarks'],
+    renew: ['renew'],
+    charges: ['charges', 'Charges'],
+  }
+
+  return (aliases[key] || [key])
+    .map((field) => source?.[field])
+    .find((value) => value !== null && value !== undefined)
+}
+
+function normalizeComparisonText(value) {
+  return String(value ?? '')
+    .normalize('NFKC')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLocaleLowerCase()
+}
+
+function displayFieldValue(value, key) {
+  if (value === null || value === undefined || value === '') return '—'
+  if (key === 'from_date' || key === 'to_date' || key === 'SepDate') return normalizeDate(value)
+  return value
 }
 
 function resetServiceForm() {
@@ -758,7 +1344,7 @@ function fillServiceForm(row = {}) {
     daily_rate: row.daily_rate ?? row.rate_day ?? row.daily ?? 0,
     monthly_rate: row.monthly_rate ?? row.rate_mon ?? row.monthly ?? row.salary ?? 0,
     annual_rate: row.annual_rate ?? row.rate_year ?? row.annual ?? 0,
-    SepData: normalizeDate(row.SepData || row.separation_date || row.sep_date),
+    SepDate: normalizeDate(row.SepDate || row.separation_date || row.sep_date),
     SepCause: row.SepCause || row.separation_cause || row.sep_cause || '',
     LVRemarks: row.LVRemarks || row.leave_remarks || row.lv_remarks || '',
     renew: row.renew || '',
@@ -768,13 +1354,13 @@ function fillServiceForm(row = {}) {
   resetComboInputs()
 }
 
-function getUniqueOptions(fields, fallback = []) {
-  const fieldList = Array.isArray(fields) ? fields : [fields]
-  const values = allServiceRows.value
-    .flatMap((row) => fieldList.map((field) => row?.[field]))
-    .filter(Boolean)
-  return [...new Set([...fallback, ...values].map((value) => String(value).trim()).filter(Boolean))]
-}
+// function getUniqueOptions(fields, fallback = []) {
+//   const fieldList = Array.isArray(fields) ? fields : [fields]
+//   const values = allServiceRows.value
+//     .flatMap((row) => fieldList.map((field) => row?.[field]))
+//     .filter(Boolean)
+//   return [...new Set([...fallback, ...values].map((value) => String(value).trim()).filter(Boolean))]
+// }
 
 function resetComboInputs() {
   Object.keys(comboInputs).forEach((field) => {
@@ -786,9 +1372,20 @@ function setComboInput(field, value) {
   comboInputs[field] = value || ''
 }
 
+const RATE_TRIGGER_FIELDS = ['status', 'salary_grade', 'step']
+
 function selectComboOption(field, value) {
+  const previous = serviceForm[field]
   serviceForm[field] = value || ''
   comboInputs[field] = ''
+
+  if (
+    isFormEditable.value &&
+    RATE_TRIGGER_FIELDS.includes(field) &&
+    normalizeComparisonText(previous) !== normalizeComparisonText(value)
+  ) {
+    applySalaryFromSchedule()
+  }
 }
 
 function commitComboInput(field) {
@@ -826,7 +1423,42 @@ function formatServiceRecordDetails(source = serviceForm) {
 }
 
 function getServiceId(row) {
-  return row?.id || row?.service_id || row?.ServiceID || row?.pmid || row?.PMID
+  return row?.service_id || row?.ServiceID || row?.id || row?.pmid || row?.PMID
+}
+
+function getPendingType(row) {
+  if (row?._pendingType === 'create') return 'create'
+  const serviceId = getServiceId(row)
+  const pending = serviceRecordsStore.getPendingEdit(serviceId)
+  return pending?.type || null // 'edit' | 'delete' | null
+}
+
+function isRowLocked(row) {
+  return getPendingType(row) !== null
+}
+
+function pendingNameClass(row) {
+  const type = getPendingType(row)
+  if (type === 'delete') return 'text-negative text-weight-bold'
+  if (type === 'create') return 'text-positive text-weight-bold'
+  if (type === 'edit') return 'text-pending text-weight-bold' // reuses existing brown/gold class
+  return ''
+}
+
+function pendingBadgeClass(row) {
+  const type = getPendingType(row)
+  if (type === 'delete') return 'control-badge--delete'
+  if (type === 'create') return 'control-badge--create'
+  if (type === 'edit') return 'control-badge--edit'
+  return ''
+}
+
+function pendingTooltip(row) {
+  const type = getPendingType(row)
+  if (type === 'delete') return 'Pending deletion approval'
+  if (type === 'create') return 'Pending addition approval'
+  if (type === 'edit') return 'Pending edit approval'
+  return ''
 }
 
 function getServiceRowKey(row) {
@@ -855,13 +1487,28 @@ function buildPayload() {
 
   const branch = requiredText(serviceForm.branch, 'LGU-TAGUM')
   const office = requiredText(serviceForm.office)
-  const officeCode = limitedCode(serviceForm.off_code || office)
   const division = requiredText(serviceForm.division)
   const section = requiredText(serviceForm.section)
   const status = requiredText(serviceForm.status)
   const designation = requiredText(serviceForm.designation)
   const grade = requiredText(serviceForm.salary_grade)
   const step = requiredText(serviceForm.step)
+  const branchCode = lookupCode(serviceRecordsStore.lookups.branches, branch) || branch
+  const officeCode = lookupCode(serviceRecordsStore.lookups.offices, office) || serviceForm.off_code
+  const statusOption = serviceRecordsStore.lookups.statuses.find(
+    (item) => lookupDescription(item) === status || String(item.code) === status,
+  )
+  const designationCode =
+    lookupCode(statusOption?.designations, designation) || serviceForm.designation_code
+  const divisionOption = selectedOffice.value?.divisions?.find(
+    (item) => lookupDescription(item) === division || String(item.code) === division,
+  )
+  const sectionOption = serviceRecordsStore.lookups.sections.find(
+    (item) => lookupDescription(item) === section || String(item.code) === section,
+  )
+  const divisionCode = lookupCode([divisionOption], division) || serviceForm.div_code
+  const sectionCode = lookupCode([sectionOption], section) || serviceForm.sec_code
+  const monthlyRate = moneyValue(serviceForm.monthly_rate)
 
   return {
     employee_profile_id: route.params.id,
@@ -880,30 +1527,85 @@ function buildPayload() {
     daily_rate: moneyValue(serviceForm.daily_rate),
     monthly_rate: moneyValue(serviceForm.monthly_rate),
     annual_rate: moneyValue(serviceForm.annual_rate),
-    sep_date: serviceForm.SepData,
+    sep_date: serviceForm.SepDate,
     sep_cause: serviceForm.SepCause,
     lv_remarks: serviceForm.LVRemarks,
-    SepData: serviceForm.SepData,
+    SepDate: serviceForm.SepDate,
     SepCause: serviceForm.SepCause,
     LVRemarks: serviceForm.LVRemarks,
-    separation_date: serviceForm.SepData,
+    separation_date: serviceForm.SepDate,
     separation_cause: serviceForm.SepCause,
     leave_remarks: serviceForm.LVRemarks,
     renew: serviceForm.renew,
     charges: serviceForm.charges,
+    designation_code: limitedCode(designationCode),
+    status_code: limitedCode(
+      lookupCode([statusOption], status) || serviceForm.status_code || status,
+    ),
+    office_code: limitedCode(officeCode || office),
+    branch_code: limitedCode(branchCode),
+    rate_month: monthlyRate,
+    division_code: limitedCode(divisionCode || division),
+    section_code: limitedCode(sectionCode || section),
+    grade,
     desig_code: designation,
     stat_code: status,
     off_code: officeCode,
-    bran_code: branch,
+    bran_code: branchCode,
     app_code: stringCode(serviceForm.app_code),
-    div_code: division,
-    sec_code: section,
+    div_code: limitedCode(divisionCode || division),
+    sec_code: limitedCode(sectionCode || section),
     grades: grade,
     steps: step,
     rate_day: moneyValue(serviceForm.daily_rate),
-    rate_mon: moneyValue(serviceForm.monthly_rate),
+    rate_mon: monthlyRate,
     rate_year: moneyValue(serviceForm.annual_rate),
   }
+}
+
+function lookupDescription(option) {
+  return String(option?.description ?? option?.name ?? option?.label ?? '').trim()
+}
+
+function lookupCode(options, selectedValue) {
+  const value = String(selectedValue ?? '').trim()
+  if (!value || !Array.isArray(options)) return ''
+
+  const option = options.find(
+    (item) =>
+      lookupDescription(item) === value ||
+      [
+        item?.code,
+        item?.branch_code,
+        item?.office_code,
+        item?.status_code,
+        item?.designation_code,
+        item?.division_code,
+        item?.section_code,
+        item?.bran_code,
+        item?.off_code,
+        item?.stat_code,
+        item?.desig_code,
+        item?.div_code,
+        item?.sec_code,
+      ].some((code) => String(code ?? '').trim() === value),
+  )
+  return (
+    option?.code ??
+    option?.branch_code ??
+    option?.office_code ??
+    option?.status_code ??
+    option?.designation_code ??
+    option?.division_code ??
+    option?.section_code ??
+    option?.bran_code ??
+    option?.off_code ??
+    option?.stat_code ??
+    option?.desig_code ??
+    option?.div_code ??
+    option?.sec_code ??
+    ''
+  )
 }
 
 function requiredText(value, fallback = 'N/A') {
@@ -942,24 +1644,24 @@ function handleRowsPerPageChange() {
   servicePagination.value.page = 1
 }
 
-async function loadServiceForModal(row) {
-  const serviceId = getServiceId(row)
-  selectedServiceId.value = serviceId
-  fillServiceForm(row)
+// async function loadServiceForModal(row) {
+//   const serviceId = getServiceId(row)
+//   selectedServiceId.value = serviceId
+//   fillServiceForm(row)
 
-  if (!serviceId) return
+//   if (!serviceId) return
 
-  formLoading.value = true
-  try {
-    const response = await fetchServiceById(serviceId)
-    fillServiceForm(response.data || response.service || response)
-  } catch (error) {
-    console.error('Failed to load service record:', error)
-    notify('negative', 'Failed to load service record details.', 'error')
-  } finally {
-    formLoading.value = false
-  }
-}
+//   formLoading.value = true
+//   try {
+//     const response = await fetchServiceById(serviceId)
+//     fillServiceForm(response.data || response.service || response)
+//   } catch (error) {
+//     console.error('Failed to load service record:', error)
+//     notify('negative', 'Failed to load service record details.', 'error')
+//   } finally {
+//     formLoading.value = false
+//   }
+// }
 
 function openAddDialog() {
   selectedServiceId.value = null
@@ -975,6 +1677,16 @@ async function viewRecord(row) {
 }
 
 async function editRecord(row) {
+  const serviceId = getServiceId(row)
+  if (serviceRecordsStore.hasPendingEdit(serviceId)) {
+    notify(
+      'warning',
+      'This record already has a pending approval. Wait for approval before making changes.',
+      'hourglass_top',
+    )
+    return
+  }
+
   serviceModalMode.value = 'edit'
   serviceModalOpen.value = true
   await loadServiceForModal(row)
@@ -995,6 +1707,38 @@ function computeRates() {
     return
   }
   computeFromAnnual()
+}
+
+function findSalarySchedule() {
+  return serviceRecordsStore.lookups.salarySchedules.find(
+    (s) =>
+      scheduleMatchesStatus(s.status, serviceForm.status) &&
+      String(s.grade) === String(serviceForm.salary_grade) &&
+      String(s.steps) === String(serviceForm.step),
+  )
+}
+
+function applySalaryFromSchedule() {
+  if (!isFormEditable.value) return // don't overwrite while just viewing
+
+  const schedule = findSalarySchedule()
+  if (!schedule) return
+
+  const monthly = Number(schedule.rate) || 0
+  serviceForm.monthly_rate = monthly
+  lastRateInput.value = 'monthly'
+  computeFromMonthly() // derives daily_rate and annual_rate from monthly
+}
+
+function scheduleMatchesStatus(scheduleStatus, formStatus) {
+  if (!scheduleStatus || !formStatus) return false
+
+  const target = String(formStatus).trim().toUpperCase()
+
+  return String(scheduleStatus)
+    .split(':')
+    .map((part) => part.trim().toUpperCase())
+    .includes(target)
 }
 
 function getRateSource() {
@@ -1024,43 +1768,218 @@ function computeFromAnnual() {
   serviceForm.daily_rate = Number((serviceForm.monthly_rate / 22).toFixed(2))
 }
 
+function makeFilteredOptions(sourceOptionsRef, inputKey) {
+  return computed(() => {
+    const query = (comboInputs[inputKey] || '').toLowerCase().trim()
+    const source = sourceOptionsRef.value
+    if (!query) return source
+    return source.filter((option) => String(option).toLowerCase().includes(query))
+  })
+}
+
+const filteredBranchOptions = makeFilteredOptions(branchOptions, 'branch')
+const filteredOfficeOptions = makeFilteredOptions(officeOptions, 'office')
+const filteredDivisionOptions = makeFilteredOptions(divisionOptions, 'division')
+const filteredSectionOptions = makeFilteredOptions(sectionOptions, 'section')
+const filteredStatusOptions = makeFilteredOptions(statusOptions, 'status')
+const filteredDesignationOptions = makeFilteredOptions(designationOptions, 'designation')
+const filteredSalaryGradeOptions = makeFilteredOptions(salaryGradeOptions, 'salary_grade')
+const filteredStepOptions = makeFilteredOptions(stepOptions, 'step')
+
+// async function saveServiceRecord() {
+//   saving.value = true
+//   try {
+//     commitAllComboInputs()
+//     computeRates()
+
+//     const payload = buildPayload()
+//     const logDetails = formatServiceRecordDetails(payload)
+
+//     if (isCreate.value) {
+//       await createService(route.params.id, payload)
+//       activityLogsStore.addLog('Service Record Added', `Added service record for ${logDetails}.`)
+//       notify('positive', 'Service record created successfully.', 'check_circle')
+//     } else {
+//       await updateService(selectedServiceId.value, payload)
+//       activityLogsStore.addLog(
+//         'Service Record Updated',
+//         `Updated service record for ${logDetails}.`,
+//       )
+//       notify('positive', 'Service record updated successfully.', 'check_circle')
+//     }
+
+//     serviceModalOpen.value = false
+//     await refreshServices()
+//     servicePagination.value.page = 1
+//   } catch (error) {
+//     console.error('Failed to save service record:', error)
+//     notify('negative', error.response?.data?.message || 'Failed to save service record.', 'error')
+//   } finally {
+//     saving.value = false
+//   }
+// }
+
 async function saveServiceRecord() {
+  commitAllComboInputs()
+  computeRates()
+
+  if (isEdit.value) {
+    const diff = buildDiff(originalSnapshot.value, serviceForm)
+    if (diff.length === 0) {
+      notify('info', 'No changes to submit.', 'info')
+      return
+    }
+    pendingPayload.value = buildPayload()
+    confirmEditOpen.value = true
+    return // don't save yet — wait for confirmation
+  }
+
+  await doSave(buildPayload())
+}
+
+// async function doSave(payload) {
+//   saving.value = true
+//   try {
+//     const logDetails = formatServiceRecordDetails(payload)
+
+//     if (isCreate.value) {
+//       serviceRecordsStore.submitCreateRequest(route.params.id, payload)
+//       activityLogsStore.addLog(
+//         'Service Record Add Requested',
+//         `Submitted service record for review: ${logDetails}.`,
+//       )
+//       notify(
+//         'info',
+//         'Add request submitted for review. It will apply once approved.',
+//         'hourglass_top',
+//       )
+//       serviceModalOpen.value = false
+//     } else {
+//       serviceRecordsStore.submitEditRequest(
+//         selectedServiceId.value,
+//         originalSnapshot.value,
+//         payload,
+//       )
+//       activityLogsStore.addLog(
+//         'Service Record Edit Requested',
+//         `Submitted edit for review: ${logDetails}.`,
+//       )
+//       notify('info', 'Edit submitted for review. It will apply once approved.', 'hourglass_top')
+//       serviceModalOpen.value = false
+//     }
+//   } catch (error) {
+//     console.error('Failed to save service record:', error)
+//     notify('negative', error.response?.data?.message || 'Failed to save service record.', 'error')
+//   } finally {
+//     saving.value = false
+//     confirmEditOpen.value = false
+//   }
+// }
+
+async function doSave(payload) {
   saving.value = true
   try {
-    commitAllComboInputs()
-    computeRates()
-
-    const payload = buildPayload()
     const logDetails = formatServiceRecordDetails(payload)
 
-    if (isCreate.value) {
-      await createService(route.params.id, payload)
+    if (isCreate.value && isSuperadmin.value) {
+      await serviceRecordsStore.createService(route.params.id, payload)
       activityLogsStore.addLog('Service Record Added', `Added service record for ${logDetails}.`)
-      notify('positive', 'Service record created successfully.', 'check_circle')
-    } else {
-      await updateService(selectedServiceId.value, payload)
+      notify('positive', 'Service record created.', 'check_circle')
+      serviceModalOpen.value = false
+      await refreshServices()
+    } else if (isCreate.value) {
+      await serviceRecordsStore.submitCreateRequest(route.params.id, payload)
+      activityLogsStore.addLog(
+        'Service Record Add Requested',
+        `Submitted for review: ${logDetails}.`,
+      )
+      notify('info', 'Add request submitted for review.', 'hourglass_top')
+      serviceModalOpen.value = false
+    } else if (isSuperadmin.value) {
+      await serviceRecordsStore.updateService(selectedServiceId.value, payload)
       activityLogsStore.addLog(
         'Service Record Updated',
         `Updated service record for ${logDetails}.`,
       )
-      notify('positive', 'Service record updated successfully.', 'check_circle')
+      notify('positive', 'Service record updated.', 'check_circle')
+      serviceModalOpen.value = false
+      await refreshServices()
+    } else {
+      await serviceRecordsStore.submitEditRequest(
+        selectedServiceId.value,
+        originalSnapshot.value,
+        payload,
+      )
+      activityLogsStore.addLog(
+        'Service Record Edit Requested',
+        `Submitted edit for review: ${logDetails}.`,
+      )
+      notify('info', 'Edit submitted for review.', 'hourglass_top')
+      serviceModalOpen.value = false
     }
-
-    serviceModalOpen.value = false
-    await refreshServices()
-    servicePagination.value.page = 1
   } catch (error) {
     console.error('Failed to save service record:', error)
     notify('negative', error.response?.data?.message || 'Failed to save service record.', 'error')
   } finally {
     saving.value = false
+    confirmEditOpen.value = false
   }
 }
 
+async function confirmSubmitEdit() {
+  await doSave(pendingPayload.value)
+}
+
 function confirmDelete(row) {
+  if (serviceRecordsStore.hasPendingEdit(getServiceId(row))) {
+    notify(
+      'warning',
+      'This record already has a pending approval. Wait for approval before making changes.',
+      'hourglass_top',
+    )
+    return
+  }
   recordToDelete.value = row
   deleteDialog.value = true
 }
+
+// async function executeDelete() {
+//   const serviceId = getServiceId(recordToDelete.value)
+//   if (!serviceId) return
+
+//   if (serviceRecordsStore.hasPendingEdit(serviceId)) {
+//     deleteDialog.value = false
+//     notify(
+//       'warning',
+//       'This record already has a pending approval. Wait for approval before making any changes.',
+//       'hourglass_top',
+//     )
+//     return
+//   }
+
+//   deleting.value = true
+//   try {
+//     const logDetails = formatServiceRecordDetails(recordToDelete.value)
+
+//     serviceRecordsStore.submitDeleteRequest(serviceId, recordToDelete.value)
+//     activityLogsStore.addLog(
+//       'Service Record Delete Requested',
+//       `Submitted deletion for review: ${logDetails}.`,
+//     )
+//     notify(
+//       'info',
+//       'Delete request submitted for review. It will apply once approved.',
+//       'hourglass_top',
+//     )
+//     deleteDialog.value = false
+//     recordToDelete.value = null
+//   } catch (error) {
+//     console.error('Failed to delete service record:', error)
+//     notify('negative', error.response?.data?.message || 'Failed to delete service record.', 'error')
+//   } finally {
+//     deleting.value = false
+//   }
+// }
 
 async function executeDelete() {
   const serviceId = getServiceId(recordToDelete.value)
@@ -1070,13 +1989,24 @@ async function executeDelete() {
   try {
     const logDetails = formatServiceRecordDetails(recordToDelete.value)
 
-    await deleteService(serviceId)
-    activityLogsStore.addLog('Service Record Deleted', `Deleted service record for ${logDetails}.`)
-    notify('info', 'Service record deleted.', 'delete')
+    if (isSuperadmin.value) {
+      await serviceRecordsStore.deleteService(serviceId)
+      activityLogsStore.addLog(
+        'Service Record Deleted',
+        `Deleted service record for ${logDetails}.`,
+      )
+      notify('positive', 'Service record deleted.', 'check_circle')
+      await refreshServices()
+    } else {
+      await serviceRecordsStore.submitDeleteRequest(serviceId, recordToDelete.value)
+      activityLogsStore.addLog(
+        'Service Record Delete Requested',
+        `Submitted deletion for review: ${logDetails}.`,
+      )
+      notify('info', 'Delete request submitted for review.', 'hourglass_top')
+    }
     deleteDialog.value = false
     recordToDelete.value = null
-    await refreshServices()
-    servicePagination.value.page = 1
   } catch (error) {
     console.error('Failed to delete service record:', error)
     notify('negative', error.response?.data?.message || 'Failed to delete service record.', 'error')
@@ -1085,7 +2015,134 @@ async function executeDelete() {
   }
 }
 
-onMounted(refreshServices)
+function getRequestId(request) {
+  return request?.changeRequestId ?? request?.id ?? null
+}
+
+async function approvePending() {
+  const id = getRequestId(activePendingRequest.value)
+  if (!id) return
+
+  approving.value = true
+  try {
+    await serviceRecordsStore.approveChangeRequest(id)
+    activityLogsStore.addLog(
+      'Service Record Request Approved',
+      `Approved request for ${formatServiceRecordDetails(serviceForm)}.`,
+    )
+    notify('positive', 'Request approved.', 'check_circle')
+    closeServiceModal()
+    await refreshServices()
+    if (isSuperadmin.value) await serviceRecordsStore.fetchChangeRequests()
+  } catch (error) {
+    notify('negative', error.response?.data?.message || 'Failed to approve request.', 'error')
+  } finally {
+    approving.value = false
+  }
+}
+
+function openRejectDialog() {
+  rejectRemarks.value = ''
+  rejectDialogOpen.value = true
+}
+
+// async function confirmRejectPending() {
+//   const id = getRequestId(activePendingRequest.value)
+//   if (!id) return
+
+//   rejecting.value = true
+//   try {
+//     await serviceRecordsStore.rejectChangeRequest(id, rejectRemarks.value.trim())
+//     notify('info', 'Request rejected.', 'cancel')
+//     rejectDialogOpen.value = false
+//     closeServiceModal()
+//     if (isSuperadmin.value) await serviceRecordsStore.fetchChangeRequests()
+//   } catch (error) {
+//     notify('negative', error.response?.data?.message || 'Failed to reject request.', 'error')
+//   } finally {
+//     rejecting.value = false
+//   }
+// }
+
+const approving = ref(false)
+const rejectDialogOpen = ref(false)
+const rejectRemarks = ref('')
+// const rejecting = ref(false)
+
+const canReviewPending = computed(
+  () => isSuperadmin.value && !!activePendingRequest.value && serviceModalMode.value === 'view',
+)
+
+// function getRequestId(request) {
+//   return request?.changeRequestId ?? request?.id ?? null
+// }
+
+// onMounted(refreshServices)
+
+onMounted(async () => {
+  await refreshServices()
+  await serviceRecordsStore.fetchLookups()
+  await serviceRecordsStore.fetchOwnedChangeRequests()
+})
+
+watch(
+  () => authStore.isAuthenticated,
+  (loggedIn) => {
+    if (!loggedIn) route.push('/login')
+  },
+)
+
+watch(
+  () => serviceForm.office,
+  (newOffice) => {
+    const officeMatch = serviceRecordsStore.lookups.offices.find((o) => o.description === newOffice)
+    serviceForm.off_code = officeMatch?.code || ''
+
+    const divisionMatch = (officeMatch?.divisions ?? []).find(
+      (d) => d.description === serviceForm.division,
+    )
+    serviceForm.div_code = divisionMatch?.code || ''
+
+    serviceRecordsStore.fetchSections(officeMatch?.code, divisionMatch?.code)
+  },
+)
+
+// watch(
+//   () => [serviceForm.status, serviceForm.salary_grade, serviceForm.step],
+//   () => {
+//     if (suppressAutoRate.value) return
+//     applySalaryFromSchedule()
+//   },
+// )
+watch(
+  () => [serviceForm.status, serviceForm.salary_grade],
+  () => {
+    if (!stepOptions.value.includes(serviceForm.step)) {
+      serviceForm.step = ''
+    }
+  },
+)
+watch(
+  () => serviceForm.division,
+  (newDivision) => {
+    const divisionMatch = (selectedOffice.value?.divisions ?? []).find(
+      (d) => d.description === newDivision,
+    )
+    serviceForm.div_code = divisionMatch?.code || ''
+
+    serviceRecordsStore.fetchSections(serviceForm.off_code, divisionMatch?.code)
+  },
+)
+
+watch(
+  () => serviceForm.section,
+  (newSection) => {
+    const sectionMatch = serviceRecordsStore.lookups.sections.find(
+      (s) => s.description === newSection,
+    )
+    serviceForm.sec_code = sectionMatch?.code || ''
+  },
+)
 
 let serviceSearchTimeout = null
 watch(serviceSearchQuery, () => {
@@ -1160,19 +2217,34 @@ watch(filteredServiceRows, () => {
 }
 
 :deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1b8a3e) !important;
+  background: var(--q-primary, #1976d2) !important;
   color: #ffffff !important;
-  border-color: var(--q-primary, #1b8a3e) !important;
+  border-color: var(--q-primary, #1976d2) !important;
   box-shadow: 0 2px 4px rgba(27, 138, 62, 0.25);
 }
 
 .control-badge {
   display: inline-flex;
   align-items: center;
-  padding: 4px 8px;
+  padding: 4px 4px;
   border-radius: 6px;
-  background: #f0fdf4;
-  border: 1px solid #dcfce7;
+  background: #eaeff6;
+  border: 1px solid #f2f4f8;
+}
+
+.control-badge--edit {
+  background: #fef3c7;
+  border-color: #fcd34d;
+}
+
+.control-badge--create {
+  background: #eaf6ee;
+  border-color: #a7d7b5;
+}
+
+.control-badge--delete {
+  background: #f6eaea;
+  border-color: #e2b5b5;
 }
 
 .font-mono {
@@ -1181,6 +2253,18 @@ watch(filteredServiceRows, () => {
 
 .actions-cell {
   white-space: nowrap;
+}
+
+.pending-changes-panel {
+  padding: 12px 14px;
+  border: 1px solid #fcd34d;
+  border-radius: 4px;
+  background: #fffbeb;
+}
+
+.pending-change-row {
+  padding: 8px 0;
+  border-top: 1px solid #fde68a;
 }
 
 :deep(.pds-table .q-table__top) {
@@ -1193,11 +2277,11 @@ watch(filteredServiceRows, () => {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  background: #f9fafb;
+  background: #eaeff6;
 }
 
 :deep(.pds-table tbody tr:hover) {
-  background: #f4fbf6 !important;
+  background: #eaeff6 !important;
 }
 
 .export-modal {
@@ -1260,7 +2344,7 @@ watch(filteredServiceRows, () => {
   gap: 12px;
 }
 
-.preview-seal {
+/* .preview-seal {
   width: 58px;
   height: 58px;
   border: 3px solid #008000;
@@ -1296,19 +2380,50 @@ watch(filteredServiceRows, () => {
   font-size: 17px;
   font-weight: 900;
   line-height: 1.15;
-}
+} */
 
-.preview-title {
+/* .preview-title {
   margin-top: 10px;
   text-align: center;
   font-size: 18px;
   font-weight: 900;
-}
-
+} */
+/* 
 .preview-subtitle {
   margin-bottom: 12px;
   text-align: center;
   font-size: 10px;
+} */
+
+.pending-edit-banner {
+  border: 1px solid #fde68a;
+  border-radius: 8px;
+  background: #fffbeb;
+}
+
+.text-pending {
+  color: #b45309;
+}
+
+.pds-field-pending :deep(.q-field__control) {
+  border: 1.5px solid #ef4444 !important;
+  background: #fff5f5;
+}
+
+.pds-field-wrap {
+  position: relative;
+}
+
+.pds-field-was {
+  position: absolute;
+  top: -6px;
+  right: 12px;
+  z-index: 1;
+  padding: 0 4px;
+  background: #ffffff;
+  color: #b45309;
+  font-size: 11px;
+  line-height: 1;
 }
 
 .bio-grid {
@@ -1413,14 +2528,15 @@ watch(filteredServiceRows, () => {
 .pds-modal-card {
   width: 980px;
   max-width: 95vw;
-  height: 82vh;
-  max-height: 760px;
+  height: auto;
+  min-height: 733px;
+  max-height: calc(100vh - 32px);
   overflow: hidden;
   background: #f5f7fa;
 }
 
 .pds-modal-header {
-  background: linear-gradient(135deg, #176b2c, #0e5420);
+  background: linear-gradient(135deg, #1976d2, #1565c0);
   flex-shrink: 0;
 }
 
@@ -1438,6 +2554,35 @@ watch(filteredServiceRows, () => {
   font-weight: 600;
 }
 
+.pending-status-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  font-size: 12px;
+  margin: 10px 20px;
+}
+
+.pending-status-sub {
+  opacity: 0.75;
+}
+
+.pending-status-line--edit {
+  background: #fef3c7;
+  color: #b45309;
+}
+
+.pending-status-line--create {
+  background: #dcfce7;
+  color: #15803d;
+}
+
+.pending-status-line--delete {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
 .service-form-container {
   flex: 1;
   overflow: hidden;
@@ -1447,7 +2592,9 @@ watch(filteredServiceRows, () => {
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 18px 20px 0;
+  padding-left: 18px;
+  padding-right: 20px;
+  padding-top: 10px;
 }
 
 .form-section {
@@ -1460,9 +2607,9 @@ watch(filteredServiceRows, () => {
 
 .section-title {
   padding: 10px 14px;
-  color: #176b2c;
-  background: #f0fdf4;
-  border-bottom: 1px solid #dcfce7;
+  color: #1976d2;
+  background: #eaeff6;
+  border-bottom: 1px solid #f2f4f8;
   font-size: 13px;
   font-weight: 800;
   text-transform: uppercase;
@@ -1475,28 +2622,28 @@ watch(filteredServiceRows, () => {
   padding: 14px;
 }
 
+.form-grid1 {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 14px;
+  padding-left: 14px;
+  padding-right: 14px;
+}
+
 .salary-grid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: repeat(8, minmax(0, 1fr));
   gap: 12px;
   padding: 14px;
 }
 
-.sg-step-row {
-  display: grid;
-  grid-template-columns: minmax(80px, 1fr) minmax(80px, 1fr);
-  gap: 12px;
-}
-
-.rate-row {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(140px, 1fr)) auto;
-  gap: 12px;
-  align-items: start;
-}
-
 .span-2 {
   grid-column: span 2;
+}
+
+.span-3 {
+  grid-column: span 3;
 }
 
 .pds-field :deep(.q-field__control) {
@@ -1511,11 +2658,11 @@ watch(filteredServiceRows, () => {
   color: #1f2937;
 }
 
-.compute-btn {
+/* .compute-btn {
   min-height: 40px;
   border-radius: 4px;
   font-weight: 700;
-}
+} */
 
 .service-form-actions {
   position: sticky;
@@ -1547,7 +2694,8 @@ watch(filteredServiceRows, () => {
   }
 
   .pds-modal-card {
-    height: 92vh;
+    height: auto;
+    min-height: calc(100vh - 32px);
   }
 
   .form-grid,
@@ -1561,8 +2709,8 @@ watch(filteredServiceRows, () => {
     grid-column: span 1;
   }
 
-  .compute-btn {
+  /* .compute-btn {
     width: 100%;
-  }
+  } */
 }
 </style>

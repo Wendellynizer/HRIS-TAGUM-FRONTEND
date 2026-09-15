@@ -1,4 +1,3 @@
-// src/stores/serviceRecordsStore.js
 import { defineStore } from 'pinia'
 import { api } from '@/boot/api'
 import BASEURL from '@/services/baseUrls'
@@ -85,6 +84,10 @@ function getIndexRowKey(row) {
   return row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo ?? JSON.stringify(row)
 }
 
+function getServiceRequestKey(serviceId) {
+  if (serviceId === null || serviceId === undefined || serviceId === '') return null
+  return String(serviceId)
+}
 function uniqueRows(rows) {
   const seen = new Set()
 
@@ -94,6 +97,142 @@ function uniqueRows(rows) {
     seen.add(key)
     return true
   })
+}
+
+function normalizeChangeRequestType(rawType) {
+  const type = String(rawType || '').toLowerCase()
+  if (type === 'add' || type === 'create') return 'create'
+  if (type === 'update' || type === 'edit') return 'edit'
+  if (type === 'delete' || type === 'destroy') return 'delete'
+  return type
+}
+
+function normalizeChangeRequestStatus(rawStatus) {
+  const status = String(rawStatus || 'pending')
+    .trim()
+    .toLowerCase()
+  if (status === 'accepted' || status === 'approve' || status === 'approved') return 'approved'
+  if (status === 'reject' || status === 'rejected') return 'rejected'
+  return status
+}
+
+function parseChangeRequestValues(value) {
+  if (!value) return {}
+  if (typeof value === 'object') return value
+  if (typeof value !== 'string') return {}
+
+  try {
+    const parsed = JSON.parse(value)
+    return parsed && typeof parsed === 'object' ? parsed : {}
+  } catch {
+    return {}
+  }
+}
+
+function normalizeChangeRequest(raw) {
+  const record = raw?.data ?? raw ?? {}
+  const original = parseChangeRequestValues(
+    record.old_values ?? record.original_data ?? record.original ?? record.before,
+  )
+  const requested = parseChangeRequestValues(
+    record.new_values ??
+      record.requested_data ??
+      record.requested ??
+      record.payload ??
+      record.after,
+  )
+  const employee =
+    record.employee_profile ??
+    record.employeeProfile ??
+    record.employee ??
+    record.profile ??
+    requested.employee_profile ??
+    requested.employeeProfile ??
+    requested.employee ??
+    null
+
+  return {
+    id: record.id,
+    type: normalizeChangeRequestType(record.type ?? record.action ?? record.request_type),
+    status: normalizeChangeRequestStatus(record.status),
+    employeeProfileId:
+      record.employee_profile_id ??
+      record.employeeProfileId ??
+      record.employee_id ??
+      record.employee_profile?.id ??
+      record.employeeProfile?.id ??
+      record.employee?.id ??
+      requested.employee_profile_id ??
+      requested.employeeProfileId ??
+      requested.employee_id ??
+      employee?.id ??
+      null,
+    controlNo:
+      record.control_no ??
+      record.controlNo ??
+      record.ControlNo ??
+      requested.control_no ??
+      requested.controlNo ??
+      requested.ControlNo ??
+      null,
+    employee,
+    serviceId: record.service_id ?? record.serviceId ?? null,
+    service: record.service_record ?? record.serviceRecord ?? record.service ?? null,
+    original,
+    requested,
+    remarks: record.remarks ?? record.reason ?? null,
+    requestedAt: record.created_at ?? record.requested_at ?? new Date().toISOString(),
+    modifiedAt:
+      record.reviewed_at ?? record.reviewedAt ?? record.updated_at ?? record.updatedAt ?? null,
+    requestedBy: record.requested_by ?? record.user ?? record.created_by ?? null,
+    raw: record,
+  }
+}
+
+function normalizeChangeRequestList(responseData) {
+  const rows = Array.isArray(responseData)
+    ? responseData
+    : (responseData?.data ?? responseData?.records ?? responseData?.service_change_requests ?? [])
+  return rows.map(normalizeChangeRequest)
+}
+
+async function enrichChangeRequests(requests, fetchService) {
+  return Promise.all(
+    requests.map(async (request) => {
+      if (!request.serviceId) return request
+
+      try {
+        const response = await fetchService(request.serviceId)
+        const service = response?.data ?? response?.service ?? response ?? {}
+        const employee =
+          service.employee_profile ?? service.employeeProfile ?? service.employee ?? null
+
+        return {
+          ...request,
+          service: request.service || service,
+          employee: request.employee || employee,
+          employeeProfileId:
+            request.employeeProfileId ??
+            service.employee_profile_id ??
+            service.employeeProfileId ??
+            employee?.id ??
+            null,
+          controlNo:
+            request.controlNo ??
+            service.control_no ??
+            service.controlNo ??
+            service.ControlNo ??
+            employee?.control_no ??
+            employee?.controlNo ??
+            employee?.ControlNo ??
+            null,
+        }
+      } catch (error) {
+        console.warn(`Unable to load service ${request.serviceId} for change request`, error)
+        return request
+      }
+    }),
+  )
 }
 
 export const useServiceRecordsStore = defineStore('serviceRecords', {
@@ -142,6 +281,16 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         headerStyle: 'width: 120px',
       },
     ],
+
+    // pendingEditsByService: {}, // { [serviceId]: { original, requested, requestedAt, status } }
+    // pendingCreates: [], // { tempId, employeeProfileId, requested, requestedAt, status }
+    editRequests: [],
+
+    ownedChangeRequests: [], // current user's own submitted change requests
+    ownedChangeRequestsLoading: false,
+    changeRequests: [], // superadmin: all change requests (approval queue)
+    changeRequestsLoading: false,
+    changeRequestsError: null,
 
     // single employee's service list (Service Record List page)
     employee: null,
@@ -272,6 +421,264 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       }
 
       return uniqueRows(allRows)
+    },
+
+    async fetchLookups() {
+      if (this.lookupsLoaded) return
+      const results = await Promise.allSettled([
+        api.get(BASEURL.LOOKUP.BRANCH),
+        api.get(BASEURL.LOOKUP.OFFICE),
+        api.get(BASEURL.LOOKUPS_STATUS),
+        api.get(BASEURL.LOOKUPS_SALARY_SCHEDULES),
+      ])
+
+      const [branches, offices, statuses, salarySchedules] = results
+      if (branches.status === 'fulfilled') this.lookups.branches = branches.value.data
+      if (offices.status === 'fulfilled') this.lookups.offices = offices.value.data
+      if (statuses.status === 'fulfilled') this.lookups.statuses = statuses.value.data
+      if (salarySchedules.status === 'fulfilled')
+        this.lookups.salarySchedules = salarySchedules.value.data
+
+      results.forEach((r, i) => {
+        if (r.status === 'rejected') {
+          console.error(
+            `Lookup [${['branches', 'offices', 'statuses', 'salarySchedules'][i]}] failed:`,
+            r.reason,
+          )
+        }
+      })
+
+      this.lookupsLoaded = true
+    },
+
+    // async fetchBranches() {
+    //   const response = await api.get(BASEURL.LOOKUP.BRANCH)
+    //   this.lookups.branches = riesponse.data
+    // },
+
+    async fetchSections(officeCode, divisionCode) {
+      if (!officeCode) {
+        this.lookups.sections = []
+        return
+      }
+      try {
+        const response = await api.get(BASEURL.LOOKUPS_SECTIONS, {
+          params: { office_code: officeCode, division_code: divisionCode || '' },
+        })
+        this.lookups.sections = response.data
+      } catch (error) {
+        console.error('Failed to load sections:', error)
+      }
+    },
+
+    // submitCreateRequest(employeeProfileId, requested) {
+    //   const tempId = makeTempId()
+    //   this.pendingCreates.push({
+    //     type: 'create',
+    //     tempId,
+    //     employeeProfileId,
+    //     requested: { ...requested },
+    //     requestedAt: new Date().toISOString(),
+    //     status: 'pending',
+    //   })
+    //   return tempId
+    //   // return api.post(`${BASEURL.SERVICE_RECORD}/${employeeProfileId}/create-requests`, requested)
+    // },
+
+    // submitEditRequest(serviceId, original, requested) {
+    //   this.pendingEditsByService[serviceId] = {
+    //     type: 'edit',
+    //     original: { ...original },
+    //     requested: { ...requested },
+    //     requestedAt: new Date().toISOString(),
+    //     status: 'pending',
+    //   }
+    //   // return api.post(`${BASEURL.SERVICE(serviceId)}/edit-requests`, requested)
+    // },
+
+    // submitDeleteRequest(serviceId, original) {
+    //   this.pendingEditsByService[serviceId] = {
+    //     type: 'delete',
+    //     original: { ...original },
+    //     requested: null,
+    //     requestedAt: new Date().toISOString(),
+    //     status: 'pending',
+    //   }
+    //   // return api.post(`${BASEURL.SERVICE(serviceId)}/delete-requests`)
+    // },
+
+    async fetchOwnedChangeRequests() {
+      this.ownedChangeRequestsLoading = true
+      try {
+        const response = await api.get(BASEURL.SERVICE_CHANGE_REQUESTS_OWNED)
+        const requests = normalizeChangeRequestList(response.data)
+        this.ownedChangeRequests = await enrichChangeRequests(requests, (serviceId) =>
+          this.fetchServiceById(serviceId),
+        )
+      } catch (error) {
+        console.error('Failed to fetch owned change requests:', error)
+      } finally {
+        this.ownedChangeRequestsLoading = false
+      }
+    },
+
+    // superadmin approval queue
+    async fetchChangeRequests() {
+      this.changeRequestsLoading = true
+      this.changeRequestsError = null
+      try {
+        const response = await api.get(BASEURL.SERVICE_CHANGE_REQUESTS)
+        const requests = normalizeChangeRequestList(response.data)
+        this.changeRequests = await enrichChangeRequests(requests, (serviceId) =>
+          this.fetchServiceById(serviceId),
+        )
+      } catch (error) {
+        this.changeRequestsError =
+          error.response?.data?.message || error.message || 'Unable to load change requests.'
+        console.error('Failed to fetch change requests:', error)
+      } finally {
+        this.changeRequestsLoading = false
+      }
+    },
+
+    async fetchChangeRequestById(changeRequestId) {
+      const response = await api.get(BASEURL.SERVICE_CHANGE_REQUEST(changeRequestId))
+      return normalizeChangeRequest(response.data)
+    },
+
+    async submitCreateRequest(employeeProfileId, requested) {
+      const response = await api.post(
+        BASEURL.SERVICE_CHANGE_REQUEST_REQUEST_ADD(employeeProfileId),
+        requested,
+      )
+      const created = normalizeChangeRequest(response.data)
+      this.ownedChangeRequests = [created, ...this.ownedChangeRequests]
+      return created
+    },
+
+    async submitEditRequest(serviceId, original, requested) {
+      const response = await api.post(
+        BASEURL.SERVICE_CHANGE_REQUEST_REQUEST_UPDATE(serviceId),
+        requested,
+      )
+      const created = normalizeChangeRequest(response.data)
+      created.type = 'edit'
+      created.serviceId = serviceId
+      created.status = 'pending'
+      created.original = created.original || original
+      this.ownedChangeRequests = [
+        created,
+        ...this.ownedChangeRequests.filter(
+          (r) =>
+            !(
+              getServiceRequestKey(r.serviceId) === getServiceRequestKey(serviceId) &&
+              r.status === 'pending'
+            ),
+        ),
+      ]
+      return created
+    },
+
+    async submitDeleteRequest(serviceId, original) {
+      const response = await api.post(BASEURL.SERVICE_CHANGE_REQUEST_REQUEST_DELETE(serviceId))
+      const created = normalizeChangeRequest(response.data)
+      created.type = 'delete'
+      created.serviceId = serviceId
+      created.status = 'pending'
+      created.original = created.original || original
+      this.ownedChangeRequests = [
+        created,
+        ...this.ownedChangeRequests.filter(
+          (r) =>
+            !(
+              getServiceRequestKey(r.serviceId) === getServiceRequestKey(serviceId) &&
+              r.status === 'pending'
+            ),
+        ),
+      ]
+      return created
+    },
+
+    // superadmin actions — approving/rejecting mutates the real service record server-side,
+    // so callers should refetch the affected employee's services afterward
+    async approveChangeRequest(changeRequestId) {
+      const response = await api.post(BASEURL.SERVICE_CHANGE_REQUEST_APPROVE(changeRequestId))
+      this.markChangeRequestResolved(changeRequestId, 'approved', '', response.data)
+      return response.data
+    },
+
+    async rejectChangeRequest(changeRequestId, remarks = '') {
+      const response = await api.post(BASEURL.SERVICE_CHANGE_REQUEST_REJECT(changeRequestId), {
+        remarks,
+      })
+      this.markChangeRequestResolved(changeRequestId, 'rejected', remarks, response.data)
+      return response.data
+    },
+
+    markChangeRequestResolved(changeRequestId, status, remarks = '', responseData = null) {
+      const resolved = responseData?.data ?? responseData ?? {}
+      const modifiedAt =
+        resolved.reviewed_at ??
+        resolved.reviewedAt ??
+        resolved.updated_at ??
+        resolved.updatedAt ??
+        new Date().toISOString()
+      const patch = (list) =>
+        list.map((r) =>
+          String(r.id) === String(changeRequestId)
+            ? {
+                ...r,
+                status,
+                remarks: remarks || r.remarks,
+                modifiedAt: r.modifiedAt || modifiedAt,
+              }
+            : r,
+        )
+      this.changeRequests = patch(this.changeRequests)
+      this.ownedChangeRequests = patch(this.ownedChangeRequests)
+    },
+
+    hasPendingEdit(serviceId) {
+      const key = getServiceRequestKey(serviceId)
+      return key !== null && Boolean(this.pendingEditsByService[key])
+    },
+
+    isPendingDelete(serviceId) {
+      const key = getServiceRequestKey(serviceId)
+      return key !== null && this.pendingEditsByService[key]?.type === 'delete'
+    },
+
+    getPendingEdit(serviceId) {
+      const key = getServiceRequestKey(serviceId)
+      return key === null ? null : this.pendingEditsByService[key] || null
+    },
+
+    approvePendingEditLocally(serviceId) {
+      const pending = this.pendingEditsByService[serviceId]
+      if (!pending) return
+
+      if (pending.type === 'delete') {
+        this.allServiceRows = this.allServiceRows.filter((r) => getServiceRowId(r) !== serviceId)
+      } else {
+        const row = this.allServiceRows.find((r) => getServiceRowId(r) === serviceId)
+        if (row) Object.assign(row, pending.requested)
+      }
+
+      delete this.pendingEditsByService[serviceId]
+      this.paginateLocally()
+    },
+
+    rejectPendingEditLocally(serviceId) {
+      delete this.pendingEditsByService[serviceId]
+    },
+
+    //ONLY TEMPORARY, for local testing of create requests. In production, the server will handle approval/rejection.
+    approvePendingCreateLocally(tempId) {
+      this.pendingCreates = this.pendingCreates.filter((p) => p.tempId !== tempId)
+    },
+
+    rejectPendingCreateLocally(tempId) {
+      this.pendingCreates = this.pendingCreates.filter((p) => p.tempId !== tempId)
     },
 
     paginateIndexLocally() {
@@ -425,5 +832,45 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
       return (parts[0][0] + parts[1][0]).toUpperCase()
     },
+  },
+
+  getters: {
+    pendingCreates: (state) =>
+      state.ownedChangeRequests
+        .filter((r) => r.status === 'pending' && r.type === 'create')
+        .map((r) => ({
+          type: 'create',
+          tempId: `scr-${r.id}`,
+          changeRequestId: r.id,
+          employeeProfileId: r.employeeProfileId,
+          employee: r.employee,
+          service: r.service,
+          requested: r.requested,
+          requestedAt: r.requestedAt,
+          status: r.status,
+        })),
+
+    pendingEditsByService: (state) => {
+      const map = {}
+      state.ownedChangeRequests
+        .filter((r) => r.status === 'pending' && r.type !== 'create' && r.serviceId)
+        .forEach((r) => {
+          const key = getServiceRequestKey(r.serviceId)
+          map[key] = {
+            type: r.type, // 'edit' | 'delete'
+            changeRequestId: r.id,
+            employee: r.employee,
+            service: r.service,
+            original: r.original,
+            requested: r.requested,
+            requestedAt: r.requestedAt,
+            status: r.status,
+          }
+        })
+      return map
+    },
+    allPendingChangeRequests: (state) => state.changeRequests.filter((r) => r.status === 'pending'),
+    allCompletedChangeRequests: (state) =>
+      state.changeRequests.filter((r) => r.status !== 'pending'),
   },
 })
