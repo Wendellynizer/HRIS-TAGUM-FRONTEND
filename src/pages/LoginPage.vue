@@ -11,6 +11,19 @@
           <h1>Welcome back</h1>
           <p class="form-subtitle">Sign in to manage your employee records.</p>
 
+          <q-banner
+            v-if="idleMessage"
+            class="bg-orange-1 text-orange-10 login-error"
+            rounded
+            dense
+          >
+            {{ idleMessage }}
+          </q-banner>
+
+          <q-banner v-if="errorMessage" class="bg-red-1 text-red-9 login-error" rounded dense>
+            {{ errorMessage }}
+          </q-banner>
+
           <q-form class="login-form" @submit.prevent="submitLogin">
             <q-input
               v-model="username"
@@ -75,8 +88,8 @@
         <div class="welcome-content">
           <div class="welcome-rule"></div>
           <p class="welcome-kicker">CITY GOVERNMENT OF TAGUM</p>
-          <h2>Human Resources<br />Information System</h2>
-          <p class="welcome-copy">City Human Resource Management Office<br />LGU Tagum</p>
+          <h4>Human Resources<br />Information System</h4>
+          <!-- <p class="welcome-copy">City Human Resource Management Office<br />LGU Tagum</p> -->
         </div>
         <div class="welcome-footer">
           <img src="~@/assets/tagumlogo.png" alt="" />
@@ -88,23 +101,62 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
+import { safeInternalPath } from '@/utils/authUser'
 
 const router = useRouter()
+const route = useRoute()
+const authStore = useAuthStore()
 const username = ref('')
 const password = ref('')
 const rememberMe = ref(false)
 const showPassword = ref(false)
 const loading = ref(false)
+const errorMessage = ref('')
 
-function submitLogin() {
+const idleMessage = computed(() =>
+  route.query.reason === 'idle'
+    ? 'You were logged out after 10 minutes of inactivity. Please sign in again.'
+    : '',
+)
+
+function resolvePostLoginPath() {
+  const fromQuery = safeInternalPath(route.query.redirect)
+  if (fromQuery !== '/') return fromQuery
+
+  return safeInternalPath(authStore.consumeRememberedRoute())
+}
+
+async function submitLogin() {
+  if (!username.value || !password.value) return
+
+  errorMessage.value = ''
   loading.value = true
 
-  window.setTimeout(() => {
+  try {
+    await authStore.login({
+      username: username.value,
+      password: password.value,
+      remember: rememberMe.value,
+    })
+
+    router.replace(resolvePostLoginPath())
+  } catch (err) {
+    if (err.response?.status === 401) {
+      errorMessage.value = 'Invalid username or password.'
+    } else if (err.response?.status === 403) {
+      errorMessage.value = err.response.data?.message || 'Your account is inactive.'
+    } else if (err.response?.status === 422) {
+      const errors = err.response.data?.errors || {}
+      errorMessage.value = Object.values(errors).flat().join(' ') || 'Please check your input.'
+    } else {
+      errorMessage.value = 'Something went wrong. Please try again.'
+    }
+  } finally {
     loading.value = false
-    router.push('/')
-  }, 450)
+  }
 }
 </script>
 
@@ -121,11 +173,39 @@ function submitLogin() {
 }
 
 .login-panel {
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
+  overflow: hidden;
   padding: 42px clamp(36px, 7vw, 108px) 30px;
   background: #fff;
 }
+
+/* .login-panel::before {
+  position: absolute;
+  top: -20%;
+  left: -18%;
+  width: 138%;
+  height: 72%;
+  border: 1px solid rgba(25, 118, 210, 0.12);
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 20px rgba(25, 118, 210, 0.035),
+    0 0 0 40px rgba(25, 118, 210, 0.028),
+    0 0 0 60px rgba(25, 118, 210, 0.02),
+    0 0 0 80px rgba(25, 118, 210, 0.014);
+  content: '';
+  pointer-events: none;
+  transform: rotate(-14deg);
+}
+
+.brand-mark,
+.form-content,
+.panel-footer {
+  position: relative;
+  z-index: 1;
+} */
 
 .brand-mark img {
   width: 58px;
@@ -141,14 +221,14 @@ function submitLogin() {
 .eyebrow,
 .welcome-kicker {
   margin: 0 0 14px;
-  color: #176b2c;
+  color: #1976d2;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.16em;
 }
 
 h1,
-h2 {
+h4 {
   margin: 0;
   color: #183c42;
   font-family: Georgia, 'Times New Roman', serif;
@@ -164,6 +244,10 @@ h1 {
   margin: 10px 0 30px;
   color: #718083;
   font-size: 14px;
+}
+
+.login-error {
+  margin-bottom: 16px;
 }
 
 .login-form {
@@ -202,14 +286,14 @@ h1 {
 .forgot-button {
   min-height: 24px;
   padding: 0;
-  color: #176b2c;
+  color: #1976d2;
   font-size: 12px;
 }
 
 .login-button {
   min-height: 46px;
   border-radius: 4px;
-  background: #176b2c !important;
+  background: #1976d2 !important;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -228,7 +312,7 @@ h1 {
   flex-direction: column;
   justify-content: flex-end;
   overflow: hidden;
-  padding: clamp(36px, 7vw, 92px);
+  padding: clamp(30px, 7vw, 85px);
   color: #fff;
   background-color: #153f45;
   background-image: url('@/assets/City-Hall-of-Tagum.webp');
@@ -259,9 +343,9 @@ h1 {
   color: #f0c765;
 }
 
-h2 {
+h4 {
   color: #fff;
-  font-size: clamp(36px, 4vw, 64px);
+  font-size: clamp(30px, 4vw, 55px);
   line-height: 1.03;
 }
 
@@ -296,6 +380,13 @@ h2 {
   .login-panel {
     min-height: 100vh;
     padding: 28px 24px;
+  }
+
+  .login-panel::before {
+    top: -8%;
+    left: -44%;
+    width: 188%;
+    height: 42%;
   }
 
   .form-content {

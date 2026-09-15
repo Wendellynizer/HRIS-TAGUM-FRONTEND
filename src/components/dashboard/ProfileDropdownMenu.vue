@@ -41,8 +41,10 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/userStore.js'
+import { useAuthStore } from '@/stores/authStore'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const userStore = useUserStore()
 const { photo, role, fullName, firstname, lastname } = storeToRefs(userStore)
 
@@ -68,7 +70,8 @@ const userInitials = computed(() => {
   return `${firstInitial}${lastInitial}`.toUpperCase()
 })
 
-function logout() {
+async function logout() {
+  await authStore.logout()
   router.push('/login')
 }
 </script>
