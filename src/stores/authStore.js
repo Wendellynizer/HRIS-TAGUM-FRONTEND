@@ -187,14 +187,14 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function updateProfile(payload) {
-    const { data } = await api.put('/me', payload)
+    const { data } = await api.post('/me', payload)
     const updatedUser = data.user || data.data || data
     setUser(updatedUser)
     return updatedUser
   }
 
   async function changePassword(payload) {
-    await api.put('/me/password', payload)
+    await api.post('/me/password', payload)
   }
 
   initializeAuthSync()
