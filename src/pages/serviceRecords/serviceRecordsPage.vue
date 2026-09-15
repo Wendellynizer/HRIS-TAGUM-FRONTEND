@@ -59,7 +59,13 @@
             <q-td :props="props">
               <div class="row items-center q-gutter-x-xs no-wrap">
                 <q-avatar size="34px" class="employee-avatar q-mr-sm">
-                  <span>{{ getInitials(props.value) }}</span>
+                  <!-- <span>{{ getInitials(props.value) }}</span> -->
+                  <img
+                    v-if="props.row.profile_picture"
+                    :src="props.row.profile_picture"
+                    alt="profile"
+                  />
+                  <span v-else>{{ getInitials(props.value) }}</span>
                 </q-avatar>
                 <span class="text-weight-bold text-dark text-uppercase">{{ props.value }}</span>
               </div>
@@ -135,10 +141,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
 // import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 
 const router = useRouter()
+const authStore = useAuthStore()
 // const activityLogsStore = useActivityLogsStore()
 const serviceRecordsStore = useServiceRecordsStore()
 const { columns, loading, error, searchQuery, allIndexRows } = storeToRefs(serviceRecordsStore)
@@ -222,6 +230,13 @@ onMounted(() => {
   fetchRecords()
 })
 
+watch(
+  () => authStore.isAuthenticated,
+  (loggedIn) => {
+    if (!loggedIn) router.push('/login')
+  },
+)
+
 let searchTimeout = null
 watch(searchQuery, () => {
   clearTimeout(searchTimeout)
@@ -289,9 +304,9 @@ onBeforeUnmount(() => {
 }
 
 :deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1b8a3e) !important;
+  background: var(--q-primary, #1976d2) !important;
   color: #ffffff !important;
-  border-color: var(--q-primary, #1b8a3e) !important;
+  border-color: var(--q-primary, #1976d2) !important;
   box-shadow: 0 2px 4px rgba(27, 138, 62, 0.25);
 }
 
@@ -300,8 +315,8 @@ onBeforeUnmount(() => {
   align-items: center;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #f0fdf4;
-  border: 1px solid #dcfce7;
+  background: #eaeff6;
+  border: 1px solid #f2f4f8;
 }
 
 .font-mono {
@@ -309,8 +324,8 @@ onBeforeUnmount(() => {
 }
 
 .employee-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #eaeff6;
+  color: #1976d2;
   font-weight: 700;
   font-size: 13px;
   border: 1px solid #d5ead9;
@@ -330,10 +345,10 @@ onBeforeUnmount(() => {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  background: #f9fafb;
+  background: #eaeff6;
 }
 
 :deep(.pds-table tbody tr:hover) {
-  background: #f4fbf6 !important;
+  background: #eaeff6 !important;
 }
 </style>

@@ -147,7 +147,6 @@
                       <col class="col-salary" />
                       <col class="col-station" />
                       <col class="col-branch" />
-                      <col class="col-divpay" />
                       <col class="col-wopay" />
                       <col class="col-sepdate" />
                       <col class="col-sepcause" />
@@ -156,7 +155,7 @@
                       <tr>
                         <th colspan="2">SERVICE<br /><span>Inclusive Dates</span></th>
                         <th colspan="3">RECORD OF APPOINTMENT</th>
-                        <th colspan="3">OFFICE/ENTITY/DIVISION</th>
+                        <th colspan="2">OFFICE/ENTITY/DIVISION</th>
                         <th>LV/ABS</th>
                         <th colspan="2">SEPARATION</th>
                       </tr>
@@ -168,7 +167,6 @@
                         <th>{{ salaryColumnLabel }}</th>
                         <th>Station/Place</th>
                         <th>Branch</th>
-                        <th>Div/Pay</th>
                         <th>W/o Pay</th>
                         <th>Date</th>
                         <th>Cause</th>
@@ -214,7 +212,6 @@
                         <td>
                           {{ cellValue(row, ['branch', 'Branch', 'bran_code', 'BranCode']) }}
                         </td>
-                        <td>{{ cellValue(row, ['division', 'divisions', 'Divisions']) }}</td>
                         <td>
                           {{
                             cellValue(row, ['lv_remarks', 'LVRemarks'], row.__filler ? '' : 'NONE')
@@ -224,7 +221,7 @@
                           {{
                             row.__filler
                               ? ''
-                              : shortDate(serviceValue(row, ['sep_date', 'SepData']))
+                              : shortDate(serviceValue(row, ['sep_date', 'SepDate']))
                           }}
                         </td>
                         <td>{{ cellValue(row, ['sep_cause', 'SepCause']) }}</td>
@@ -630,7 +627,7 @@ function moneyLabel(value) {
 }
 
 .settings-title {
-  color: #176b2c;
+  color: #1976d2;
   font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
@@ -843,28 +840,25 @@ function moneyLabel(value) {
   width: 6.5%;
 }
 .col-designation {
-  width: 12%;
+  width: 25%;
 }
 .col-status {
-  width: 8%;
+  width: 7%;
 }
 .col-salary {
-  width: 9%;
+  width: 10%;
 }
 .col-station {
-  width: 15%;
+  width: 18%;
 }
 .col-branch {
-  width: 9%;
-}
-.col-divpay {
-  width: 8%;
+  width: 12%;
 }
 .col-wopay {
-  width: 7%;
+  width: 10%;
 }
 .col-sepdate {
-  width: 7%;
+  width: 6.5%;
 }
 .col-sepcause {
   width: 12%;
