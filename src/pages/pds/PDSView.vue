@@ -3,50 +3,46 @@
     <!-- Top Employee Header Card -->
     <q-card class="employee-header-card q-mb-md" flat bordered>
       <!-- Skeleton Header Loading -->
-      <div v-if="loading" class="row items-center justify-between q-pa-md">
-        <div class="row items-center q-gutter-md">
-          <q-skeleton type="QAvatar" size="58px" animation="wave" />
-          <div style="min-width: 280px">
-            <q-skeleton type="text" width="220px" height="28px" animation="wave" />
-            <div class="row items-center q-gutter-x-md q-mt-xs">
-              <q-skeleton type="text" width="110px" animation="wave" />
-              <q-skeleton type="text" width="140px" animation="wave" />
-              <q-skeleton type="text" width="100px" animation="wave" />
-            </div>
-          </div>
-        </div>
-        <div class="row items-center q-gutter-sm">
-          <q-btn
-            outline
-            color="grey-8"
-            icon="arrow_back"
-            label="Back to List"
-            no-caps
-            dense
-            class="q-px-sm"
-            :disable="loading"
-            @click="goBack"
-          />
-          <q-btn
-            outline
-            color="grey-8"
-            icon="print"
-            label="Print"
-            no-caps
-            dense
-            class="q-px-sm"
-            :disable="loading"
-          />
-        </div>
+      <div v-if="loading" class="q-pa-md">
+        <PdsHeaderSkeleton />
       </div>
 
       <!-- Loaded Header Display -->
       <div v-else class="row items-center justify-between q-pa-md">
         <div class="row items-center q-gutter-md">
-          <q-avatar size="58px" color="green-1" text-color="primary" class="employee-avatar">
-            <img v-if="personalInfo.profile_pic" :src="personalInfo.profile_pic" alt="Profile" />
-            <q-icon v-else name="person" size="32px" />
-          </q-avatar>
+          <div
+            class="avatar-wrapper relative-position cursor-pointer"
+            @mouseover="hoverAvatar = true"
+            @mouseleave="hoverAvatar = false"
+            @click="triggerFileInput"
+          >
+            <q-avatar size="58px" color="grey-2" text-color="primary" class="employee-avatar">
+              <img v-if="personalInfo.profile_pic" :src="personalInfo.profile_pic" alt="Profile" />
+              <q-icon v-else name="person" size="32px" />
+            </q-avatar>
+
+            <q-btn
+              :class="[
+                'absolute-bottom-right edit-avatar-btn',
+                { 'show-edit-btn': hoverAvatar || uploadingAvatar },
+              ]"
+              round
+              dense
+              icon="edit"
+              color="primary"
+              size="8px"
+              :loading="uploadingAvatar"
+              @click.stop="triggerFileInput"
+            />
+            <input
+              type="file"
+              ref="fileInput"
+              class="hidden"
+              accept="image/*"
+              @change="onFileSelected"
+            />
+          </div>
+
           <div>
             <div class="row items-center q-gutter-xs">
               <span class="text-h6 text-weight-bolder text-dark">
@@ -104,16 +100,7 @@
       <!-- Vertical Tabs Sidebar -->
       <div class="tabs-nav-column col-auto">
         <!-- Skeleton Tab Buttons Loading -->
-        <div v-if="loading" class="column q-gutter-y-xs">
-          <div
-            v-for="i in 8"
-            :key="`skel-tab-${i}`"
-            class="row items-center q-px-sm q-py-xs skeleton-tab-item no-wrap"
-          >
-            <q-skeleton type="QAvatar" size="18px" class="q-mr-sm" animation="wave" />
-            <q-skeleton type="text" class="col" height="18px" animation="wave" />
-          </div>
-        </div>
+        <PdsTabsSkeleton v-if="loading" />
 
         <!-- Loaded Tab Buttons -->
         <q-tabs
@@ -127,12 +114,12 @@
           indicator-color="transparent"
           class="vertical-tab text-grey-8"
         >
-          <q-tab name="personalInfo" icon="account_circle" label="Personal Info" />
-          <q-tab name="address" icon="home" label="Address" />
+          <q-tab name="personalInfo" icon="account_circle" label="Personal Information" />
+          <q-tab name="address" icon="home" label="Address Information" />
           <q-tab name="family" icon="diversity_3" label="Family Background" />
-          <q-tab name="education" icon="school" label="Education & Work" />
-          <q-tab name="voluntary" icon="volunteer_activism" label="Voluntary & Training" />
-          <q-tab name="skills" icon="psychology" label="Skills & Talents" />
+          <q-tab name="education" icon="school" label="Education and Work" />
+          <q-tab name="voluntary" icon="volunteer_activism" label="Voluntary and Training" />
+          <q-tab name="skills" icon="psychology" label="Skills and Talents" />
           <q-tab name="otherInformation" icon="info" label="Other Information" />
           <q-tab name="reference" icon="assignment_ind" label="References" />
         </q-tabs>
@@ -141,29 +128,7 @@
       <!-- Tab Content Panels Card -->
       <div class="col q-ml-md main-panels-card">
         <!-- Skeletal Loading Placeholder for Tab Panels -->
-        <div v-if="loading" class="q-pa-lg">
-          <div class="row items-center q-gutter-sm q-mb-md">
-            <q-skeleton type="QAvatar" size="24px" animation="wave" />
-            <q-skeleton type="text" width="180px" height="24px" animation="wave" />
-          </div>
-          <div class="row q-col-gutter-md q-mb-lg">
-            <div class="col-12 col-md-4" v-for="n in 6" :key="`skel-field-${n}`">
-              <q-skeleton type="text" width="70px" height="14px" class="q-mb-xs" animation="wave" />
-              <q-skeleton type="rect" height="28px" animation="wave" />
-            </div>
-          </div>
-          <q-separator class="q-my-md divider-soft" />
-          <div class="row items-center q-gutter-sm q-mb-md">
-            <q-skeleton type="QAvatar" size="24px" animation="wave" />
-            <q-skeleton type="text" width="140px" height="24px" animation="wave" />
-          </div>
-          <div class="row q-col-gutter-md">
-            <div class="col-12 col-md-3" v-for="m in 4" :key="`skel-field-sec-${m}`">
-              <q-skeleton type="text" width="60px" height="14px" class="q-mb-xs" animation="wave" />
-              <q-skeleton type="rect" height="28px" animation="wave" />
-            </div>
-          </div>
-        </div>
+        <PdsContentSkeleton v-if="loading" />
 
         <!-- Loaded Tab Panels -->
         <q-tab-panels
@@ -181,42 +146,51 @@
               :record-id="recordId"
               :personal-info="personalInfo"
               :custom-religion="customReligion"
+              @refresh="loadPdsRecord(recordId)"
             />
           </q-tab-panel>
 
           <!-- ADDRESS PANEL -->
           <q-tab-panel name="address" class="q-pa-lg">
-            <AddressTab :address-info="personalInfo.personal_addt || {}" />
+            <AddressTab
+              :address-info="personalInfo"
+              :record-id="recordId"
+              @refresh="loadPdsRecord(recordId)"
+            />
           </q-tab-panel>
 
           <!-- FAMILY PANEL -->
           <q-tab-panel name="family" class="q-pa-lg">
-            <FamilyBackgroundTab :family-info="personalInfo" />
+            <FamilyBackgroundTab
+              :family-info="personalInfo"
+              :record-id="recordId"
+              @refresh="loadPdsRecord(recordId)"
+            />
           </q-tab-panel>
 
           <!-- EDUCATION PANEL -->
           <q-tab-panel name="education" class="q-pa-lg">
-            <EducationWorkTab :education-work-info="personalInfo" />
+            <EducationWorkTab :education-work-info="personalInfo" :record-id="recordId" />
           </q-tab-panel>
 
           <!-- VOLUNTARY & TRAINING PANEL -->
           <q-tab-panel name="voluntary" class="q-pa-lg">
-            <VoluntaryTrainingTab :voluntary-info="personalInfo" />
+            <VoluntaryTrainingTab :voluntary-info="personalInfo" :record-id="recordId" />
           </q-tab-panel>
 
           <!-- SKILLS & TALENTS PANEL -->
           <q-tab-panel name="skills" class="q-pa-lg">
-            <SkillsTab :skills-info="personalInfo" />
+            <SkillsTab :skills-info="personalInfo" :record-id="recordId" />
           </q-tab-panel>
 
           <!-- OTHER INFORMATION PANEL -->
           <q-tab-panel name="otherInformation" class="q-pa-lg">
-            <OtherInfoTab :other-info="personalInfo" />
+            <OtherInfoTab :other-info="personalInfo" :record-id="recordId" />
           </q-tab-panel>
 
           <!-- REFERENCES PANEL -->
           <q-tab-panel name="reference" class="q-pa-lg">
-            <ReferenceTab :reference-info="personalInfo" />
+            <ReferenceTab :reference-info="personalInfo" :record-id="recordId" />
           </q-tab-panel>
         </q-tab-panels>
       </div>
@@ -227,19 +201,22 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
 import { useLookupStore } from '@/stores/lookupStore'
 import { createPDS } from '@/models/pds'
 import { RELIGION_OPTIONS } from '@/constants/pdsOptions'
+import pdsService from '@/services/pdsService'
 
-import PersonalInformationTab from './tabs/PersonalInformationTab.vue'
-import AddressTab from './tabs/AddressTab.vue'
-import FamilyBackgroundTab from './tabs/FamilyBackgroundTab.vue'
-import EducationWorkTab from './tabs/EducationWorkTab.vue'
-import VoluntaryTrainingTab from './tabs/VoluntaryTrainingTab.vue'
-import SkillsTab from './tabs/SkillsTab.vue'
-import OtherInfoTab from './tabs/OtherInfoTab.vue'
-import ReferenceTab from './tabs/ReferenceTab.vue'
+import PersonalInformationTab from '@/components/pds/view/PersonalInformationTab.vue'
+import AddressTab from '@/components/pds/view/AddressTab.vue'
+import FamilyBackgroundTab from '@/components/pds/view/FamilyBackgroundTab.vue'
+import EducationWorkTab from '@/components/pds/view/EducationWorkTab.vue'
+import VoluntaryTrainingTab from '@/components/pds/view/VoluntaryTrainingTab.vue'
+import SkillsTab from '@/components/pds/view/SkillsTab.vue'
+import OtherInfoTab from '@/components/pds/view/OtherInfoTab.vue'
+import ReferenceTab from '@/components/pds/view/ReferenceTab.vue'
+import { PdsHeaderSkeleton, PdsTabsSkeleton, PdsContentSkeleton } from '@/components/pds/skeleton'
 
 const props = defineProps({
   id: {
@@ -250,10 +227,14 @@ const props = defineProps({
 
 const route = useRoute()
 const router = useRouter()
+const $q = useQuasar()
 const pdsStore = usePdsStore()
 const lookupStore = useLookupStore()
 
 const currentTab = ref('personalInfo')
+const hoverAvatar = ref(false)
+const uploadingAvatar = ref(false)
+const fileInput = ref(null)
 
 const recordId = computed(() => props.id || route.params.id || route.query.id)
 
@@ -297,6 +278,51 @@ watch(
   { immediate: true },
 )
 
+function triggerFileInput() {
+  if (fileInput.value) {
+    fileInput.value.click()
+  }
+}
+
+async function onFileSelected(event) {
+  const file = event.target.files?.[0]
+  if (!file) return
+
+  // reset input so the same file can be selected again if needed
+  event.target.value = ''
+
+  if (!recordId.value) return
+
+  uploadingAvatar.value = true
+  try {
+    const formData = new FormData()
+    formData.append('profile_pic', file)
+
+    const response = await pdsService.uploadPhoto(recordId.value, formData)
+
+    // Update local profile picture URL
+    if (personalInfo.value) {
+      personalInfo.value.profile_pic = response.data?.profile_pic || URL.createObjectURL(file)
+    }
+
+    $q.notify({
+      type: 'positive',
+      message: 'Profile picture updated successfully',
+      position: 'top',
+      timeout: 1500,
+    })
+  } catch (error) {
+    console.error('Failed to upload profile picture:', error)
+    $q.notify({
+      type: 'negative',
+      message: error?.response?.data?.message || 'Failed to upload profile picture',
+      position: 'top',
+    })
+  } finally {
+    uploadingAvatar.value = false
+  }
+}
+
 function goBack() {
   router.push('/pds')
 }
@@ -317,19 +343,33 @@ function goBack() {
 }
 
 .employee-avatar {
-  border: 2px solid #eaf6ed;
+  border: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.edit-avatar-btn {
+  opacity: 0;
+  transform: scale(0.7) translate(10%, 10%);
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+  pointer-events: none;
+}
+
+.edit-avatar-btn.show-edit-btn {
+  opacity: 1;
+  transform: scale(1) translate(10%, 10%);
+  pointer-events: auto;
 }
 
 /* Tabs Sidebar */
 .tabs-nav-column {
   width: 240px;
-}
-
-.skeleton-tab-item {
-  height: 32px;
-  border-radius: 4px;
-  margin-bottom: 4px;
-  padding: 2px 12px 2px 8px;
+  position: sticky;
+  top: 60px;
+  /* padding-top: 16px;  */
 }
 
 :deep(.vertical-tab) {
@@ -348,7 +388,7 @@ function goBack() {
 
 :deep(.vertical-tab .q-tab:hover:not(.q-tab--active)) {
   background: #f8fafc;
-  color: #176b2c;
+  color: var(--q-primary);
 }
 
 :deep(.vertical-tab .q-tab__content) {
@@ -387,7 +427,7 @@ function goBack() {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #176b2c;
+  color: var(--q-primary);
 }
 
 .divider-soft {
@@ -408,7 +448,6 @@ function goBack() {
 .field-label {
   font-size: 11px;
   font-weight: 400;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
   color: #64748b;
   margin-bottom: 3px;

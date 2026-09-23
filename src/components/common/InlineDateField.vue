@@ -1,15 +1,15 @@
 <template>
-  <div class="editable-text-field-container">
+  <div class="inline-text-field-container">
     <!-- Display Mode -->
     <div
       v-if="!isEditing"
-      class="data-field editable-display"
+      class="inline-input-wrapper inline-display"
       :class="{ 'cursor-pointer': !disable }"
       @click="startEditing"
     >
       <span class="field-label">{{ label }}</span>
       <div class="value-row row items-center no-wrap">
-        <p class="field-value" :class="[valueClass, { 'font-mono': mono }]">
+        <p class="field-value" :class="[valueClass]">
           {{ displayValue }}
         </p>
         <q-btn
@@ -29,25 +29,23 @@
     </div>
 
     <!-- Edit Mode -->
-    <div v-else class="editable-input-wrapper" :style="{ maxWidth: maxWidth }">
+    <div v-else class="inline-input-wrapper" :style="{ maxWidth: maxWidth }">
       <span class="field-label">{{ label }}</span>
       <q-input
         ref="inputRef"
         v-model="draftValue"
-        :type="type"
-        :step="type === 'number' ? step : undefined"
-        :min="min"
-        :suffix="suffix || undefined"
+        type="date"
         dense
         outlined
         hide-bottom-space
         :disable="saving"
-        :class="[valueClass, { 'font-mono': mono }]"
-        class="editable-q-input"
+        :class="[valueClass]"
+        class="inline-q-input"
         @keydown.enter.prevent="handleSave"
         @keydown.esc.prevent="cancelEditing"
+        @blur="handleBlur"
       >
-        <!-- Append: Action Buttons (Check and Close on right) -->
+        <!-- Append: Action Buttons -->
         <template #append>
           <div class="row items-center no-wrap q-gutter-xs q-pl-xs">
             <q-btn
@@ -59,6 +57,7 @@
               color="positive"
               :loading="saving"
               class="action-btn"
+              @mousedown.prevent
               @click.stop="handleSave"
             >
               <q-tooltip>Save</q-tooltip>
@@ -72,6 +71,7 @@
               color="negative"
               :disable="saving"
               class="action-btn"
+              @mousedown.prevent
               @click.stop="cancelEditing"
             >
               <q-tooltip>Cancel</q-tooltip>
@@ -83,19 +83,14 @@
   </div>
 </template>
 
-<script>
-// Module-level state tracking active editor across all instances
-let activeCancelFn = null
-let activeFieldId = null
-</script>
-
 <script setup>
 import { ref, computed, nextTick, onBeforeUnmount } from 'vue'
-import { useQuasar } from 'quasar'
+import { useQuasar, date } from 'quasar'
+import { useInlineField } from '@/composables/useInlineField'
 
 const props = defineProps({
   modelValue: {
-    type: [String, Number],
+    type: String,
     default: '',
   },
   label: {
@@ -114,10 +109,6 @@ const props = defineProps({
     type: [String, Number],
     default: null,
   },
-  mono: {
-    type: Boolean,
-    default: false,
-  },
   valueClass: {
     type: String,
     default: '',
@@ -125,22 +116,6 @@ const props = defineProps({
   disable: {
     type: Boolean,
     default: false,
-  },
-  type: {
-    type: String,
-    default: 'text', // 'text', 'number', etc.
-  },
-  suffix: {
-    type: String,
-    default: '', // e.g. 'm', 'kg'
-  },
-  step: {
-    type: [String, Number],
-    default: 'any',
-  },
-  min: {
-    type: [String, Number],
-    default: undefined,
   },
   maxWidth: {
     type: String,
@@ -161,47 +136,42 @@ const saving = ref(false)
 const inputRef = ref(null)
 
 // Unique instance key
-const instanceId = Symbol('editable-field')
+const instanceId = Symbol('inline-date-field')
+const { setActive, clearActive } = useInlineField(instanceId)
 
 const displayValue = computed(() => {
-  if (props.modelValue === null || props.modelValue === undefined || props.modelValue === '') {
+  if (!props.modelValue) {
     return props.placeholder
   }
-  return props.suffix ? `${props.modelValue} ${props.suffix}` : props.modelValue
+  return date.formatDate(props.modelValue, 'MMMM D, YYYY')
 })
 
 function cancelEditing() {
   draftValue.value = ''
   isEditing.value = false
-  if (activeFieldId === instanceId) {
-    activeCancelFn = null
-    activeFieldId = null
-  }
+  clearActive()
 }
 
 function startEditing() {
   if (props.disable) return
 
-  // Close previous field edit if another field is open
-  if (activeCancelFn && activeFieldId !== instanceId) {
-    activeCancelFn()
-  }
+  setActive(cancelEditing)
 
   draftValue.value = props.modelValue ?? ''
   isEditing.value = true
-  activeCancelFn = cancelEditing
-  activeFieldId = instanceId
 
   nextTick(() => {
     inputRef.value?.focus()
   })
 }
 
+function handleBlur() {
+  if (!isEditing.value) return
+  handleSave()
+}
+
 onBeforeUnmount(() => {
-  if (activeFieldId === instanceId) {
-    activeCancelFn = null
-    activeFieldId = null
-  }
+  clearActive()
 })
 
 /**
@@ -221,10 +191,7 @@ async function handleSave() {
   // If value has not changed, just exit edit mode
   if (draftValue.value === (props.modelValue ?? '')) {
     isEditing.value = false
-    if (activeFieldId === instanceId) {
-      activeCancelFn = null
-      activeFieldId = null
-    }
+    clearActive()
     return
   }
 
@@ -245,10 +212,7 @@ async function handleSave() {
     emit('update:modelValue', draftValue.value)
     emit('save', savePayload)
     isEditing.value = false
-    if (activeFieldId === instanceId) {
-      activeCancelFn = null
-      activeFieldId = null
-    }
+    clearActive()
     $q.notify({
       type: 'positive',
       message: `${props.label || 'Field'} updated successfully`,
@@ -269,46 +233,33 @@ async function handleSave() {
 </script>
 
 <style scoped>
-.editable-text-field-container {
+.inline-text-field-container {
   position: relative;
   width: 100%;
-}
-
-.data-field {
-  background: transparent;
-  border: none;
-  border-radius: 4px;
-  padding: 2px 4px;
-  min-height: auto;
-  display: flex;
-  flex-direction: column;
 }
 
 .field-label {
   font-size: 11px;
   font-weight: 400;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
   color: #64748b;
   margin-bottom: 3px;
+  padding: 0 6px;
 }
 
 .value-row {
-  min-height: 24px;
+  min-height: 32px;
+  padding: 0 6px;
 }
 
 .field-value {
-  font-size: 14.5px;
+  font-size: 13.5px;
   font-weight: 500;
   color: #1f2937;
   margin: 0;
-  line-height: 1.4;
+  line-height: 32px;
+  letter-spacing: normal;
   word-break: break-word;
-}
-
-.font-mono {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  letter-spacing: 0.5px;
 }
 
 /* Edit button transition */
@@ -320,27 +271,27 @@ async function handleSave() {
     transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-.editable-display:hover .edit-hover-btn {
+.inline-display:hover .edit-hover-btn {
   opacity: 1;
   transform: translateX(0);
 }
 
-.editable-input-wrapper {
+.inline-input-wrapper {
   width: 100%;
   padding: 2px 4px;
   display: flex;
   flex-direction: column;
 }
 
-.editable-q-input {
+.inline-q-input {
   margin-bottom: 0 !important;
 }
 
-.editable-q-input :deep(.q-field__bottom) {
+.inline-q-input :deep(.q-field__bottom) {
   display: none !important;
 }
 
-.editable-q-input :deep(.q-field__control) {
+.inline-q-input :deep(.q-field__control) {
   background: #ffffff;
   min-height: 32px !important;
   height: 32px !important;
@@ -350,14 +301,17 @@ async function handleSave() {
   align-items: center;
 }
 
-.editable-q-input :deep(.q-field__control-container) {
+.inline-q-input :deep(.q-field__control-container) {
   height: 100%;
   display: flex;
   align-items: center;
 }
 
-.editable-q-input :deep(.q-field__native) {
+.inline-q-input :deep(.q-field__native) {
   font-size: 13.5px;
+  font-weight: 500;
+  color: #1f2937;
+  letter-spacing: normal;
   min-height: auto !important;
   height: 100% !important;
   padding: 0 !important;
@@ -366,7 +320,7 @@ async function handleSave() {
   align-items: center;
 }
 
-.editable-q-input :deep(.q-field__append) {
+.inline-q-input :deep(.q-field__append) {
   min-height: auto !important;
   height: 100% !important;
   padding-left: 4px;
@@ -374,8 +328,11 @@ async function handleSave() {
   align-items: center;
 }
 
-.editable-q-input :deep(.q-field__suffix) {
+.inline-q-input :deep(.q-field__suffix) {
   font-size: 12px;
+  font-weight: 500;
+  color: #1f2937;
+  letter-spacing: normal;
   line-height: 32px;
   display: flex;
   align-items: center;

@@ -11,12 +11,7 @@
           <h1>Welcome back</h1>
           <p class="form-subtitle">Sign in to manage your employee records.</p>
 
-          <q-banner
-            v-if="idleMessage"
-            class="bg-orange-1 text-orange-10 login-error"
-            rounded
-            dense
-          >
+          <q-banner v-if="idleMessage" class="bg-orange-1 text-orange-10 login-error" rounded dense>
             {{ idleMessage }}
           </q-banner>
 

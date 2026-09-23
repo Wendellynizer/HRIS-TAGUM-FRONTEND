@@ -1,14 +1,6 @@
 <template>
   <div class="other-info-tab">
-    <!-- Statutory Declarations / Questions 34 to 40 -->
     <div class="section-block q-mb-xl">
-      <div class="section-header row items-center q-gutter-xs q-mb-md">
-        <q-icon name="quiz" size="18px" color="primary" />
-        <div class="section-title">
-          Statutory Declarations & Background Information (Items 34–40)
-        </div>
-      </div>
-
       <div class="questions-list q-gutter-y-md">
         <!-- Q34 -->
         <div class="q-item-view">
@@ -16,74 +8,106 @@
             34. Are you related by consanguinity or affinity to the appointing or recommending
             authority, or to the chief of bureau/office, or immediate supervisor:
           </div>
+
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-6">
-              <span class="field-label">a. Within the third degree?</span>
-              <p class="field-value">
-                <span
-                  :class="otherInfo.q1 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-                >
-                  {{ otherInfo.q1 || '-' }}
-                </span>
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.q1"
+                label="a. Within the third degree?"
+                field-name="q1"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="updateField"
+                :value-class="
+                  otherInfo.q1 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                "
+              />
             </div>
+
             <div class="col-12 col-md-6">
-              <span class="field-label"
-                >b. Within the fourth degree (for LGU Career Employees)?</span
-              >
-              <p class="field-value">
-                <span
-                  :class="otherInfo.q11 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-                >
-                  {{ otherInfo.q11 || '-' }}
-                </span>
-                <span v-if="otherInfo.q11 === 'YES' && otherInfo.r1" class="text-grey-7 q-ml-sm">
-                  — {{ otherInfo.r1 }}
-                </span>
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.q11"
+                label="b. Within the fourth degree (for LGU Career Employees)?"
+                field-name="q11"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r1')"
+                :value-class="
+                  otherInfo.q11 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                "
+              />
+
+              <div v-if="otherInfo.q11 === 'YES'" class="q-mt-sm">
+                <InlineTextField
+                  v-model="otherInfo.r1"
+                  label="Details"
+                  field-name="r1"
+                  :record-id="recordId"
+                  :save-handler="updateField"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        <q-separator class="divider-soft" />
+        <q-separator />
 
         <!-- Q35 -->
         <div class="q-item-view">
           <div class="q-title">35. Administrative & Criminal Inquiries:</div>
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-6">
-              <span class="field-label"
-                >a. Have you ever been found guilty of any administrative offense?</span
-              >
-              <p class="field-value">
-                <span
-                  :class="otherInfo.q2 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-                >
-                  {{ otherInfo.q2 || '-' }}
-                </span>
-                <span v-if="otherInfo.q2 === 'YES' && otherInfo.r2" class="text-grey-7 q-ml-sm">
-                  — {{ otherInfo.r2 }}
-                </span>
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.q2"
+                label="a. Have you ever been found guilty of any administrative offense?"
+                field-name="q2"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r2')"
+                :value-class="
+                  otherInfo.q2 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                "
+              />
+              <div v-if="otherInfo.q2 === 'YES'" class="q-mt-sm">
+                <InlineTextField
+                  v-model="otherInfo.r2"
+                  label="Details"
+                  field-name="r2"
+                  :record-id="recordId"
+                  :save-handler="updateField"
+                />
+              </div>
             </div>
             <div class="col-12 col-md-6">
-              <span class="field-label">b. Have you been criminally charged before any court?</span>
-              <p class="field-value">
-                <span
-                  :class="otherInfo.q22 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-                >
-                  {{ otherInfo.q22 || '-' }}
-                </span>
-                <span v-if="otherInfo.q22 === 'YES'" class="text-grey-7 q-ml-sm">
-                  (Date: {{ otherInfo.personal_addt?.date_filed || '-' }}, Status:
-                  {{ otherInfo.r11 || '-' }})
-                </span>
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.q22"
+                label="b. Have you been criminally charged before any court?"
+                field-name="q22"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="
+                  (val, ctx) => updateQuestionWithDetails(val, ctx, 'r11')
+                "
+                :value-class="
+                  otherInfo.q22 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                "
+              />
+              <div v-if="otherInfo.q22 === 'YES'" class="q-mt-sm row q-col-gutter-sm">
+                <div class="col-12 col-sm-6">
+                  <InlineTextField
+                    v-model="otherInfo.r11"
+                    label="Status"
+                    field-name="r11"
+                    :record-id="recordId"
+                    :save-handler="updateField"
+                  />
+                </div>
+              </div>
             </div>
           </div>
         </div>
 
-        <q-separator class="divider-soft" />
+        <q-separator />
 
         <!-- Q36 -->
         <div class="q-item-view">
@@ -92,20 +116,30 @@
             or regulation?
           </div>
           <div class="q-mt-xs q-pl-md">
-            <p class="field-value">
-              <span
-                :class="otherInfo.q3 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-              >
-                {{ otherInfo.q3 || '-' }}
-              </span>
-              <span v-if="otherInfo.q3 === 'YES' && otherInfo.r3" class="text-grey-7 q-ml-sm">
-                — Details: {{ otherInfo.r3 }}
-              </span>
-            </p>
+            <InlineSelectField
+              v-model="otherInfo.q3"
+              label="Answer"
+              field-name="q3"
+              :options="YES_NO_OPTIONS"
+              :record-id="recordId"
+              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r3')"
+              :value-class="
+                otherInfo.q3 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+              "
+            />
+            <div v-if="otherInfo.q3 === 'YES'" class="q-mt-sm">
+              <InlineTextField
+                v-model="otherInfo.r3"
+                label="Details"
+                field-name="r3"
+                :record-id="recordId"
+                :save-handler="updateField"
+              />
+            </div>
           </div>
         </div>
 
-        <q-separator class="divider-soft" />
+        <q-separator />
 
         <!-- Q37 -->
         <div class="q-item-view">
@@ -114,59 +148,83 @@
             phased out, etc.)?
           </div>
           <div class="q-mt-xs q-pl-md">
-            <p class="field-value">
-              <span
-                :class="otherInfo.q4 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-              >
-                {{ otherInfo.q4 || '-' }}
-              </span>
-              <span v-if="otherInfo.q4 === 'YES' && otherInfo.r4" class="text-grey-7 q-ml-sm">
-                — Details: {{ otherInfo.r4 }}
-              </span>
-            </p>
+            <InlineSelectField
+              v-model="otherInfo.q4"
+              label="Answer"
+              field-name="q4"
+              :options="YES_NO_OPTIONS"
+              :record-id="recordId"
+              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r4')"
+              :value-class="
+                otherInfo.q4 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+              "
+            />
+            <div v-if="otherInfo.q4 === 'YES'" class="q-mt-sm">
+              <InlineTextField
+                v-model="otherInfo.r4"
+                label="Details"
+                field-name="r4"
+                :record-id="recordId"
+                :save-handler="updateField"
+              />
+            </div>
           </div>
         </div>
 
-        <q-separator class="divider-soft" />
+        <q-separator />
 
         <!-- Q38 -->
         <div class="q-item-view">
           <div class="q-title">38. Election & Campaign Inquiries:</div>
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-6">
-              <span class="field-label"
-                >a. Candidate in any national or local election in the last year?</span
-              >
-              <p class="field-value">
-                <span
-                  :class="otherInfo.q5 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-                >
-                  {{ otherInfo.q5 || '-' }}
-                </span>
-                <span v-if="otherInfo.q5 === 'YES' && otherInfo.r5" class="text-grey-7 q-ml-sm">
-                  — {{ otherInfo.r5 }}
-                </span>
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.q5"
+                label="a. Candidate in any national or local election in the last year?"
+                field-name="q5"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r5')"
+                :value-class="
+                  otherInfo.q5 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                "
+              />
+              <div v-if="otherInfo.q5 === 'YES'" class="q-mt-sm">
+                <InlineTextField
+                  v-model="otherInfo.r5"
+                  label="Details"
+                  field-name="r5"
+                  :record-id="recordId"
+                  :save-handler="updateField"
+                />
+              </div>
             </div>
             <div class="col-12 col-md-6">
-              <span class="field-label"
-                >b. Resigned to campaign for candidate within 3 months of election?</span
-              >
-              <p class="field-value">
-                <span
-                  :class="otherInfo.q6 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-                >
-                  {{ otherInfo.q6 || '-' }}
-                </span>
-                <span v-if="otherInfo.q6 === 'YES' && otherInfo.r6" class="text-grey-7 q-ml-sm">
-                  — {{ otherInfo.r6 }}
-                </span>
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.q6"
+                label="b. Resigned to campaign for candidate within 3 months of election?"
+                field-name="q6"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r6')"
+                :value-class="
+                  otherInfo.q6 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                "
+              />
+              <div v-if="otherInfo.q6 === 'YES'" class="q-mt-sm">
+                <InlineTextField
+                  v-model="otherInfo.r6"
+                  label="Details"
+                  field-name="r6"
+                  :record-id="recordId"
+                  :save-handler="updateField"
+                />
+              </div>
             </div>
           </div>
         </div>
 
-        <q-separator class="divider-soft" />
+        <q-separator />
 
         <!-- Q39 -->
         <div class="q-item-view">
@@ -175,20 +233,30 @@
             country?
           </div>
           <div class="q-mt-xs q-pl-md">
-            <p class="field-value">
-              <span
-                :class="otherInfo.q7 === 'YES' ? 'text-negative text-weight-bold' : 'text-dark'"
-              >
-                {{ otherInfo.q7 || '-' }}
-              </span>
-              <span v-if="otherInfo.q7 === 'YES' && otherInfo.r7" class="text-grey-7 q-ml-sm">
-                — Country: {{ otherInfo.r7 }}
-              </span>
-            </p>
+            <InlineSelectField
+              v-model="otherInfo.q7"
+              label="Answer"
+              field-name="q7"
+              :options="YES_NO_OPTIONS"
+              :record-id="recordId"
+              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r7')"
+              :value-class="
+                otherInfo.q7 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+              "
+            />
+            <div v-if="otherInfo.q7 === 'YES'" class="q-mt-sm">
+              <InlineTextField
+                v-model="otherInfo.r7"
+                label="Country"
+                field-name="r7"
+                :record-id="recordId"
+                :save-handler="updateField"
+              />
+            </div>
           </div>
         </div>
 
-        <q-separator class="divider-soft" />
+        <q-separator />
 
         <!-- Q40 -->
         <div class="q-item-view">
@@ -197,25 +265,138 @@
           </div>
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-4">
-              <span class="field-label">a. Indigenous Group Member?</span>
-              <p class="field-value">
-                {{ otherInfo.personal_addt?.ip || '-' }}
-                <span v-if="otherInfo.personal_addt?.ip === 'YES'" class="text-grey-7 q-ml-sm">
-                  ({{ otherInfo.personal_addt?.ipr || 'Unspecified' }})
-                </span>
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.personal_addt.ip"
+                label="a. Indigenous Group Member?"
+                field-name="personal_addt.ip"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="
+                  (val, ctx) => updateQuestionWithDetails(val, ctx, 'personal_addt.ipr')
+                "
+                :value-class="
+                  otherInfo.personal_addt?.ip === 'YES'
+                    ? 'text-positive text-weight-bold'
+                    : 'text-negative'
+                "
+              />
+              <div v-if="otherInfo.personal_addt?.ip === 'YES'" class="q-mt-sm">
+                <InlineSelectField
+                  v-model="otherInfo.personal_addt.ipr"
+                  label="Indigenous Group"
+                  field-name="personal_addt.ipr"
+                  :options="INDIGENOUS_OPTIONS"
+                  :record-id="recordId"
+                  :save-handler="updateField"
+                />
+              </div>
             </div>
+
             <div class="col-12 col-md-4">
-              <span class="field-label">b. Person with Disability (PWD)?</span>
-              <p class="field-value">
-                {{ otherInfo.personal_addt?.pwd || '-' }}
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.personal_addt.pwd"
+                label="b. Person with Disability (PWD)?"
+                field-name="personal_addt.pwd"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="updatePwdQuestion"
+                :value-class="
+                  otherInfo.personal_addt?.pwd === 'YES'
+                    ? 'text-positive text-weight-bold'
+                    : 'text-negative'
+                "
+              />
+              <div v-if="otherInfo.personal_addt?.pwd === 'YES'" class="q-mt-sm q-pl-xs">
+                <InlineFieldWrapper
+                  label="Types of Disabilities:"
+                  field-name="pwd"
+                  :record-id="recordId"
+                  :model-value="JSON.stringify(otherInfo.pwd)"
+                  :display-value="displayPwdTypes"
+                  :save-handler="savePwdGroup"
+                  @start-edit="initDraftPwd"
+                >
+                  <template #display>
+                    <div class="col q-pt-xs" v-if="selectedPwdTypesList.length">
+                      <div class="row q-col-gutter-xs items-stretch">
+                        <div
+                          v-for="(type, idx) in selectedPwdTypesList"
+                          :key="idx"
+                          class="col-12 col-sm-6 col-md-12 col-xl-6 flex items-center"
+                        >
+                          <div class="row no-wrap items-start">
+                            <span class="text-body2 text-grey-9" style="line-height: 1.2">{{
+                              type
+                            }}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                    <p v-else class="field-value col">-</p>
+                  </template>
+                  <template #edit="{ updateDraftValue, saving, handleSave, cancelEditing }">
+                    <div class="q-mt-sm">
+                      <div class="row q-col-gutter-xs items-stretch">
+                        <div
+                          v-for="field in PWD_FIELDS"
+                          :key="field.key"
+                          class="col-12 col-sm-6 col-md-12 col-xl-6"
+                        >
+                          <q-checkbox
+                            v-model="draftPwd[field.key]"
+                            true-value="1"
+                            false-value="0"
+                            :label="field.label"
+                            dense
+                            class="full-height"
+                            @update:model-value="updateDraftValue(JSON.stringify(draftPwd))"
+                          />
+                        </div>
+                        <div
+                          class="col-12 col-sm-6 col-md-12 col-xl-6 row items-center justify-end q-gutter-x-sm"
+                        >
+                          <q-btn
+                            flat
+                            round
+                            dense
+                            icon="check"
+                            size="sm"
+                            color="positive"
+                            :loading="saving"
+                            @click.stop="handleSave"
+                          />
+                          <q-btn
+                            flat
+                            round
+                            dense
+                            icon="close"
+                            size="sm"
+                            color="negative"
+                            :disable="saving"
+                            @click.stop="cancelEditing"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  </template>
+                </InlineFieldWrapper>
+              </div>
             </div>
+
             <div class="col-12 col-md-4">
-              <span class="field-label">c. Solo Parent?</span>
-              <p class="field-value">
-                {{ otherInfo.personal_addt?.solo_p || '-' }}
-              </p>
+              <InlineSelectField
+                v-model="otherInfo.personal_addt.solo_p"
+                label="c. Solo Parent?"
+                field-name="personal_addt.solo_p"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="updateField"
+                :value-class="
+                  otherInfo.personal_addt?.solo_p === 'YES'
+                    ? 'text-positive text-weight-bold'
+                    : 'text-negative'
+                "
+              />
             </div>
           </div>
         </div>
@@ -225,48 +406,123 @@
 </template>
 
 <script setup>
-defineProps({
+import { ref, computed } from 'vue'
+import InlineSelectField from '@/components/common/InlineSelectField.vue'
+import InlineTextField from '@/components/common/InlineTextField.vue'
+import InlineFieldWrapper from '@/components/common/base/InlineFieldWrapper.vue'
+import pdsService from '@/services/pdsService'
+import { YES_NO_OPTIONS, INDIGENOUS_OPTIONS } from '@/constants/pdsOptions'
+
+const props = defineProps({
+  recordId: {
+    type: [String, Number],
+    default: null,
+  },
   otherInfo: {
     type: Object,
     required: true,
   },
 })
+
+const PWD_FIELDS = [
+  { key: 'psychosocial', label: 'Psychosocial Disability' },
+  { key: 'chronic', label: 'Disability Caused by Chronic Illness' },
+  { key: 'learning', label: 'Learning Disability' },
+  { key: 'mental', label: 'Mental Disability' },
+  { key: 'visual', label: 'Visual Disability' },
+  { key: 'orthopedic', label: 'Orthopedic Disability' },
+  { key: 'communication', label: 'Communication Disability' },
+]
+
+function buildPayload(val, fieldName) {
+  if (fieldName.includes('.')) {
+    const [parent, child] = fieldName.split('.')
+    return { [parent]: { [child]: val } }
+  }
+  return { [fieldName]: val }
+}
+
+async function updateField(val, { recordId, fieldName }) {
+  if (!recordId) return
+  return await pdsService.update(recordId, buildPayload(val, fieldName))
+}
+
+async function updateQuestionWithDetails(val, { recordId, fieldName }, detailFields) {
+  if (!recordId) return
+  let payload = buildPayload(val, fieldName)
+
+  if (val === 'NO' && detailFields) {
+    const fields = Array.isArray(detailFields) ? detailFields : [detailFields]
+    fields.forEach((field) => {
+      if (field.includes('.')) {
+        const [parent, child] = field.split('.')
+        payload[parent] = payload[parent] || {}
+        payload[parent][child] = ''
+        if (props.otherInfo[parent]) props.otherInfo[parent][child] = ''
+      } else {
+        payload[field] = ''
+        props.otherInfo[field] = ''
+      }
+    })
+  }
+
+  return await pdsService.update(recordId, payload)
+}
+
+async function updatePwdQuestion(val, { recordId, fieldName }) {
+  if (!recordId) return
+  let payload = buildPayload(val, fieldName)
+
+  if (val === 'NO') {
+    payload.pwd = {}
+    if (!props.otherInfo.pwd) props.otherInfo.pwd = {}
+    
+    PWD_FIELDS.forEach((field) => {
+      payload.pwd[field.key] = '0'
+      props.otherInfo.pwd[field.key] = '0'
+    })
+  }
+
+  return await pdsService.update(recordId, payload)
+}
+
+const draftPwd = ref({})
+
+function initDraftPwd() {
+  draftPwd.value = { ...(props.otherInfo.pwd || {}) }
+}
+
+const selectedPwdTypesList = computed(() => {
+  const pwd = props.otherInfo.pwd
+  if (!pwd) return []
+  return PWD_FIELDS.filter(f => pwd[f.key] === '1').map(f => f.label)
+})
+
+const displayPwdTypes = computed(() => {
+  return selectedPwdTypesList.value.length ? selectedPwdTypesList.value.join(', ') : '-'
+})
+
+async function savePwdGroup(val, { recordId }) {
+  if (!recordId) return
+
+  const payload = {
+    pwd: { ...draftPwd.value },
+  }
+
+  const result = await pdsService.update(recordId, payload)
+
+  props.otherInfo.pwd = { ...draftPwd.value }
+
+  return result
+}
 </script>
 
 <style scoped>
-/* Section Headings */
-.section-title {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: #176b2c;
-}
-
-.divider-soft {
-  background-color: #e5e7eb;
-}
-
-.font-mono {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  letter-spacing: 0.5px;
-}
-
 .q-title {
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 600;
   color: #1f2937;
   line-height: 1.4;
-}
-
-.field-label {
-  font-size: 11px;
-  font-weight: 400;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: #64748b;
-  display: block;
-  margin-bottom: 2px;
 }
 
 .field-value {
@@ -274,27 +530,5 @@ defineProps({
   font-weight: 500;
   color: #1f2937;
   margin: 0;
-}
-
-/* Tables */
-.clean-view-table {
-  background: transparent;
-  border: 1px solid #edf2f7;
-  border-radius: 4px;
-}
-
-:deep(.clean-view-table thead tr th) {
-  background: #f8fafc;
-  color: #64748b;
-  font-weight: 600;
-  font-size: 11px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  padding: 10px 16px;
-}
-
-:deep(.clean-view-table tbody tr td) {
-  padding: 10px 16px;
-  font-size: 13.5px;
 }
 </style>

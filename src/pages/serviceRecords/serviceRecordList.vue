@@ -360,7 +360,7 @@
 
         <q-form class="service-form" @submit.prevent="saveServiceRecord">
           <div class="form-section">
-            <div class="section-title">Assignment Details</div> 
+            <div class="section-title">Assignment Details</div>
             <div class="form-grid1">
               <div class="pds-field-wrap">
                 <q-input

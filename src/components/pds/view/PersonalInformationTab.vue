@@ -6,30 +6,43 @@
         <q-icon name="badge" size="18px" color="primary" />
         <div class="section-title">Basic Information</div>
       </div>
+
       <div class="row q-col-gutter-md">
         <div class="col-12 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.surname"
-            label="SURNAME"
+            label="Surname"
             field-name="surname"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.firstname"
-            label="FIRST NAME"
+            label="First Name"
             field-name="firstname"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.middlename"
-            label="MIDDLE NAME"
+            label="Middle Name"
             field-name="middlename"
+            :record-id="recordId"
+            :save-handler="updateField"
+          />
+        </div>
+        <div
+          v-if="personalInfo.civil_status === 'MARRIED' && personalInfo.sex === 'FEMALE'"
+          class="col-12 col-md-4"
+        >
+          <InlineTextField
+            v-model="personalInfo.maidenname"
+            label="Maiden Name"
+            field-name="maidenname"
             :record-id="recordId"
             :save-handler="updateField"
           />
@@ -42,74 +55,90 @@
     <!-- Section 2: Demographic & Vital Statistics -->
     <div class="section-block q-mb-lg">
       <div class="row q-col-gutter-md">
-        <div class="col-12 col-sm-6 col-md-3">
-          <EditabledTextField
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineDateField
             v-model="personalInfo.birthdate"
-            label="DATE OF BIRTH"
+            label="Date of Birth"
             field-name="birthdate"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
-          <EditabledTextField
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineTextField
             v-model="personalInfo.birth_place"
-            label="PLACE OF BIRTH"
+            label="Place of Birth"
             field-name="birth_place"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
-          <div class="data-field">
-            <span class="field-label">SEX</span>
-            <p class="field-value">{{ personalInfo.sex || '-' }}</p>
-          </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineSelectField
+            v-model="personalInfo.sex"
+            label="Sex"
+            field-name="sex"
+            :options="SEX_OPTIONS"
+            :record-id="recordId"
+            :save-handler="updateField"
+          />
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
-          <div class="data-field">
-            <span class="field-label">CIVIL STATUS</span>
-            <p class="field-value">{{ personalInfo.civil_status || '-' }}</p>
-          </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineSelectField
+            v-model="personalInfo.civil_status"
+            label="Civil Status"
+            field-name="civil_status"
+            :options="CIVIL_STATUS_OPTIONS"
+            :record-id="recordId"
+            :save-handler="updateField"
+          />
         </div>
 
-        <div class="col-12 col-sm-6 col-md-3">
-          <div class="data-field">
-            <span class="field-label">GENDER PREFERENCE</span>
-            <p class="field-value">{{ personalInfo.personal_addt?.gender || '-' }}</p>
-          </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineSelectField
+            v-model="personalInfo.personal_addt.gender"
+            label="Gender Preference"
+            field-name="personal_addt.gender"
+            :options="GENDER_PREFERENCE_OPTIONS"
+            :record-id="recordId"
+            :save-handler="updateField"
+          />
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
-          <EditabledTextField
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineTextField
             v-model="personalInfo.heights"
             type="number"
             suffix="m"
             step="0.01"
             min="0"
-            label="HEIGHT (m)"
+            label="Height (m)"
             field-name="heights"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
-          <EditabledTextField
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineTextField
             v-model="personalInfo.weights"
             type="number"
             suffix="kg"
             step="0.1"
             min="0"
-            label="WEIGHT (kg)"
+            label="Weight (kg)"
             field-name="weights"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
-        <div class="col-12 col-sm-6 col-md-3">
-          <div class="data-field">
-            <span class="field-label">BLOOD TYPE</span>
-            <p class="field-value">{{ personalInfo.blood_type || '-' }}</p>
-          </div>
+        <div class="col-12 col-sm-6 col-md-4">
+          <InlineSelectField
+            v-model="personalInfo.blood_type"
+            label="Blood Type"
+            field-name="blood_type"
+            :options="BLOOD_TYPE_OPTIONS"
+            :record-id="recordId"
+            :save-handler="updateField"
+          />
         </div>
       </div>
     </div>
@@ -124,27 +153,30 @@
       </div>
       <div class="row q-col-gutter-md">
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.personal_addt.mobile_no"
-            label="MOBILE NO."
+            label="Mobile No."
             field-name="personal_addt.mobile_no"
+            mask="###########"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.tel_no"
-            label="TELEPHONE NUMBER"
+            label="Telephone Number"
             field-name="tel_no"
+            mask="###############"
             :record-id="recordId"
             :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-sm-12 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.personal_addt.email_add"
-            label="EMAIL ADDRESS"
+            type="email"
+            label="Email Address"
             field-name="personal_addt.email_add"
             :record-id="recordId"
             :save-handler="updateField"
@@ -163,64 +195,65 @@
       </div>
       <div class="row q-col-gutter-md">
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.gsis_no"
-            label="GSIS ID NO."
+            label="GSIS No."
             field-name="gsis_no"
+            mask="####################"
             :record-id="recordId"
             :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.pagibig_no"
-            label="PAG-IBIG ID NO."
+            label="PAG-IBIG No."
             field-name="pagibig_no"
+            mask="####################"
             :record-id="recordId"
             :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.phealth_no"
-            label="PHILHEALTH ID NO."
+            label="PhilHealth No."
             field-name="phealth_no"
+            mask="####################"
             :record-id="recordId"
             :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.sss_no"
-            label="SSS NO."
+            label="SSS No."
             field-name="sss_no"
+            mask="####################"
             :record-id="recordId"
             :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
+          <InlineTextField
             v-model="personalInfo.tin_no"
-            label="TIN NO."
+            label="TIN No."
             field-name="tin_no"
+            mask="###-###-###-#####"
             :record-id="recordId"
             :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <EditabledTextField
-            v-model="personalInfo.control_no"
-            label="AGENCY EMPLOYEE NO."
-            field-name="control_no"
-            :record-id="recordId"
-            :save-handler="updateField"
-            mono
-          />
+          <div class="data-field">
+            <span class="field-label">Agency Employee No.</span>
+            <p class="field-value font-mono">{{ personalInfo.control_no || '-' }}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -233,61 +266,31 @@
         <q-icon name="public" size="18px" color="primary" />
         <div class="section-title">Citizenship & Affiliation</div>
       </div>
+      <InlineCitizenshipField
+        :model-value="personalInfo"
+        :record-id="recordId"
+        @update:model-value="(val) => Object.assign(personalInfo, val)"
+        class="q-ml-sm"
+      />
+
       <div class="row q-col-gutter-md">
         <div class="col-12 col-md-6">
-          <div class="data-field">
-            <span class="field-label">CITIZENSHIP</span>
-            <p class="field-value">
-              {{ personalInfo.citizenship || '-' }}
-              <q-chip
-                v-if="
-                  personalInfo.citizenship === 'FILIPINO' &&
-                  personalInfo.personal_addt?.citizenship_status
-                "
-                dense
-                size="sm"
-                color="green-1"
-                text-color="primary"
-                class="q-ml-sm text-weight-medium"
-              >
-                {{
-                  personalInfo.personal_addt?.citizenship_status === 'byBirth'
-                    ? 'By Birth'
-                    : 'By Naturalization'
-                }}
-              </q-chip>
-            </p>
-          </div>
-        </div>
-        <div
-          v-if="
-            personalInfo.citizenship === 'DUAL CITIZENSHIP' ||
-            (personalInfo.citizenship === 'FILIPINO' &&
-              personalInfo.personal_addt?.citizenship_status === 'byNaturalization')
-          "
-          class="col-12 col-md-6"
-        >
-          <EditabledTextField
-            v-model="personalInfo.personal_addt.birth_country"
-            label="COUNTRY"
-            field-name="personal_addt.birth_country"
+          <InlineSelectField
+            v-model="personalInfo.religion"
+            label="Religious Sector"
+            field-name="religion"
+            :options="RELIGION_OPTIONS"
             :record-id="recordId"
             :save-handler="updateField"
           />
-        </div>
-        <div class="col-12 col-md-6">
-          <div class="data-field">
-            <span class="field-label">RELIGIOUS SECTOR</span>
-            <p class="field-value">{{ personalInfo.religion || '-' }}</p>
-          </div>
         </div>
         <div
           v-if="personalInfo.religion === 'OTHER RELIGIOUS AFFILIATIONS'"
           class="col-12 col-md-6"
         >
-          <EditabledTextField
+          <InlineTextField
             :model-value="customReligion"
-            label="SPECIFIED AFFILIATION"
+            label="Specified Affiliation"
             field-name="religion"
             :record-id="recordId"
             :save-handler="updateField"
@@ -300,10 +303,20 @@
 </template>
 
 <script setup>
-import EditabledTextField from '@/components/common/EditabledTextField.vue'
+import InlineTextField from '@/components/common/InlineTextField.vue'
+import InlineDateField from '@/components/common/InlineDateField.vue'
+import InlineSelectField from '@/components/common/InlineSelectField.vue'
+import InlineCitizenshipField from '@/components/common/InlineCitizenshipField.vue'
 import pdsService from '@/services/pdsService'
+import {
+  SEX_OPTIONS,
+  CIVIL_STATUS_OPTIONS,
+  GENDER_PREFERENCE_OPTIONS,
+  BLOOD_TYPE_OPTIONS,
+  RELIGION_OPTIONS,
+} from '@/constants/pdsOptions'
 
-defineProps({
+const props = defineProps({
   recordId: {
     type: [String, Number],
     default: null,
@@ -325,6 +338,15 @@ defineProps({
 async function updateField(val, { recordId, fieldName }) {
   if (!recordId) return
 
+  // Update local state immediately for instant UI feedback
+  if (fieldName.includes('.')) {
+    const [parent, child] = fieldName.split('.')
+    if (!props.personalInfo[parent]) props.personalInfo[parent] = {}
+    props.personalInfo[parent][child] = val
+  } else {
+    props.personalInfo[fieldName] = val
+  }
+
   let payload = {}
   if (fieldName.includes('.')) {
     const [parent, child] = fieldName.split('.')
@@ -344,7 +366,7 @@ async function updateField(val, { recordId, fieldName }) {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  color: #176b2c;
+  color: var(--q-primary);
 }
 
 .divider-soft {
@@ -365,7 +387,6 @@ async function updateField(val, { recordId, fieldName }) {
 .field-label {
   font-size: 11px;
   font-weight: 400;
-  text-transform: uppercase;
   letter-spacing: 0.5px;
   color: #64748b;
   margin-bottom: 3px;

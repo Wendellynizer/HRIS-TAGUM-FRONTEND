@@ -51,7 +51,7 @@ const routes = [
         path: 'profile',
         component: () => import('@/pages/userProfilePage.vue'),
       },
-       {
+      {
         path: 'request-status',
         component: () => import('@/pages/RequestStatusPage.vue'),
       },
