@@ -1,11 +1,6 @@
 <template>
   <div class="section-block">
-    <div class="section-header row items-center justify-between q-mb-sm">
-      <div class="row items-center q-gutter-xs">
-        <q-icon name="assignment_ind" size="18px" color="primary" />
-        <div class="pds-section-title">References</div>
-      </div>
-    </div>
+    <PDSSectionTitle title="References" icon="assignment_ind" />
 
     <q-table
       flat
@@ -144,6 +139,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import AppDialog from '@/components/common/AppDialog.vue'
 

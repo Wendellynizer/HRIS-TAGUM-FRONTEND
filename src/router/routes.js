@@ -15,6 +15,10 @@ const routes = [
         component: () => import('@/pages/pds/PersonalDataSheetPage.vue'),
       },
       {
+        path: 'pds/create',
+        component: () => import('@/pages/pds/PDSCreate.vue'),
+      },
+      {
         path: 'pds/view',
         component: () => import('@/pages/pds/PDSView.vue'),
       },

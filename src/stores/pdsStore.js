@@ -1,19 +1,19 @@
 import { defineStore, acceptHMRUpdate } from 'pinia'
 import pdsService from '@/services/pdsService'
-import { createPDS } from '@/models/pds'
+import { createBasePDS } from '@/models/pds'
 import {
   cloneRecord,
   normalizePdsRecord,
   generatePdsUpdateDiff,
-  uppercasePayload,
+  toUpperCasePayload,
 } from '@/utils/pdsHelpers'
 
 export { generatePdsUpdateDiff }
 
 export const usePdsStore = defineStore('pds', {
   state: () => ({
-    currentPds: createPDS(),
-    originalPds: null,
+    currentPds: createBasePDS(),
+    baselinePds: null, // stores the PDS fetched to track changes for updates
     loading: false,
     saving: false,
   }),
@@ -32,15 +32,8 @@ export const usePdsStore = defineStore('pds', {
 
   actions: {
     resetCurrentPds() {
-      this.currentPds = createPDS()
-      this.originalPds = null
-    },
-
-    syncName() {
-      const formatted = this.formattedName
-      if (formatted && this.currentPds) {
-        this.currentPds.name = formatted
-      }
+      this.currentPds = createBasePDS()
+      this.baselinePds = null
     },
 
     async fetchRecord(recordId) {
@@ -53,54 +46,36 @@ export const usePdsStore = defineStore('pds', {
       try {
         const response = await pdsService.get(recordId)
         const backendData = response.data?.data || response.data
+
         this.currentPds = normalizePdsRecord(backendData)
-        this.originalPds = cloneRecord(this.currentPds)
+        this.baselinePds = cloneRecord(this.currentPds)
+
         return this.currentPds
       } catch (error) {
         console.error('Failed to load PDS record:', error)
+
         throw error
       } finally {
         this.loading = false
       }
     },
 
-    async uploadPendingPhoto(recordId) {
-      const pendingPhotoFile = this.currentPds?._photoFile
-      if (!pendingPhotoFile || !recordId) return null
-
-      const photoResponse = await this.uploadPhoto(recordId, pendingPhotoFile)
-      if (this.currentPds) {
-        this.currentPds._photoFile = null
-        const photoUrl = photoResponse?.data?.data?.profile_pic
-        if (photoUrl) {
-          this.currentPds.profile_pic = photoUrl
-        }
-      }
-      return photoResponse
-    },
-
-    async createRecord(customPayload = null) {
-      this.syncName()
+    async createRecord() {
       this.saving = true
 
       try {
-        const rawData = customPayload || cloneRecord(this.currentPds)
-        if (rawData.personal_addt?.pwd !== 'YES') {
-          rawData.pwd = null
-        }
-        delete rawData.profile_pic
-        delete rawData._photoFile
+        const payload = toUpperCasePayload(this.currentPds)
 
-        const payloadToSave = uppercasePayload(rawData)
-        if (payloadToSave.spouse_occupation && !payloadToSave.occupation) {
-          payloadToSave.occupation = payloadToSave.spouse_occupation
-        }
+        delete payload.profile_pic
+        delete payload._photoFile
 
-        const response = await pdsService.create(payloadToSave)
-        const createdId = response?.data?.data?.id || response?.data?.id
+        const response = await pdsService.create(payload)
 
-        if (createdId) {
-          await this.uploadPendingPhoto(createdId)
+        // upload photo after successfult save
+        const newPdsID = response.data?.data?.id
+
+        if (newPdsID) {
+          await this.uploadPhoto(newPdsID)
         }
 
         return response
@@ -112,18 +87,21 @@ export const usePdsStore = defineStore('pds', {
       }
     },
 
-    async updateRecord(recordId, customPayload = null) {
-      const targetId = recordId || this.currentPds?.id
+    async updateRecord(id, customPayload = null) {
+      const targetId = id || this.currentPds?.id
       if (!targetId) {
         throw new Error('Record ID is required for update.')
       }
 
-      this.syncName()
       this.saving = true
 
       try {
         const updateDiff =
-          customPayload || generatePdsUpdateDiff(this.originalPds || createPDS(), this.currentPds)
+          customPayload ||
+          generatePdsUpdateDiff(this.baselinePds || createBasePDS(), this.currentPds)
+
+        delete updateDiff.profile_pic
+        delete updateDiff._photoFile
 
         const hasTextDiff = Object.keys(updateDiff).length > 0
         const hasPendingPhoto = Boolean(this.currentPds?._photoFile)
@@ -137,12 +115,15 @@ export const usePdsStore = defineStore('pds', {
           response = await pdsService.update(targetId, updateDiff)
         }
 
-        const photoResponse = await this.uploadPendingPhoto(targetId)
-        if (!response && photoResponse) {
-          response = photoResponse
+        if (hasPendingPhoto) {
+          const photoRes = await this.uploadPhoto(targetId)
+
+          if (!response && photoRes) {
+            response = photoRes
+          }
         }
 
-        this.originalPds = cloneRecord(this.currentPds)
+        this.baselinePds = cloneRecord(this.currentPds)
         return response
       } catch (error) {
         console.error('Failed to update PDS record:', error)
@@ -152,11 +133,23 @@ export const usePdsStore = defineStore('pds', {
       }
     },
 
-    async uploadPhoto(recordId, file) {
-      if (!recordId || !file) return null
+    async uploadPhoto(id) {
+      const file = this.currentPds?._photoFile
+      if (!id || !file) return null
+
       const formData = new FormData()
       formData.append('profile_pic', file)
-      return await pdsService.uploadPhoto(recordId, formData)
+
+      const photoRes = await pdsService.uploadPhoto(id, formData)
+
+      if (this.currentPds) {
+        this.currentPds._photoFile = null
+        if (photoRes?.data?.data?.profile_pic) {
+          this.currentPds.profile_pic = photoRes.data.data.profile_pic
+        }
+      }
+
+      return photoRes
     },
 
     async deleteRecord(recordId) {

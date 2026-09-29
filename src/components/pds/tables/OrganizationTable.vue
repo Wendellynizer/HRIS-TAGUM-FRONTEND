@@ -1,11 +1,6 @@
 <template>
   <div class="section-block">
-    <div class="section-header row items-center justify-between q-mb-sm">
-      <div class="row items-center q-gutter-xs">
-        <q-icon name="groups" size="18px" color="primary" />
-        <div class="pds-section-title">Membership in Association</div>
-      </div>
-    </div>
+    <PDSSectionTitle title="Membership in Association" icon="groups" />
 
     <q-table
       flat
@@ -112,6 +107,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { useQuasar } from 'quasar'
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import AppDialog from '@/components/common/AppDialog.vue'
 
@@ -181,7 +177,9 @@ async function handleSave() {
     if (isEditing.value) {
       const response = await pdsService.updateOrganization(editingId.value, payload)
       if (response.data?.success) {
-        const index = props.skillsInfo.organization.findIndex((c) => (c.id || c._key) === editingId.value)
+        const index = props.skillsInfo.organization.findIndex(
+          (c) => (c.id || c._key) === editingId.value,
+        )
         if (index !== -1) {
           Object.assign(props.skillsInfo.organization[index], response.data?.data || payload)
         }

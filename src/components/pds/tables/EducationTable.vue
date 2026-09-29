@@ -1,18 +1,13 @@
 <template>
   <!-- Educational Background Section -->
   <div class="section-block q-mb-xl">
-    <div class="section-header row items-center justify-between q-mb-sm">
-      <div class="row items-center q-gutter-xs">
-        <q-icon name="school" size="18px" color="primary" />
-        <div class="pds-section-title">Educational Background</div>
-      </div>
-    </div>
+    <PDSSectionTitle title="Educational Background" icon="school" />
 
     <q-table
       flat
       dense
       :rows="educationRowsRef"
-      :columns="educationColumns"
+      :columns="EDUCATION_COLUMNS"
       row-key="id"
       hide-pagination
       class="clean-view-table"
@@ -264,11 +259,13 @@
 <script setup>
 import { computed, ref, onMounted } from 'vue'
 import { useQuasar } from 'quasar'
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import { EDUCATION_LEVEL_OPTIONS } from '@/constants/pdsOptions'
 import { useSelectFilter } from '@/composables/useSelectFilter'
 import { useLookupStore } from '@/stores/lookupStore'
 import AppDialog from '@/components/common/AppDialog.vue'
+import { EDUCATION_COLUMNS } from '@/constants/columns'
 
 const props = defineProps({
   educationWorkInfo: {
@@ -283,53 +280,6 @@ const props = defineProps({
 
 const $q = useQuasar()
 const lookupStore = useLookupStore()
-
-// -- Education column --
-const educationColumns = [
-  { name: 'education', label: 'LEVEL', align: 'left', field: 'education' },
-  {
-    name: 'school',
-    label: 'NAME OF SCHOOL',
-    align: 'left',
-    field: 'school',
-    style: 'min-width: 200px; max-width: 200px; white-space: normal;',
-    headerStyle: 'min-width: 200px; max-width: 200px; white-space: normal;',
-  },
-  {
-    name: 'degree',
-    label: 'BASIC EDUCATION / DEGREE / COURSE',
-    align: 'left',
-    field: 'degree',
-    style: 'min-width: 200px; max-width: 200px; white-space: normal;',
-    headerStyle: 'min-width: 200px; max-width: 200px; white-space: normal;',
-  },
-  { name: 'date_from', label: 'FROM', align: 'left', field: 'date_from' },
-  { name: 'date_to', label: 'TO', align: 'left', field: 'date_to' },
-  {
-    name: 'num_units',
-    label: 'HIGHEST LEVEL / UNITS EARNED',
-    align: 'right',
-    field: 'num_units',
-    style: 'min-width: 80px; max-width: 80px; white-space: normal;',
-    headerStyle: 'min-width: 100px; max-width: 100px; white-space: normal;',
-  },
-  {
-    name: 'year_graduated',
-    label: 'YEAR GRADUATED',
-    align: 'right',
-    field: 'date_to',
-    editable: false,
-  },
-  {
-    name: 'honors',
-    label: 'SCHOLARSHIP/ACADEMIC HONORS RECEIVED',
-    align: 'left',
-    field: 'honors',
-    style: 'min-width: 150px; max-width: 150px; white-space: normal;',
-    headerStyle: 'min-width: 150px; max-width: 150px; white-space: normal;',
-  },
-  { name: 'actions', label: '', align: 'right', style: 'width: 60px' },
-]
 
 const rawEducationOptions = ref([])
 

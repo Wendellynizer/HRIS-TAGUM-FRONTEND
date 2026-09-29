@@ -4,7 +4,7 @@
 
     <CivilServiceTable :educationWorkInfo="educationWorkInfo" :recordId="recordId" />
 
-    <q-separator class="q-my-lg divider-soft" />
+    <q-separator class="q-my-lg" />
 
     <WorkExperienceTable :educationWorkInfo="educationWorkInfo" :recordId="recordId" />
   </div>
@@ -28,18 +28,6 @@ defineProps({
 </script>
 
 <style scoped>
-:deep(.section-title) {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--q-primary);
-}
-
-:deep(.divider-soft) {
-  background-color: #e5e7eb;
-}
-
 :deep(.font-mono) {
   font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
   letter-spacing: 0.5px;

@@ -1,5 +1,6 @@
 <template>
   <q-table
+    wrap-cells
     flat
     dense
     :rows="rows"

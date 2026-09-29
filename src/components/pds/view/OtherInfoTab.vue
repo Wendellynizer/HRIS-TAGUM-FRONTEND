@@ -85,9 +85,7 @@
                 field-name="q22"
                 :options="YES_NO_OPTIONS"
                 :record-id="recordId"
-                :save-handler="
-                  (val, ctx) => updateQuestionWithDetails(val, ctx, 'r11')
-                "
+                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r11')"
                 :value-class="
                   otherInfo.q22 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
                 "
@@ -476,7 +474,7 @@ async function updatePwdQuestion(val, { recordId, fieldName }) {
   if (val === 'NO') {
     payload.pwd = {}
     if (!props.otherInfo.pwd) props.otherInfo.pwd = {}
-    
+
     PWD_FIELDS.forEach((field) => {
       payload.pwd[field.key] = '0'
       props.otherInfo.pwd[field.key] = '0'
@@ -495,7 +493,7 @@ function initDraftPwd() {
 const selectedPwdTypesList = computed(() => {
   const pwd = props.otherInfo.pwd
   if (!pwd) return []
-  return PWD_FIELDS.filter(f => pwd[f.key] === '1').map(f => f.label)
+  return PWD_FIELDS.filter((f) => pwd[f.key] === '1').map((f) => f.label)
 })
 
 const displayPwdTypes = computed(() => {

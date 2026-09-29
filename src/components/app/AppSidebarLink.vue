@@ -3,7 +3,7 @@
     clickable
     v-ripple
     :to="item.to"
-    exact
+    :active="isActive"
     active-class="sidebar-item-active"
     class="sidebar-item"
   >
@@ -18,12 +18,22 @@
 </template>
 
 <script setup>
-defineProps({
+import { computed } from 'vue'
+import { useRoute } from 'vue-router'
+
+const props = defineProps({
   item: {
-    icon: String,
-    label: String,
-    to: String,
+    type: Object,
+    required: true,
   },
+})
+
+const route = useRoute()
+const isActive = computed(() => {
+  if (props.item.to === '/') {
+    return route.path === '/'
+  }
+  return route.path.startsWith(props.item.to)
 })
 </script>
 
@@ -31,7 +41,7 @@ defineProps({
 .sidebar-item {
   min-height: 36px;
   margin: 3px 10px;
-  border-radius: 8px;
+  border-radius: 4px;
   color: #5f6b63;
   transition:
     background 0.2s ease,
@@ -39,7 +49,7 @@ defineProps({
 }
 
 .sidebar-item:hover {
-  background: #f2f8f3;
+  background: #eaeff6;
   color: #1976d2;
 }
 

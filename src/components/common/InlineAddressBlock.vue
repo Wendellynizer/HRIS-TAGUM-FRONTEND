@@ -7,12 +7,11 @@
       @click="startEdit"
     >
       <!-- Residential Address -->
-      <div class="row items-center q-mb-sm justify-between">
-        <div class="text-subtitle2 text-weight-bold text-uppercase text-primary">
-          <q-icon name="home" size="18px" class="q-mr-xs" /> Residential Address
-        </div>
-        <q-btn flat round dense icon="edit" size="sm" color="grey-7" class="edit-hover-btn" />
-      </div>
+      <PDSSectionTitle title="Residential Address" icon="home">
+        <template #actions>
+          <q-btn flat round dense icon="edit" size="sm" color="grey-7" class="edit-hover-btn" />
+        </template>
+      </PDSSectionTitle>
 
       <div class="row q-col-gutter-md q-mb-md">
         <div class="col-12 col-md-4">
@@ -68,11 +67,7 @@
       <q-separator class="q-my-md divider-soft" />
 
       <!-- Permanent Address -->
-      <div class="row items-center q-mb-sm">
-        <div class="text-subtitle2 text-weight-bold text-uppercase text-primary">
-          <q-icon name="location_city" size="18px" class="q-mr-xs" /> Permanent Address
-        </div>
-      </div>
+      <PDSSectionTitle title="Permanent Address" icon="location_city" />
 
       <div class="row q-col-gutter-md">
         <div class="col-12 col-md-4">
@@ -130,11 +125,7 @@
     <div v-else class="q-pa-sm q-mb-md">
       <q-form @submit="save">
         <!-- Residential Address Edit -->
-        <div class="row items-center q-mb-sm justify-between">
-          <div class="text-subtitle2 text-weight-bold text-uppercase text-primary">
-            <q-icon name="home" size="18px" class="q-mr-xs" /> Residential Address
-          </div>
-        </div>
+        <PDSSectionTitle title="Residential Address" icon="home" />
 
         <div class="row q-col-gutter-sm q-mb-md">
           <div class="col-12 col-md-4">
@@ -292,19 +283,18 @@
         <q-separator class="q-my-md divider-soft" />
 
         <!-- Permanent Address Edit -->
-        <div class="row items-center q-mb-sm justify-between">
-          <div class="text-subtitle2 text-weight-bold text-uppercase text-primary">
-            <q-icon name="location_city" size="18px" class="q-mr-xs" /> Permanent Address
-          </div>
-          <q-checkbox
-            v-model="sameAsResidential"
-            label="Same as Residential Address"
-            dense
-            size="sm"
-            @update:model-value="copyResidential"
-            class="text-caption text-weight-medium q-ml-auto"
-          />
-        </div>
+        <PDSSectionTitle title="Permanent Address" icon="location_city">
+          <template #actions>
+            <q-checkbox
+              v-model="sameAsResidential"
+              label="Same as Residential Address"
+              dense
+              size="sm"
+              @update:model-value="copyResidential"
+              class="text-caption text-weight-medium q-ml-auto"
+            />
+          </template>
+        </PDSSectionTitle>
 
         <div class="row q-col-gutter-sm q-mb-md">
           <div class="col-12 col-md-4">
@@ -495,6 +485,7 @@
 <script setup>
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { useQuasar } from 'quasar'
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import { useLookupStore } from '@/stores/lookupStore'
 import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'

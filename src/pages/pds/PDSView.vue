@@ -117,10 +117,10 @@
           <q-tab name="personalInfo" icon="account_circle" label="Personal Information" />
           <q-tab name="address" icon="home" label="Address Information" />
           <q-tab name="family" icon="diversity_3" label="Family Background" />
-          <q-tab name="education" icon="school" label="Education and Work" />
+          <q-tab name="education" icon="school" label="Education, Eligibility, and Work" />
           <q-tab name="voluntary" icon="volunteer_activism" label="Voluntary and Training" />
-          <q-tab name="skills" icon="psychology" label="Skills and Talents" />
-          <q-tab name="otherInformation" icon="info" label="Other Information" />
+          <q-tab name="skills" icon="info" label="Other Information I" />
+          <q-tab name="otherInformation" icon="info" label="Other Information II" />
           <q-tab name="reference" icon="assignment_ind" label="References" />
         </q-tabs>
       </div>
@@ -135,7 +135,7 @@
           v-else
           v-model="currentTab"
           vertical
-          transition-prev="jump-up"
+          transition-prev="jump-down"
           transition-next="jump-up"
           animated
           class="bg-transparent"
@@ -204,7 +204,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
 import { useLookupStore } from '@/stores/lookupStore'
-import { createPDS } from '@/models/pds'
+import { createBasePDS } from '@/models/pds'
 import { RELIGION_OPTIONS } from '@/constants/pdsOptions'
 import pdsService from '@/services/pdsService'
 
@@ -238,7 +238,7 @@ const fileInput = ref(null)
 
 const recordId = computed(() => props.id || route.params.id || route.query.id)
 
-const personalInfo = computed(() => pdsStore.currentPds || createPDS())
+const personalInfo = computed(() => pdsStore.currentPds || createBasePDS())
 const loading = computed(() => pdsStore.loading)
 
 const formattedName = computed(() => {
@@ -422,14 +422,6 @@ function goBack() {
 }
 
 /* Section Headings */
-.section-title {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--q-primary);
-}
-
 .divider-soft {
   background-color: #e5e7eb;
 }

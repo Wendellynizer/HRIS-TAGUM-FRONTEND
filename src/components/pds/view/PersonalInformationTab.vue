@@ -2,10 +2,7 @@
   <div class="personal-info-tab">
     <!-- Section 1: Basic Identity -->
     <div class="section-block q-mb-lg">
-      <div class="section-header row items-center q-gutter-xs q-mb-sm">
-        <q-icon name="badge" size="18px" color="primary" />
-        <div class="section-title">Basic Information</div>
-      </div>
+      <PDSSectionTitle title="Basic Information" icon="badge" />
 
       <div class="row q-col-gutter-md">
         <div class="col-12 col-md-4">
@@ -147,10 +144,7 @@
 
     <!-- Section 3: Contact Details -->
     <div class="section-block q-mb-lg">
-      <div class="section-header row items-center q-gutter-xs q-mb-sm">
-        <q-icon name="contacts" size="18px" color="primary" />
-        <div class="section-title">Contact</div>
-      </div>
+      <PDSSectionTitle title="Contact" icon="contacts" />
       <div class="row q-col-gutter-md">
         <div class="col-12 col-sm-6 col-md-4">
           <InlineTextField
@@ -189,10 +183,7 @@
 
     <!-- Section 4: Government IDs -->
     <div class="section-block q-mb-lg">
-      <div class="section-header row items-center q-gutter-xs q-mb-sm">
-        <q-icon name="account_balance" size="18px" color="primary" />
-        <div class="section-title">Government ID</div>
-      </div>
+      <PDSSectionTitle title="Government ID" icon="account_balance" />
       <div class="row q-col-gutter-md">
         <div class="col-12 col-sm-6 col-md-4">
           <InlineTextField
@@ -262,10 +253,7 @@
 
     <!-- Section 5: Citizenship & Religion -->
     <div class="section-block">
-      <div class="section-header row items-center q-gutter-xs q-mb-sm">
-        <q-icon name="public" size="18px" color="primary" />
-        <div class="section-title">Citizenship & Affiliation</div>
-      </div>
+      <PDSSectionTitle title="Citizenship & Affiliation" icon="public" />
       <InlineCitizenshipField
         :model-value="personalInfo"
         :record-id="recordId"
@@ -303,6 +291,7 @@
 </template>
 
 <script setup>
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import InlineTextField from '@/components/common/InlineTextField.vue'
 import InlineDateField from '@/components/common/InlineDateField.vue'
 import InlineSelectField from '@/components/common/InlineSelectField.vue'
@@ -360,15 +349,6 @@ async function updateField(val, { recordId, fieldName }) {
 </script>
 
 <style scoped>
-/* Section Headings */
-.section-title {
-  font-size: 13px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  color: var(--q-primary);
-}
-
 .divider-soft {
   background-color: #e5e7eb;
 }

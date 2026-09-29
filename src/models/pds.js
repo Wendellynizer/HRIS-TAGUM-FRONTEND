@@ -1,4 +1,4 @@
-export const createPDS = () => ({
+export const createBasePDS = () => ({
   id: null,
   control_no: '',
   surname: '',
@@ -48,7 +48,7 @@ export const createPDS = () => ({
   issued_at: '',
   issued_on: '',
   date_accomplished: '',
-  profile_pic: '',
+  // profile_pic: '', // in separate endpoint
   personal_addt: {
     email_add: '',
     mobile_no: '',
@@ -113,7 +113,7 @@ export const createPDS = () => ({
   trainings: [],
 })
 
-/*
+/* payload for arrays
 children: [
   {
     child_name: '',

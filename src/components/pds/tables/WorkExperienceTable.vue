@@ -1,11 +1,6 @@
 <template>
   <div class="section-block">
-    <div class="section-header row items-center justify-between q-mb-sm">
-      <div class="row items-center q-gutter-xs">
-        <q-icon name="work" size="18px" color="primary" />
-        <div class="pds-section-title">Work Experience</div>
-      </div>
-    </div>
+    <PDSSectionTitle title="Work Experience" icon="work" />
 
     <q-table
       flat
@@ -267,6 +262,7 @@
 <script setup>
 import { computed, ref } from 'vue'
 import { date, useQuasar } from 'quasar'
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import AppDialog from '@/components/common/AppDialog.vue'
 
@@ -429,12 +425,16 @@ async function handleDelete(row) {
       if (row.id && props.recordId) {
         const res = await pdsService.deleteWorkExperience(row.id)
         if (res.data?.success) {
-          const index = props.educationWorkInfo.experience.findIndex((e) => (e.id || e._key) === (row.id || row._key))
+          const index = props.educationWorkInfo.experience.findIndex(
+            (e) => (e.id || e._key) === (row.id || row._key),
+          )
           if (index !== -1) props.educationWorkInfo.experience.splice(index, 1)
           $q.notify({ type: 'positive', message: 'Record deleted.' })
         }
       } else {
-        const index = props.educationWorkInfo.experience.findIndex((e) => (e.id || e._key) === (row.id || row._key))
+        const index = props.educationWorkInfo.experience.findIndex(
+          (e) => (e.id || e._key) === (row.id || row._key),
+        )
         if (index !== -1) props.educationWorkInfo.experience.splice(index, 1)
         $q.notify({ type: 'positive', message: 'Record removed.' })
       }

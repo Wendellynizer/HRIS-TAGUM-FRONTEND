@@ -1,11 +1,6 @@
 <template>
   <div class="section-block q-mb-xl">
-    <div class="section-header row items-center justify-between q-mb-sm">
-      <div class="row items-center q-gutter-xs">
-        <q-icon name="verified_user" size="18px" color="primary" />
-        <div class="pds-section-title">Civil Service Eligibility</div>
-      </div>
-    </div>
+    <PDSSectionTitle title="Civil Service Eligibility" icon="verified_user" />
 
     <q-table
       flat
@@ -214,6 +209,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { date, useQuasar } from 'quasar'
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import AppDialog from '@/components/common/AppDialog.vue'
 import { useSelectFilter } from '@/composables/useSelectFilter'

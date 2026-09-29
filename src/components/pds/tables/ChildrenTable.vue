@@ -1,17 +1,12 @@
 <template>
   <div class="section-block">
-    <div class="section-header row items-center justify-between q-mb-sm">
-      <div class="row items-center q-gutter-xs">
-        <q-icon name="child_care" size="18px" color="primary" />
-        <div class="pds-section-title">Children</div>
-      </div>
-    </div>
+    <PDSSectionTitle title="Children" icon="child_care" />
 
     <q-table
       flat
       dense
       :rows="children"
-      :columns="childColumns"
+      :columns="CHILDREN_COLUMNS"
       row-key="id"
       hide-pagination
       class="clean-view-table"
@@ -130,8 +125,10 @@
 <script setup>
 import { ref } from 'vue'
 import { useQuasar, date } from 'quasar'
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import AppDialog from '@/components/common/AppDialog.vue'
+import { CHILDREN_COLUMNS } from '@/constants/columns'
 
 const props = defineProps({
   children: {
@@ -146,26 +143,6 @@ const props = defineProps({
 
 const emit = defineEmits(['update:children'])
 const $q = useQuasar()
-
-const childColumns = [
-  {
-    name: 'child_name',
-    label: 'NAME OF CHILD',
-    align: 'left',
-    field: 'child_name',
-    style: 'width: 50%',
-    validate: (val) => !!val && val.trim().length > 0,
-  },
-  {
-    name: 'birthdate',
-    label: 'DATE OF BIRTH',
-    align: 'left',
-    field: 'birthdate',
-    style: 'width: 50%',
-    validate: (val) => !!val && val.trim().length > 0,
-  },
-  { name: 'actions', label: '', align: 'right', style: 'width: 60px' },
-]
 
 const isAddChildDialogOpen = ref(false)
 const isEditingChild = ref(false)

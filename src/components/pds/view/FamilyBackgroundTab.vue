@@ -2,10 +2,7 @@
   <div class="family-background-tab">
     <!-- Spouse Information -->
     <div class="section-block q-mb-lg">
-      <div class="section-header row items-center q-gutter-xs q-mb-sm">
-        <q-icon name="favorite" size="18px" color="primary" />
-        <div class="pds-section-title">Spouse Information</div>
-      </div>
+      <PDSSectionTitle title="Spouse Information" icon="favorite" />
 
       <div class="row q-col-gutter-md">
         <div class="col-12 col-md-4">
@@ -84,10 +81,7 @@
 
     <!-- Parents Information -->
     <div class="section-block q-mb-lg">
-      <div class="section-header row items-center q-gutter-xs q-mb-sm">
-        <q-icon name="diversity_1" size="18px" color="primary" />
-        <div class="pds-section-title">Parents Information</div>
-      </div>
+      <PDSSectionTitle title="Parents Information" icon="diversity_1" />
 
       <!-- Father -->
       <div class="row q-col-gutter-md q-mb-md">
@@ -163,6 +157,7 @@
 </template>
 
 <script setup>
+import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import InlineTextField from '@/components/common/InlineTextField.vue'
 import pdsService from '@/services/pdsService'
 import ChildrenTable from '@/components/pds/tables/ChildrenTable.vue'

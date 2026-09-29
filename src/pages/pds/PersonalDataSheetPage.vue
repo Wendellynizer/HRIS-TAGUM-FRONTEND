@@ -14,7 +14,7 @@
           label="New Record"
           class="create-btn"
           size="sm"
-          @click="openCreateDialog"
+          @click="goToCreatePage"
         />
       </div>
     </div>
@@ -165,23 +165,14 @@
         </q-table>
       </q-card-section>
     </q-card>
-
-    <!-- PDS Multi-Step Form Modal -->
-    <PDSForm
-      v-model="pdsModalOpen"
-      :record-id="selectedPdsId"
-      :initial-mode="pdsModalMode"
-      @save="fetchRecords"
-    />
   </div>
 </template>
 
 <script setup>
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import pdsService from '@/services/pdsService'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
-import PDSForm from '@/pages/pds/PDSForm.vue'
 import { PDS_LIST_COLUMNS } from '@/constants/columns'
 import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
 import { getInitials } from '@/utils/stringUtils'
@@ -200,9 +191,6 @@ const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRo
   })
 
 // Modal & Dialog States
-const pdsModalOpen = ref(false)
-const pdsModalMode = ref('create')
-const selectedPdsId = ref(null)
 
 function getStatusColor(status) {
   switch (status) {
@@ -223,17 +211,9 @@ function viewRecord(row) {
   router.push(`/pds/${row.id}`)
 }
 
-function openCreateDialog() {
-  selectedPdsId.value = null
-  pdsModalMode.value = 'create'
-  pdsModalOpen.value = true
+function goToCreatePage() {
+  router.push('/pds/create')
 }
-
-// function editRecord(row) {
-//   selectedPdsId.value = row.id
-//   pdsModalMode.value = 'edit'
-//   pdsModalOpen.value = true
-// }
 
 onMounted(async () => {
   await lookupStore.fetchRegions()
@@ -250,10 +230,6 @@ onMounted(async () => {
   font-weight: 600;
   padding: 8px 16px;
 }
-
-/* .search-input :deep(.q-field__control) {
-  
-} */
 
 .rows-per-page-select {
   width: 80px;
@@ -309,7 +285,6 @@ onMounted(async () => {
   align-items: center;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #f0fdf4;
   border: 1px solid #dcfce7;
 }
 
@@ -318,8 +293,6 @@ onMounted(async () => {
 }
 
 .employee-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
   font-weight: 700;
   font-size: 13px;
   border: 1px solid #d5ead9;
