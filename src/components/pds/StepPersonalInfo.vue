@@ -171,6 +171,7 @@
             <q-input
               v-model="modelValue.tel_no"
               label="Telephone Number"
+              mask="###############"
               outlined
               dense
               :readonly="readonly"
@@ -181,6 +182,7 @@
             <q-input
               v-model="modelValue.personal_addt.mobile_no"
               label="Cellphone Number"
+              mask="###########"
               outlined
               dense
               :readonly="readonly"
@@ -215,6 +217,7 @@
             <q-input
               v-model="modelValue.gsis_no"
               label="GSIS ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -225,6 +228,7 @@
             <q-input
               v-model="modelValue.pagibig_no"
               label="PAGIBIG ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -235,6 +239,7 @@
             <q-input
               v-model="modelValue.phealth_no"
               label="PHILHEALTH ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -249,6 +254,7 @@
             <q-input
               v-model="modelValue.sss_no"
               label="SSS NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -260,6 +266,7 @@
             <q-input
               v-model="modelValue.tin_no"
               label="TIN NO."
+              mask="###-###-###-#####"
               outlined
               dense
               :readonly="readonly"

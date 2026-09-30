@@ -75,16 +75,16 @@ export default defineConfig((/* ctx */) => {
       vueDevtools: false,
       // https: true,
       open: true, // opens browser window automatically
-      proxy: {
-        '/api': {
-          target: 'http://127.0.0.1:9001',
-          changeOrigin: true,
-        },
-        '/sanctum': {
-          target: 'http://127.0.0.1:9001',
-          changeOrigin: true,
-        },
-      },
+      // proxy: {
+      //   '/api': {
+      //     target: 'http://127.0.0.1:9001',
+      //     changeOrigin: true,
+      //   },
+      //   '/sanctum': {
+      //     target: 'http://127.0.0.1:9001',
+      //     changeOrigin: true,
+      //   },
+      // },
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework

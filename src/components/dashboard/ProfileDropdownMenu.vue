@@ -1,15 +1,15 @@
 <template>
   <q-menu :anchor="anchor" :self="self" :offset="offset" transition-duration="100">
-    <q-list class="user-menu" style="min-width: 180px">
+    <q-list class="user-menu" style="min-width: 180px" dense>
       <div class="q-pa-sm row items-center">
         <q-avatar class="user-avatar">
           <img v-if="photo" :src="photo" :alt="fullName" />
-          <span v-else>{{ userInitials }}</span>
+          <span v-else class="text-primary">{{ userInitials }}</span>
         </q-avatar>
 
         <div class="menu-name-container q-ml-md">
           <p class="name q-mb-none">{{ fullName }}</p>
-          <p class="q-mb-none text-grey-6">{{ role }}</p>
+          <p class="q-mb-none text-grey-6 text-caption">{{ role }}</p>
         </div>
       </div>
 
@@ -20,7 +20,7 @@
           <q-icon name="person" />
         </q-item-section>
 
-        <q-item-section>Profile</q-item-section>
+        <q-item-section>View Profile</q-item-section>
       </q-item>
 
       <q-separator />
@@ -78,8 +78,6 @@ async function logout() {
 
 <style scoped>
 .user-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
   font-size: 38px;
   font-weight: 700;
   border: 1px solid #d5ead9;
@@ -90,6 +88,10 @@ async function logout() {
   height: 100%;
   object-fit: cover;
   object-position: center;
+}
+
+.menu-name-container {
+  line-height: 16px;
 }
 
 .name {

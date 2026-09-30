@@ -13,9 +13,9 @@
       <q-space />
 
       <q-btn flat round class="avatar-btn">
-        <q-avatar size="38px" class="user-avatar">
+        <q-avatar size="38px" class="user-avatar bg-white">
           <img v-if="photo" :src="photo" :alt="`${firstname} ${lastname}`" />
-          <span v-else>{{ userInitials }}</span>
+          <span v-else class="text-primary">{{ userInitials }}</span>
         </q-avatar>
 
         <ProfileDropdownMenu />
@@ -56,8 +56,6 @@ const userInitials = computed(() => {
 }
 
 .user-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
   font-size: 14px;
   font-weight: 700;
   border: 1px solid #d5ead9;

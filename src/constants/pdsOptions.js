@@ -35,10 +35,9 @@ export const YES_NO_OPTIONS = Object.freeze(['YES', 'NO'])
 export const EDUCATION_LEVEL_OPTIONS = Object.freeze([
   'ELEMENTARY',
   'SECONDARY',
-  'VOCATIONAL',
+  'VOCATIONAL/TRADE COURSE',
   'COLLEGE',
   'GRADUATE STUDIES',
-  'DOCTORATE',
 ])
 
 export const INDIGENOUS_OPTIONS = Object.freeze([
