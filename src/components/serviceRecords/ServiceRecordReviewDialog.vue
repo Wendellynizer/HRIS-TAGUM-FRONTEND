@@ -44,21 +44,6 @@
           <div class="text-body2">{{ request.remarks }}</div>
         </div>
 
-        <!-- EDIT: diff panel, same look as ServiceRecordsList pending-changes-panel -->
-        <!-- <div v-if="request?.type === 'edit'" class="pending-changes-panel q-mx-md q-mt-md">
-          <div class="text-subtitle2 text-weight-bold">Changed data</div>
-          <div v-if="diffRows.length === 0" class="text-body2 text-grey-7 q-mt-xs">
-            No field differences found.
-          </div>
-          <div v-for="row in diffRows" :key="row.key" class="pending-change-row">
-            <div class="text-caption text-weight-bold text-grey-8">{{ row.label }}</div>
-            <div class="row items-center q-gutter-sm">
-              <span class="col text-negative">Was: {{ row.before }}</span>
-              <q-icon name="arrow_forward" size="16px" color="grey-6" />
-              <span class="col text-positive text-weight-bold">Changed to: {{ row.after }}</span>
-            </div>
-          </div>
-        </div> -->
 
         <div v-else class="q-mx-md q-mt-md">
           <div

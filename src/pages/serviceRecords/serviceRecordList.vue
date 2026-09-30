@@ -9,6 +9,7 @@
       </div>
       <div class="row q-gutter-sm">
         <q-btn
+          v-if="canPrint"
           unelevated
           color="secondary"
           icon="picture_as_pdf"
@@ -19,6 +20,7 @@
           <q-tooltip>Review Pdf to export</q-tooltip>
         </q-btn>
         <q-btn
+          v-if="canAdd"
           unelevated
           color="primary"
           icon="add"
@@ -123,15 +125,6 @@
           class="pds-table"
           :no-data-label="error || 'No service records found'"
         >
-          <!-- <template #body-cell-charges="props">
-            <q-td :props="props">
-              <div :class="['control-badge', pendingBadgeClass(props.row)]">
-                <q-icon name="receipt_long" size="14px" class="q-mr-xs text-primary" />
-                <span class="text-weight-bold text-dark">{{ props.value || 'No charges' }}</span>
-              </div>
-            </q-td>
-          </template> -->
-
           <template #body-cell-charges="props">
             <q-td :props="props">
               <div :class="['control-badge', pendingBadgeClass(props.row)]">
@@ -199,6 +192,7 @@
                   <q-tooltip>View Service Record</q-tooltip>
                 </q-btn>
                 <q-btn
+                  v-if="canEdit"
                   flat
                   round
                   dense
@@ -216,6 +210,7 @@
                   </q-tooltip>
                 </q-btn>
                 <q-btn
+                  v-if="canDelete"
                   flat
                   round
                   dense
@@ -306,18 +301,6 @@
         </div>
 
         <div class="row items-center q-gutter-sm no-wrap">
-          <!-- <q-btn
-            v-if="isView"
-            unelevated
-            outline
-            color="white"
-            icon="edit"
-            label="Edit"
-            class="action-btn"
-            size="sm"
-            :disable="serviceRecordsStore.hasPendingEdit(selectedServiceId)"
-            @click="serviceModalMode = 'edit'"
-          /> -->
           <q-btn flat round dense icon="close" color="white" @click="closeServiceModal" />
         </div>
       </q-card-section>
@@ -343,26 +326,14 @@
           >
         </div>
 
-        <div
-          v-if="!isFormEditable && pendingDiffRows.length > 0"
-          class="pending-changes-panel q-mx-md q-mt-md"
-        >
-          <div class="text-subtitle2 text-weight-bold">Changed data</div>
-          <div v-for="row in pendingDiffRows" :key="row.key" class="pending-change-row">
-            <div class="text-caption text-weight-bold text-grey-8">{{ row.label }}</div>
-            <div class="row items-center q-gutter-sm">
-              <span class="col text-negative">Was: {{ row.before }}</span>
-              <q-icon name="arrow_forward" size="16px" color="grey-6" />
-              <span class="col text-positive text-weight-bold">Changed to: {{ row.after }}</span>
-            </div>
-          </div>
-        </div>
-
         <q-form class="service-form" @submit.prevent="saveServiceRecord">
           <div class="form-section">
-            <div class="section-title">Assignment Details</div> 
+            <div class="section-title">Assignment Details</div>
             <div class="form-grid1">
               <div class="pds-field-wrap">
+                <span v-if="isFieldPending('from_date')" class="pds-field-was"
+                  >Was: {{ previousValueFor('from_date') }}</span
+                >
                 <q-input
                   v-model="serviceForm.from_date"
                   outlined
@@ -372,11 +343,7 @@
                   class="pds-field"
                   :class="{ 'pds-field-pending': isFieldPending('from_date') }"
                   :readonly="!isFormEditable"
-                >
-                  <span v-if="isFieldPending('from_date')" class="pds-field-was"
-                    >Was: {{ previousValueFor('from_date') }}</span
-                  >
-                </q-input>
+                />
               </div>
               <div class="pds-field-wrap">
                 <span v-if="isFieldPending('to_date')" class="pds-field-was"
@@ -604,8 +571,8 @@
               </div>
 
               <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('salary_schedule')" class="pds-field-was"
-                  >Was: {{ previousValueFor('salary_schedule') }}</span
+                <span v-if="isFieldPending('daily_rate')" class="pds-field-was"
+                  >Was: {{ previousValueFor('daily_rate') }}</span
                 >
                 <q-input
                   v-model.number="serviceForm.daily_rate"
@@ -857,6 +824,11 @@ const activityLogsStore = useActivityLogsStore()
 const serviceRecordsStore = useServiceRecordsStore()
 const { isSuperadmin } = storeToRefs(authStore)
 
+const canAdd = computed(() => authStore.can('servicerecords', 'add'))
+const canEdit = computed(() => authStore.can('servicerecords', 'edit'))
+const canDelete = computed(() => authStore.can('servicerecords', 'delete'))
+const canPrint = computed(() => authStore.can('servicerecords', 'print'))
+
 const {
   employee,
   recordColumns,
@@ -866,7 +838,7 @@ const {
   serviceSearchQuery,
   pendingCreates,
 } = storeToRefs(serviceRecordsStore)
-//add this after the approve side from the superadmin is done = updateService
+
 const { fetchServices, fetchServiceById } = serviceRecordsStore
 
 const serviceModalOpen = ref(false)
@@ -888,6 +860,8 @@ const comboInputs = reactive({
   designation: '',
   division: '',
   section: '',
+  salary_grade: '',
+  step: '',
 })
 const filters = reactive({
   dateRange: { from: '', to: '' },
@@ -933,14 +907,9 @@ const pendingStatusOptions = [
 
 const serviceForm = reactive(createEmptyServiceForm())
 const exportPreviewOpen = ref(false)
-// const activePendingEdit = computed(() =>
-//   serviceRecordsStore.getPendingEditByServiceId(selectedServiceId.value),
-// )
-// const exportSettings = reactive(createDefaultExportSettings())
 
 const isCreate = computed(() => serviceModalMode.value === 'create')
 const isEdit = computed(() => serviceModalMode.value === 'edit')
-// const isView = computed(() => serviceModalMode.value === 'view')
 const isFormEditable = computed(() => isCreate.value || isEdit.value)
 
 const branchOptions = computed(() => serviceRecordsStore.lookups.branches.map((b) => b.description))
@@ -959,7 +928,11 @@ const statusFilterOptions = computed(() =>
   })),
 )
 const salaryGradeOptions = computed(() => [
-  ...new Set(serviceRecordsStore.lookups.salarySchedules.map((s) => s.grade)),
+  ...new Set(
+    serviceRecordsStore.lookups.salarySchedules
+      .filter((s) => scheduleMatchesStatus(s.status, serviceForm.status))
+      .map((s) => s.grade),
+  ),
 ])
 const stepOptions = computed(() => [
   ...new Set(
@@ -982,29 +955,6 @@ const divisionOptions = computed(() =>
 const sectionOptions = computed(() =>
   serviceRecordsStore.lookups.sections.map((s) => s.description),
 )
-
-// const filteredServiceRows = computed(() => {
-//   const query = (serviceSearchQuery.value || '').toLowerCase().trim()
-
-//   return allServiceRows.value.filter((row) => {
-//     const serviceRow = row || {}
-//     const rowFromDate = normalizeDate(serviceValue(serviceRow, ['from_date', 'FromDate']))
-//     const rowToDate = normalizeDate(serviceValue(serviceRow, ['to_date', 'ToDate'])) || rowFromDate
-//     const rowStatus = serviceValue(serviceRow, ['status', 'Status', 'stat_code', 'StatCode']) || ''
-//     const matchesSearch =
-//       !query ||
-//       searchableValues(serviceRow)
-//         .filter((value) => value !== null && value !== undefined)
-//         .some((value) => String(value).toLowerCase().includes(query))
-//     const matchesFromDate =
-//       !filters.dateRange.from || !rowToDate || rowToDate >= filters.dateRange.from
-//     const matchesToDate =
-//       !filters.dateRange.to || !rowFromDate || rowFromDate <= filters.dateRange.to
-//     const matchesStatus = !filters.status || rowStatus === filters.status
-
-//     return matchesSearch && matchesFromDate && matchesToDate && matchesStatus
-//   })
-// })
 
 const filteredServiceRows = computed(() => {
   const query = (serviceSearchQuery.value || '').toLowerCase().trim()
@@ -1069,6 +1019,7 @@ function searchableValues(serviceRow) {
     serviceValue(serviceRow, ['section', 'sections', 'Sections']),
   ]
 }
+
 const serviceLastPage = computed(() =>
   Math.max(1, Math.ceil(filteredServiceRows.value.length / servicePagination.value.rowsPerPage)),
 )
@@ -1151,6 +1102,8 @@ const fieldLabels = {
 }
 
 function buildDiff(before, after) {
+  if (!before || !after) return []
+
   return Object.keys(fieldLabels)
     .filter(
       (key) =>
@@ -1168,15 +1121,6 @@ function buildDiff(before, after) {
 const editDiff = computed(() =>
   originalSnapshot.value ? buildDiff(originalSnapshot.value, serviceForm) : [],
 )
-
-// const liveDiffKeys = computed(() => {
-//   if (!isEdit.value || !originalSnapshot.value) return new Set()
-//   return new Set(buildDiff(originalSnapshot.value, serviceForm).map((row) => row.key))
-// })
-
-// function isFieldDirty(key) {
-//   return liveDiffKeys.value.has(key)
-// }
 
 const suppressAutoRate = ref(false)
 
@@ -1197,8 +1141,17 @@ async function loadServiceForModal(row) {
   formLoading.value = true
   try {
     const response = await fetchServiceById(serviceId)
-    fillServiceForm(response.data || response.service || response)
+    const original = response.data || response.service || response
+    fillServiceForm(original)
     originalSnapshot.value = { ...serviceForm }
+
+    // If this record has a pending edit, show the requested (new) values in the
+    // fields themselves — originalSnapshot above keeps the true original for the
+    // "Was:" labels and for diffing.
+    const pendingEdit = serviceRecordsStore.getPendingEdit(serviceId)
+    if (pendingEdit?.type === 'edit' && pendingEdit.requested) {
+      fillServiceForm({ ...original, ...pendingEdit.requested })
+    }
   } catch (error) {
     console.error('Failed to load service record:', error)
     notify('negative', 'Failed to load service record details.', 'error')
@@ -1214,7 +1167,9 @@ const activePendingRequest = computed(() => {
 
   return (
     serviceRecordsStore.getPendingEdit(selectedServiceId.value) ||
-    pendingCreates.value.find((request) => request.tempId === selectedServiceId.value) ||
+    pendingCreates.value.find(
+      (request) => String(request.tempId) === String(selectedServiceId.value),
+    ) ||
     null
   )
 })
@@ -1222,7 +1177,9 @@ const activePendingRequest = computed(() => {
 const pendingRequestType = computed(() => {
   if (!selectedServiceId.value) return null
 
-  const isPendingCreate = pendingCreates.value.some((p) => p.tempId === selectedServiceId.value)
+  const isPendingCreate = pendingCreates.value.some(
+    (p) => String(p.tempId) === String(selectedServiceId.value),
+  )
   if (isPendingCreate) return 'create'
 
   return serviceRecordsStore.getPendingEdit(selectedServiceId.value)?.type || null
@@ -1247,11 +1204,13 @@ const pendingBarIcon = computed(() => {
   return 'create'
 })
 
-const pendingDiffRows = computed(() =>
-  activePendingRequest.value
-    ? buildDiff(activePendingRequest.value.original, activePendingRequest.value.requested)
-    : [],
-)
+// Only edit requests have a meaningful before/after pair.
+// Creates have no "before", deletes have no "after" — both would mark every field.
+const pendingDiffRows = computed(() => {
+  const request = activePendingRequest.value
+  if (!request || pendingRequestType.value !== 'edit') return []
+  return buildDiff(request.original, request.requested)
+})
 
 function previousValueFor(key) {
   return displayFieldValue(serviceFieldValue(activePendingRequest.value?.original, key), key)
@@ -1260,7 +1219,7 @@ function previousValueFor(key) {
 const pendingFieldKeys = computed(() => new Set(pendingDiffRows.value.map((row) => row.key)))
 
 function isFieldPending(key) {
-  return isFormEditable.value && pendingFieldKeys.value.has(key)
+  return pendingRequestType.value === 'edit' && pendingFieldKeys.value.has(key)
 }
 
 function formatPendingDate(iso) {
@@ -1280,29 +1239,52 @@ function normalizeComparisonValue(value, key) {
   return normalizeComparisonText(value)
 }
 
-function serviceFieldValue(source, key) {
-  const aliases = {
-    from_date: ['from_date', 'FromDate'],
-    to_date: ['to_date', 'ToDate'],
-    branch: ['branch', 'bran_code', 'Branch', 'BranCode'],
-    office: ['office', 'off_code', 'Office', 'OffCode'],
-    division: ['division', 'divisions', 'div_code', 'Division', 'Divisions'],
-    section: ['section', 'sections', 'sec_code', 'Section', 'Sections'],
-    status: ['status', 'stat_code', 'Status', 'StatCode'],
-    designation: ['designation', 'desig_code', 'Designation', 'DesigCode'],
-    salary_grade: ['salary_grade', 'grades', 'sg', 'grade'],
-    step: ['step', 'steps'],
-    daily_rate: ['daily_rate', 'rate_day', 'daily'],
-    monthly_rate: ['monthly_rate', 'rate_mon', 'monthly', 'salary'],
-    annual_rate: ['annual_rate', 'rate_year', 'annual'],
-    SepDate: ['SepDate', 'separation_date', 'sep_date'],
-    SepCause: ['SepCause', 'separation_cause', 'sep_cause'],
-    LVRemarks: ['LVRemarks', 'leave_remarks', 'lv_remarks'],
-    renew: ['renew'],
-    charges: ['charges', 'Charges'],
-  }
+const fieldAliases = {
+  from_date: ['from_date', 'FromDate'],
+  to_date: ['to_date', 'ToDate'],
+  branch: ['branch', 'branch_name', 'bran_code', 'branch_code', 'Branch', 'BranCode'],
+  office: ['office', 'office_name', 'off_code', 'office_code', 'Office', 'OffCode'],
+  division: [
+    'division',
+    'divisions',
+    'division_name',
+    'div_code',
+    'division_code',
+    'Division',
+    'Divisions',
+  ],
+  section: [
+    'section',
+    'sections',
+    'section_name',
+    'sec_code',
+    'section_code',
+    'Section',
+    'Sections',
+  ],
+  status: ['status', 'status_name', 'stat_code', 'status_code', 'Status', 'StatCode'],
+  designation: [
+    'designation',
+    'designation_name',
+    'desig_code',
+    'designation_code',
+    'Designation',
+    'DesigCode',
+  ],
+  salary_grade: ['salary_grade', 'salaryGrade', 'grades', 'sg', 'grade'],
+  step: ['step', 'steps', 'step_no', 'step_number'],
+  daily_rate: ['daily_rate', 'rate_day', 'daily', 'rateDay'],
+  monthly_rate: ['monthly_rate', 'rate_mon', 'rate_month', 'monthly', 'salary'],
+  annual_rate: ['annual_rate', 'rate_year', 'rate_annual', 'annual'],
+  SepDate: ['SepDate', 'separation_date', 'sep_date', 'sepDate'],
+  SepCause: ['SepCause', 'separation_cause', 'sep_cause', 'sepCause'],
+  LVRemarks: ['LVRemarks', 'leave_remarks', 'lv_remarks', 'lvRemarks'],
+  renew: ['renew'],
+  charges: ['charges', 'Charges'],
+}
 
-  return (aliases[key] || [key])
+function serviceFieldValue(source, key) {
+  return (fieldAliases[key] || [key])
     .map((field) => source?.[field])
     .find((value) => value !== null && value !== undefined)
 }
@@ -1329,38 +1311,30 @@ function resetServiceForm() {
 
 function fillServiceForm(row = {}) {
   Object.assign(serviceForm, {
-    from_date: normalizeDate(row.from_date),
-    to_date: normalizeDate(row.to_date),
-    branch: row.branch || row.bran_code || 'LGU-TAGUM',
-    office: row.office || row.off_code || '',
+    from_date: normalizeDate(serviceFieldValue(row, 'from_date')),
+    to_date: normalizeDate(serviceFieldValue(row, 'to_date')),
+    branch: serviceFieldValue(row, 'branch') || 'LGU-TAGUM',
+    office: serviceFieldValue(row, 'office') || '',
     off_code: limitedCode(row.off_code),
-    division: row.division || row.divisions || row.div_code || '',
-    section: row.section || row.sections || row.sec_code || '',
-    status: row.status || row.stat_code || '',
-    designation: row.designation || row.desig_code || '',
+    division: serviceFieldValue(row, 'division') || '',
+    section: serviceFieldValue(row, 'section') || '',
+    status: serviceFieldValue(row, 'status') || '',
+    designation: serviceFieldValue(row, 'designation') || '',
     app_code: stringCode(row.app_code),
-    salary_grade: row.salary_grade || row.grades || row.sg || row.grade || '',
-    step: row.step || row.steps || '',
-    daily_rate: row.daily_rate ?? row.rate_day ?? row.daily ?? 0,
-    monthly_rate: row.monthly_rate ?? row.rate_mon ?? row.monthly ?? row.salary ?? 0,
-    annual_rate: row.annual_rate ?? row.rate_year ?? row.annual ?? 0,
-    SepDate: normalizeDate(row.SepDate || row.separation_date || row.sep_date),
-    SepCause: row.SepCause || row.separation_cause || row.sep_cause || '',
-    LVRemarks: row.LVRemarks || row.leave_remarks || row.lv_remarks || '',
+    salary_grade: serviceFieldValue(row, 'salary_grade') || '',
+    step: serviceFieldValue(row, 'step') || '',
+    daily_rate: serviceFieldValue(row, 'daily_rate') ?? 0,
+    monthly_rate: serviceFieldValue(row, 'monthly_rate') ?? 0,
+    annual_rate: serviceFieldValue(row, 'annual_rate') ?? 0,
+    SepDate: normalizeDate(serviceFieldValue(row, 'SepDate')),
+    SepCause: serviceFieldValue(row, 'SepCause') || '',
+    LVRemarks: serviceFieldValue(row, 'LVRemarks') || '',
     renew: row.renew || '',
     charges: row.charges || '',
   })
   lastRateInput.value = null
   resetComboInputs()
 }
-
-// function getUniqueOptions(fields, fallback = []) {
-//   const fieldList = Array.isArray(fields) ? fields : [fields]
-//   const values = allServiceRows.value
-//     .flatMap((row) => fieldList.map((field) => row?.[field]))
-//     .filter(Boolean)
-//   return [...new Set([...fallback, ...values].map((value) => String(value).trim()).filter(Boolean))]
-// }
 
 function resetComboInputs() {
   Object.keys(comboInputs).forEach((field) => {
@@ -1441,7 +1415,7 @@ function pendingNameClass(row) {
   const type = getPendingType(row)
   if (type === 'delete') return 'text-negative text-weight-bold'
   if (type === 'create') return 'text-positive text-weight-bold'
-  if (type === 'edit') return 'text-pending text-weight-bold' // reuses existing brown/gold class
+  if (type === 'edit') return 'text-pending text-weight-bold'
   return ''
 }
 
@@ -1644,29 +1618,11 @@ function handleRowsPerPageChange() {
   servicePagination.value.page = 1
 }
 
-// async function loadServiceForModal(row) {
-//   const serviceId = getServiceId(row)
-//   selectedServiceId.value = serviceId
-//   fillServiceForm(row)
-
-//   if (!serviceId) return
-
-//   formLoading.value = true
-//   try {
-//     const response = await fetchServiceById(serviceId)
-//     fillServiceForm(response.data || response.service || response)
-//   } catch (error) {
-//     console.error('Failed to load service record:', error)
-//     notify('negative', 'Failed to load service record details.', 'error')
-//   } finally {
-//     formLoading.value = false
-//   }
-// }
-
 function openAddDialog() {
   selectedServiceId.value = null
   serviceModalMode.value = 'create'
   resetServiceForm()
+  originalSnapshot.value = null
   serviceModalOpen.value = true
 }
 
@@ -1719,7 +1675,7 @@ function findSalarySchedule() {
 }
 
 function applySalaryFromSchedule() {
-  if (!isFormEditable.value) return // don't overwrite while just viewing
+  if (!isFormEditable.value) return
 
   const schedule = findSalarySchedule()
   if (!schedule) return
@@ -1727,7 +1683,7 @@ function applySalaryFromSchedule() {
   const monthly = Number(schedule.rate) || 0
   serviceForm.monthly_rate = monthly
   lastRateInput.value = 'monthly'
-  computeFromMonthly() // derives daily_rate and annual_rate from monthly
+  computeFromMonthly()
 }
 
 function scheduleMatchesStatus(scheduleStatus, formStatus) {
@@ -1786,39 +1742,6 @@ const filteredDesignationOptions = makeFilteredOptions(designationOptions, 'desi
 const filteredSalaryGradeOptions = makeFilteredOptions(salaryGradeOptions, 'salary_grade')
 const filteredStepOptions = makeFilteredOptions(stepOptions, 'step')
 
-// async function saveServiceRecord() {
-//   saving.value = true
-//   try {
-//     commitAllComboInputs()
-//     computeRates()
-
-//     const payload = buildPayload()
-//     const logDetails = formatServiceRecordDetails(payload)
-
-//     if (isCreate.value) {
-//       await createService(route.params.id, payload)
-//       activityLogsStore.addLog('Service Record Added', `Added service record for ${logDetails}.`)
-//       notify('positive', 'Service record created successfully.', 'check_circle')
-//     } else {
-//       await updateService(selectedServiceId.value, payload)
-//       activityLogsStore.addLog(
-//         'Service Record Updated',
-//         `Updated service record for ${logDetails}.`,
-//       )
-//       notify('positive', 'Service record updated successfully.', 'check_circle')
-//     }
-
-//     serviceModalOpen.value = false
-//     await refreshServices()
-//     servicePagination.value.page = 1
-//   } catch (error) {
-//     console.error('Failed to save service record:', error)
-//     notify('negative', error.response?.data?.message || 'Failed to save service record.', 'error')
-//   } finally {
-//     saving.value = false
-//   }
-// }
-
 async function saveServiceRecord() {
   commitAllComboInputs()
   computeRates()
@@ -1831,57 +1754,18 @@ async function saveServiceRecord() {
     }
     pendingPayload.value = buildPayload()
     confirmEditOpen.value = true
-    return // don't save yet — wait for confirmation
+    return
   }
 
   await doSave(buildPayload())
 }
-
-// async function doSave(payload) {
-//   saving.value = true
-//   try {
-//     const logDetails = formatServiceRecordDetails(payload)
-
-//     if (isCreate.value) {
-//       serviceRecordsStore.submitCreateRequest(route.params.id, payload)
-//       activityLogsStore.addLog(
-//         'Service Record Add Requested',
-//         `Submitted service record for review: ${logDetails}.`,
-//       )
-//       notify(
-//         'info',
-//         'Add request submitted for review. It will apply once approved.',
-//         'hourglass_top',
-//       )
-//       serviceModalOpen.value = false
-//     } else {
-//       serviceRecordsStore.submitEditRequest(
-//         selectedServiceId.value,
-//         originalSnapshot.value,
-//         payload,
-//       )
-//       activityLogsStore.addLog(
-//         'Service Record Edit Requested',
-//         `Submitted edit for review: ${logDetails}.`,
-//       )
-//       notify('info', 'Edit submitted for review. It will apply once approved.', 'hourglass_top')
-//       serviceModalOpen.value = false
-//     }
-//   } catch (error) {
-//     console.error('Failed to save service record:', error)
-//     notify('negative', error.response?.data?.message || 'Failed to save service record.', 'error')
-//   } finally {
-//     saving.value = false
-//     confirmEditOpen.value = false
-//   }
-// }
 
 async function doSave(payload) {
   saving.value = true
   try {
     const logDetails = formatServiceRecordDetails(payload)
 
-    if (isCreate.value && isSuperadmin.value) {
+    if (isCreate.value && (isSuperadmin.value || canAdd.value)) {
       await serviceRecordsStore.createService(route.params.id, payload)
       activityLogsStore.addLog('Service Record Added', `Added service record for ${logDetails}.`)
       notify('positive', 'Service record created.', 'check_circle')
@@ -1895,7 +1779,7 @@ async function doSave(payload) {
       )
       notify('info', 'Add request submitted for review.', 'hourglass_top')
       serviceModalOpen.value = false
-    } else if (isSuperadmin.value) {
+    } else if (isSuperadmin.value || canEdit.value) {
       await serviceRecordsStore.updateService(selectedServiceId.value, payload)
       activityLogsStore.addLog(
         'Service Record Updated',
@@ -1943,44 +1827,6 @@ function confirmDelete(row) {
   deleteDialog.value = true
 }
 
-// async function executeDelete() {
-//   const serviceId = getServiceId(recordToDelete.value)
-//   if (!serviceId) return
-
-//   if (serviceRecordsStore.hasPendingEdit(serviceId)) {
-//     deleteDialog.value = false
-//     notify(
-//       'warning',
-//       'This record already has a pending approval. Wait for approval before making any changes.',
-//       'hourglass_top',
-//     )
-//     return
-//   }
-
-//   deleting.value = true
-//   try {
-//     const logDetails = formatServiceRecordDetails(recordToDelete.value)
-
-//     serviceRecordsStore.submitDeleteRequest(serviceId, recordToDelete.value)
-//     activityLogsStore.addLog(
-//       'Service Record Delete Requested',
-//       `Submitted deletion for review: ${logDetails}.`,
-//     )
-//     notify(
-//       'info',
-//       'Delete request submitted for review. It will apply once approved.',
-//       'hourglass_top',
-//     )
-//     deleteDialog.value = false
-//     recordToDelete.value = null
-//   } catch (error) {
-//     console.error('Failed to delete service record:', error)
-//     notify('negative', error.response?.data?.message || 'Failed to delete service record.', 'error')
-//   } finally {
-//     deleting.value = false
-//   }
-// }
-
 async function executeDelete() {
   const serviceId = getServiceId(recordToDelete.value)
   if (!serviceId) return
@@ -1989,7 +1835,7 @@ async function executeDelete() {
   try {
     const logDetails = formatServiceRecordDetails(recordToDelete.value)
 
-    if (isSuperadmin.value) {
+    if (isSuperadmin.value || canDelete.value) {
       await serviceRecordsStore.deleteService(serviceId)
       activityLogsStore.addLog(
         'Service Record Deleted',
@@ -2019,6 +1865,10 @@ function getRequestId(request) {
   return request?.changeRequestId ?? request?.id ?? null
 }
 
+const approving = ref(false)
+const rejectDialogOpen = ref(false)
+const rejectRemarks = ref('')
+
 async function approvePending() {
   const id = getRequestId(activePendingRequest.value)
   if (!id) return
@@ -2046,38 +1896,9 @@ function openRejectDialog() {
   rejectDialogOpen.value = true
 }
 
-// async function confirmRejectPending() {
-//   const id = getRequestId(activePendingRequest.value)
-//   if (!id) return
-
-//   rejecting.value = true
-//   try {
-//     await serviceRecordsStore.rejectChangeRequest(id, rejectRemarks.value.trim())
-//     notify('info', 'Request rejected.', 'cancel')
-//     rejectDialogOpen.value = false
-//     closeServiceModal()
-//     if (isSuperadmin.value) await serviceRecordsStore.fetchChangeRequests()
-//   } catch (error) {
-//     notify('negative', error.response?.data?.message || 'Failed to reject request.', 'error')
-//   } finally {
-//     rejecting.value = false
-//   }
-// }
-
-const approving = ref(false)
-const rejectDialogOpen = ref(false)
-const rejectRemarks = ref('')
-// const rejecting = ref(false)
-
 const canReviewPending = computed(
   () => isSuperadmin.value && !!activePendingRequest.value && serviceModalMode.value === 'view',
 )
-
-// function getRequestId(request) {
-//   return request?.changeRequestId ?? request?.id ?? null
-// }
-
-// onMounted(refreshServices)
 
 onMounted(async () => {
   await refreshServices()
@@ -2107,13 +1928,15 @@ watch(
   },
 )
 
-// watch(
-//   () => [serviceForm.status, serviceForm.salary_grade, serviceForm.step],
-//   () => {
-//     if (suppressAutoRate.value) return
-//     applySalaryFromSchedule()
-//   },
-// )
+watch(
+  () => serviceForm.status,
+  () => {
+    if (!salaryGradeOptions.value.includes(serviceForm.salary_grade)) {
+      serviceForm.salary_grade = ''
+    }
+  },
+)
+
 watch(
   () => [serviceForm.status, serviceForm.salary_grade],
   () => {
@@ -2122,6 +1945,15 @@ watch(
     }
   },
 )
+
+watch(
+  () => [serviceForm.status, serviceForm.salary_grade, serviceForm.step],
+  () => {
+    if (!isFormEditable.value) return
+    applySalaryFromSchedule()
+  },
+)
+
 watch(
   () => serviceForm.division,
   (newDivision) => {
@@ -2228,8 +2060,8 @@ watch(filteredServiceRows, () => {
   align-items: center;
   padding: 4px 4px;
   border-radius: 6px;
-  background: #eaeff6;
-  border: 1px solid #f2f4f8;
+  /* background: #eaeff6;
+  border: 1px solid #f2f4f8; */
 }
 
 .control-badge--edit {
@@ -2343,57 +2175,6 @@ watch(filteredServiceRows, () => {
   justify-content: center;
   gap: 12px;
 }
-
-/* .preview-seal {
-  width: 58px;
-  height: 58px;
-  border: 3px solid #008000;
-  border-radius: 50%;
-  color: #008000;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: 900;
-}
-
-.preview-heading {
-  width: 80%;
-}
-
-.small-green {
-  color: #008000;
-  font-size: 9px;
-  line-height: 1.1;
-}
-
-.city-title {
-  color: #008000;
-  font-size: 18px;
-  font-weight: 900;
-  line-height: 1;
-}
-
-.office-bar {
-  padding-left: 8px;
-  background: #008000;
-  color: #ffffff;
-  font-size: 17px;
-  font-weight: 900;
-  line-height: 1.15;
-} */
-
-/* .preview-title {
-  margin-top: 10px;
-  text-align: center;
-  font-size: 18px;
-  font-weight: 900;
-} */
-/* 
-.preview-subtitle {
-  margin-bottom: 12px;
-  text-align: center;
-  font-size: 10px;
-} */
 
 .pending-edit-banner {
   border: 1px solid #fde68a;
@@ -2658,12 +2439,6 @@ watch(filteredServiceRows, () => {
   color: #1f2937;
 }
 
-/* .compute-btn {
-  min-height: 40px;
-  border-radius: 4px;
-  font-weight: 700;
-} */
-
 .service-form-actions {
   position: sticky;
   bottom: 0;
@@ -2708,9 +2483,5 @@ watch(filteredServiceRows, () => {
   .span-2 {
     grid-column: span 1;
   }
-
-  /* .compute-btn {
-    width: 100%;
-  } */
 }
 </style>

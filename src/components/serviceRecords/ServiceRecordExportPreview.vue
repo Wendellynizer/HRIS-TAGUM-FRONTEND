@@ -422,9 +422,9 @@ function closePreview() {
 }
 
 const SALARY_FIELD_MAP = {
-  day: ['daily_rate', 'rate_day', 'RateDay'],
-  month: ['monthly_rate', 'rate_mon', 'RateMon'],
-  year: ['annual_rate', 'rate_year', 'RateYear'],
+  day: ['daily_rate', 'rate_day', 'daily', 'rateDay', 'RateDay'],
+  month: ['monthly_rate', 'rate_mon', 'rate_month', 'monthly', 'salary', 'RateMon'],
+  year: ['annual_rate', 'rate_year', 'rate_annual', 'annual', 'RateYear'],
 }
 
 const salaryColumnLabel = computed(() => {
