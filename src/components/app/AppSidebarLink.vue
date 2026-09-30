@@ -7,12 +7,12 @@
     active-class="sidebar-item-active"
     class="sidebar-item"
   >
-    <q-item-section avatar>
-      <q-icon :name="item.icon" size="21px" />
+    <q-item-section side>
+      <q-icon :name="item.icon" size="21px" color="inherit" :class="!isActive || 'text-primary'" />
     </q-item-section>
 
     <q-item-section>
-      <q-item-label>{{ item.label }}</q-item-label>
+      <q-item-label class="text-weight-medium">{{ item.label }}</q-item-label>
     </q-item-section>
   </q-item>
 </template>
@@ -38,24 +38,40 @@ const isActive = computed(() => {
 </script>
 
 <style lang="scss" scoped>
+// .sidebar-item {
+//   min-height: 36px;
+//   margin: 3px 10px;
+//   border-radius: 4px;
+//   color: #5f6b63;
+//   transition:
+//     background 0.2s ease,
+//     color 0.2s ease;
+// }
+
+// .sidebar-item-active {
+//   background-color: #1976d2;
+//   color: white;
+// }
+
+// .sidebar-item-active .q-icon {
+//   color: white !important;
+// }
+
 .sidebar-item {
-  min-height: 36px;
-  margin: 3px 10px;
-  border-radius: 4px;
   color: #5f6b63;
+  min-height: 36px;
+  margin: 2px 0px;
   transition:
     background 0.2s ease,
     color 0.2s ease;
 }
 
-.sidebar-item:hover {
-  background: #eaeff6;
-  color: #1976d2;
+.sidebar-item-active {
+  background-color: var(--q-primary-50) !important;
+  color: var(--q-primary);
 }
 
-.sidebar-item-active {
-  background: #eaeff6;
-  color: #1976d2;
-  font-weight: 600;
+.sidebar-item-active .q-icon {
+  color: var(--q-primary);
 }
 </style>

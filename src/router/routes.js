@@ -12,7 +12,7 @@ const routes = [
       { path: '', component: () => import('@/pages/dashboard/DashboardPage.vue') },
       {
         path: 'pds',
-        component: () => import('@/pages/pds/PersonalDataSheetPage.vue'),
+        component: () => import('@/pages/pds/PDSPage.vue'),
       },
       {
         path: 'pds/create',

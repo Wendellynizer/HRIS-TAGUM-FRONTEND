@@ -6,8 +6,8 @@ export const PDS_LIST_COLUMNS = [
     align: 'center',
     field: 'control_no',
     sortable: true,
-    style: 'width: 160px',
-    headerStyle: 'width: 160px',
+    style: 'width: 120px',
+    headerStyle: 'width: 120px',
   },
   {
     name: 'name',
@@ -21,6 +21,29 @@ export const PDS_LIST_COLUMNS = [
     sortable: true,
   },
   {
+    name: 'designation',
+    required: true,
+    label: 'Designation',
+    align: 'left',
+    field: (row) => row.services?.designation || '-',
+  },
+  {
+    name: 'office',
+    required: true,
+    label: 'Office',
+    align: 'center',
+    field: (row) => row.services?.office || '-',
+    style: 'max-width: 300px; white-space: normal;',
+    headerStyle: 'max-width: 300px; white-space: normal;',
+  },
+  {
+    name: 'status',
+    required: true,
+    label: 'Employee Status',
+    align: 'left',
+    field: (row) => row.services?.status || '-',
+  },
+  {
     name: 'actions',
     required: true,
     label: '',
@@ -30,12 +53,6 @@ export const PDS_LIST_COLUMNS = [
     headerStyle: 'width: 140px',
   },
 ]
-
-// export const CHILD_COLUMNS = [
-//   { name: 'child_name', label: 'NAME OF CHILDREN', align: 'left', field: 'child_name' },
-//   { name: 'birthdate', label: 'DATE OF BIRTH', align: 'left', field: 'birthdate' },
-//   { name: 'actions', label: '', align: 'right', field: 'actions' },
-// ]
 
 export const CHILDREN_COLUMNS = [
   {
@@ -56,52 +73,6 @@ export const CHILDREN_COLUMNS = [
   },
   { name: 'actions', label: '', align: 'right', style: 'width: 60px' },
 ]
-
-// export const EDUCATION_COLUMNS = [
-//   { name: 'education', label: 'LEVEL', align: 'left', field: 'education' },
-//   {
-//     name: 'school',
-//     label: 'NAME OF SCHOOL',
-//     align: 'left',
-//     field: 'school',
-//     style: 'max-width: 200px; white-space: normal;',
-//   },
-//   {
-//     name: 'degree',
-//     label: 'BASIC EDUCATION/DEGREE/COURSE',
-//     align: 'left',
-//     field: 'degree',
-//     style: 'max-width: 200px; white-space: normal;',
-//   },
-//   { name: 'date_attended', label: 'DATE ATTENDED', align: 'left', field: 'date_attended' },
-//   {
-//     name: 'num_units',
-//     label: 'HIGHEST LEVEL/UNITS EARNED',
-//     align: 'left',
-//     style: 'max-width: 150px; white-space: normal;',
-//     field: (row) => {
-//       if (row.num_units && row.num_units !== 0) return row.num_units
-//       if (
-//         row.graduated === 'NO' &&
-//         row.year_level &&
-//         !/^\d{4}$/.test(String(row.year_level).trim())
-//       ) {
-//         return row.year_level
-//       }
-//       return ''
-//     },
-//   },
-//   { name: 'year_level', label: 'YEAR LEVEL', align: 'left', field: 'year_level' },
-//   {
-//     name: 'honors',
-//     label: 'SCHOLARSHIP/HONORS',
-//     align: 'left',
-//     field: 'honors',
-//     style: 'max-width: 150px; white-space: normal;',
-//   },
-//   { name: 'graduated', label: 'GRADUATED', align: 'left', field: 'graduated' },
-//   { name: 'actions', label: '', align: 'right', field: 'actions', style: 'width: 100px' },
-// ]
 
 export const EDUCATION_COLUMNS = [
   { name: 'education', label: 'LEVEL', align: 'left', field: 'education' },

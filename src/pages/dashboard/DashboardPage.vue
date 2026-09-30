@@ -1,5 +1,5 @@
 <template>
-  <div class="dashboard-page">
+  <div class="q-pa-md dashboard-page">
     <!-- Header -->
     <div class="dashboard-header">
       <div>

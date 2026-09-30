@@ -1,7 +1,7 @@
 <template>
   <q-menu :anchor="anchor" :self="self" :offset="offset" transition-duration="100">
-    <q-list class="user-menu" style="min-width: 180px" dense>
-      <div class="q-pa-sm row items-center">
+    <q-list class="user-menu" style="min-width: 240px" dense>
+      <div class="q-px-md q-py-md row items-center">
         <q-avatar class="user-avatar">
           <img v-if="photo" :src="photo" :alt="fullName" />
           <span v-else class="text-primary">{{ userInitials }}</span>
@@ -16,17 +16,17 @@
       <q-separator />
 
       <q-item clickable v-close-popup to="/profile">
-        <q-item-section avatar>
+        <q-item-section side>
           <q-icon name="person" />
         </q-item-section>
 
-        <q-item-section>View Profile</q-item-section>
+        <q-item-section>View profile</q-item-section>
       </q-item>
 
       <q-separator />
 
-      <q-item clickable v-close-popup class="logout-item" @click="logout">
-        <q-item-section avatar>
+      <q-item clickable v-close-popup @click="logout">
+        <q-item-section side>
           <q-icon name="logout" class="text-red" />
         </q-item-section>
 
@@ -78,9 +78,9 @@ async function logout() {
 
 <style scoped>
 .user-avatar {
-  font-size: 38px;
-  font-weight: 700;
-  border: 1px solid #d5ead9;
+  font-size: 42px;
+  font-weight: 600;
+  border: 1px solid var(--q-primary-100);
 }
 
 .user-avatar img {

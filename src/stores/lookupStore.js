@@ -20,6 +20,7 @@ export const useLookupStore = defineStore('lookup', {
     branches: [],
     offices: [],
     salaryGrades: [],
+    employmentStatus: [],
 
     loading: false,
   }),
@@ -169,6 +170,40 @@ export const useLookupStore = defineStore('lookup', {
         return this.educations
       } catch (error) {
         console.error('Failed to fetch educations:', error)
+        return []
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async fetchOffices() {
+      if (this.offices.length > 0) return this.offices
+
+      this.loading = true
+
+      try {
+        const res = await lookupService.getOffices()
+        this.offices = extractArray(res)
+        return this.offices
+      } catch (error) {
+        console.error('Failed to fetch offices:', error)
+        return []
+      } finally {
+        this.loading = false
+      }
+    },
+
+    async fetchEmploymentStatus() {
+      if (this.employmentStatus.length > 0) return this.employmentStatus
+
+      this.loading = true
+
+      try {
+        const res = await lookupService.getEmploymentStatus()
+        this.employmentStatus = extractArray(res)
+        return this.employmentStatus
+      } catch (error) {
+        console.error('Failed to fetch employment status:', error)
         return []
       } finally {
         this.loading = false

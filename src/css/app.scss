@@ -13,18 +13,41 @@ $warning: #c58a24;
 
 $dark: #1f2933;
 
-$green-50: #e3f2fd;
-$green-100: #bbdefb;
-$green-200: #90caf9;
-$green-300: #64b5f6;
-$green-500: #2196f3;
-$green-700: #1976d2;
-$green-800: #1565c0;
-$green-900: #0d47a1;
+$primary-50: #e3f2fd;
+$primary-100: #bbdefb;
+$primary-200: #90caf9;
+$primary-300: #64b5f6;
+$primary-500: #2196f3;
+$primary-700: #1976d2;
+$primary-800: #1565c0;
+$primary-900: #0d47a1;
+
+:root {
+  --q-primary-50: #{$primary-50};
+  --q-primary-100: #{$primary-100};
+  --q-primary-200: #{$primary-200};
+  --q-primary-300: #{$primary-300};
+  --q-primary-500: #{$primary-500};
+  --q-primary-700: #{$primary-700};
+  --q-primary-800: #{$primary-800};
+  --q-primary-900: #{$primary-900};
+}
 
 body {
   background: #f5f7fa;
   color: #1f2933;
+}
+
+.text-sm {
+  font-size: 13px;
+}
+
+.text-md {
+  font-size: 16px;
+}
+
+.text-weight-semibold {
+  font-weight: 600;
 }
 
 .text-muted {

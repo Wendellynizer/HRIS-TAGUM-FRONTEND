@@ -1,14 +1,7 @@
 <template>
   <q-header elevated class="bg-primary text-white">
     <q-toolbar>
-      <q-btn
-        flat
-        dense
-        round
-        :icon="isDrawerOpen ? 'first_page' : 'last_page'"
-        aria-label="Menu"
-        @click="$emit('toggle-drawer')"
-      />
+      <q-btn flat dense round icon="menu" aria-label="Menu" @click="$emit('toggle-drawer')" />
 
       <q-space />
 

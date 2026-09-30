@@ -66,6 +66,23 @@
                 <span>{{ personalInfo.personal_addt?.mobile_no || '-' }}</span>
               </div>
             </div>
+            <div class="row items-center q-gutter-x-md text-caption text-grey-7 q-mt-xs">
+              <div class="row items-center q-gutter-xs">
+                <q-icon name="work" size="15px" color="primary" />
+                <span>
+                  Designation:
+                  <strong class="text-dark font-mono">{{ personalInfo.latest_service?.designation || personalInfo.services?.designation || '-' }}</strong>
+                </span>
+              </div>
+              <div class="row items-center q-gutter-xs">
+                <q-icon name="business" size="15px" color="grey-6" />
+                <span>{{ personalInfo.latest_service?.office || personalInfo.services?.office || '-' }}</span>
+              </div>
+              <div class="row items-center q-gutter-xs">
+                <q-icon name="info" size="15px" color="grey-6" />
+                <span>{{ personalInfo.latest_service?.status || personalInfo.services?.status || '-' }}</span>
+              </div>
+            </div>
           </div>
         </div>
 

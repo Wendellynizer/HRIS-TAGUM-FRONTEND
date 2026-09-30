@@ -956,7 +956,7 @@ watch(
 }
 
 .employee-profile-modal-header {
-  background: linear-gradient(135deg, #176b2c, #0e5420);
+  background-color: var(--q-primary);
   flex-shrink: 0;
 }
 
