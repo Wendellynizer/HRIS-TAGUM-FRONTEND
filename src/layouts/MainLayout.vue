@@ -23,7 +23,7 @@ function toggleLeftDrawer() {
   leftDrawerOpen.value = !leftDrawerOpen.value
 }
 
-// Auto-logout after 10 minutes of inactivity.
+// Auto-logout after 30 minutes of inactivity.
 // Only runs here because MainLayout only mounts once the user is authenticated.
 useIdleLogout()
 </script>

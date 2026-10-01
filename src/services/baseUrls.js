@@ -19,6 +19,7 @@ const BASEURL = {
     BRANCH: '/lookups/branches',
     OFFICE: '/lookups/offices',
     SALARY_GRADE: '/lookups/salaries',
+    MODULES: '/lookups/modules'
   },
   LOOKUPS_SECTIONS: `lookups/sections`,
   LOOKUPS_STATUS: `lookups/status`,
