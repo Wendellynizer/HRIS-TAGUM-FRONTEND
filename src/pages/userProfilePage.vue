@@ -1,22 +1,32 @@
 <template>
-  <div class="q-pa-md min-h-[100%]">
-    <div class="row items-center justify-between q-mb-md">
-      <div>
-        <div class="text-h5 text-weight-bold text-dark">User Profile</div>
-        <div class="text-caption text-grey-7">
-          Review your signed-in account details and update your contact profile. (TEMP)
-        </div>
-      </div>
-    </div>
+  <div class="profile-page">
+    <header class="page-head">
+      <h1 class="page-title">Your profile</h1>
+      <p class="page-sub">Account details you can update, and the ones managed by your admin.</p>
+    </header>
 
     <div class="profile-layout">
-      <q-card class="profile-summary card" style="padding-top: 28px">
-        <q-card-section class="column items-center text-center">
-          <div class="profile-photo-wrap q-mb-md">
-            <q-avatar size="125px" class="profile-avatar">
+      <!-- Summary -->
+      <q-card flat class="panel panel--summary">
+        <div class="summary-top">
+          <div class="avatar-wrap">
+            <q-avatar size="104px" class="profile-avatar">
               <img v-if="displayPhoto" :src="displayPhoto" :alt="fullName" class="object-fit" />
               <span v-else>{{ userInitials }}</span>
             </q-avatar>
+
+            <q-btn
+              round
+              unelevated
+              dense
+              class="avatar-edit"
+              icon="photo_camera"
+              aria-label="Change photo"
+              @click="openPhotoPicker"
+            >
+              <q-tooltip anchor="bottom middle" self="top middle">Change photo</q-tooltip>
+            </q-btn>
+
             <input
               ref="photoInputRef"
               type="file"
@@ -26,182 +36,202 @@
             />
           </div>
 
-          <div class="text-h6 text-weight-bold text-dark">{{ fullName || username || 'User' }}</div>
-          <div class="text-body2 text-grey-7">{{ role || 'No role assigned' }}</div>
-          <q-badge :color="statusColor" :label="statusLabel" rounded class="q-mt-sm q-px-md" />
+          <div class="summary-name">{{ fullName || username || 'User' }}</div>
+          <div class="summary-role">{{ role || 'No role assigned' }}</div>
 
-          <div class="photo-actions row items-center q-gutter-sm q-mb-sm q-mt-md">
-            <q-btn
-              outline
-              dense
-              no-caps
-              color="primary"
-              icon="upload"
-              label="Upload Photo"
-              class="q-px-sm"
-              @click="openPhotoPicker"
-            />
-            <q-btn
-              outline
-              dense
-              no-caps
-              color="grey-8"
-              icon="close"
-              label="Clear"
-              class="q-px-md"
-              :disable="!displayPhoto"
-              @click="clearPhoto"
-            />
+          <span class="status-pill" :class="isActive ? 'is-active' : 'is-muted'">
+            <span class="status-dot" />
+            {{ statusLabel }}
+          </span>
+
+          <q-btn
+            v-if="displayPhoto"
+            flat
+            dense
+            no-caps
+            class="photo-clear"
+            label="Remove photo"
+            @click="clearPhoto"
+          />
+        </div>
+
+        <dl class="summary-meta">
+          <div class="meta-row">
+            <dt>Username</dt>
+            <dd>{{ username || '—' }}</dd>
           </div>
-        </q-card-section>
+          <div class="meta-row">
+            <dt>Role</dt>
+            <dd>{{ role || '—' }}</dd>
+          </div>
+        </dl>
       </q-card>
 
       <div class="profile-details-stack">
-        <q-card class="profile-details card">
+        <!-- Account details -->
+        <q-card flat class="panel">
           <q-form @submit.prevent="saveProfile">
-            <q-card-section>
-              <div class="text-subtitle1 text-weight-bold q-mb-sm">Account details</div>
-              <div class="form-grid">
-                <q-input
-                  v-model.trim="profileForm.firstname"
-                  outlined
-                  dense
-                  label="First Name"
-                  :rules="[(val) => !!val || 'First name is required']"
-                />
-                <q-input
-                  v-model.trim="profileForm.lastname"
-                  outlined
-                  dense
-                  label="Last Name"
-                  :rules="[(val) => !!val || 'Last name is required']"
-                />
-                <q-input
-                  v-model.trim="profileForm.username"
-                  outlined
-                  dense
-                  label="Username"
-                  readonly
-                />
-                <q-input v-model.trim="profileForm.role" outlined dense label="Role" readonly />
-                <!-- <q-input
-                  v-model.trim="profileForm.email"
-                  outlined
-                  dense
-                  label="Email"
-                />
-                <q-input
-                  v-model.trim="profileForm.contactNo"
-                  outlined
-                  dense
-                  label="Contact No."
-                /> -->
-                <!-- <q-input
-                  v-model.trim="profileForm.department"
-                  outlined
-                  dense
-                  label="Department"
-                  class="span-2"
-                /> -->
-              </div>
-            </q-card-section>
+            <div class="panel-head">
+              <h2 class="panel-title">Account details</h2>
+              <p class="panel-sub">
+                Your name is shown across the app. Username and role are set by an admin.
+              </p>
+            </div>
 
-            <q-card-actions class="row justify-end q-pa-md profile-actions">
-              <q-btn flat color="grey-8" label="Reset" :disable="saving" @click="resetForm" />
+            <div class="panel-body form-grid">
+              <q-input
+                v-model.trim="profileForm.firstname"
+                outlined
+                dense
+                label="First name"
+                :rules="[(val) => !!val || 'First name is required']"
+              />
+              <q-input
+                v-model.trim="profileForm.lastname"
+                outlined
+                dense
+                label="Last name"
+                :rules="[(val) => !!val || 'Last name is required']"
+              />
+              <q-input
+                v-model.trim="profileForm.username"
+                outlined
+                dense
+                readonly
+                label="Username"
+                class="field--locked"
+              >
+                <template #append>
+                  <q-icon name="lock_outline" size="18px" />
+                </template>
+              </q-input>
+              <q-input
+                v-model.trim="profileForm.role"
+                outlined
+                dense
+                readonly
+                label="Role"
+                class="field--locked"
+              >
+                <template #append>
+                  <q-icon name="lock_outline" size="18px" />
+                </template>
+              </q-input>
+            </div>
+
+            <div class="panel-foot">
+              <q-btn
+                flat
+                no-caps
+                class="btn-quiet"
+                label="Reset"
+                :disable="saving"
+                @click="resetForm"
+              />
               <q-btn
                 unelevated
+                no-caps
                 color="primary"
-                icon="save"
-                label="Save Changes"
+                label="Save changes"
                 type="submit"
+                class="btn-primary"
                 :loading="saving"
               />
-            </q-card-actions>
+            </div>
           </q-form>
         </q-card>
 
-        <q-card class="profile-details card">
+        <!-- Password -->
+        <q-card flat class="panel">
           <q-form @submit.prevent="savePassword">
-            <q-card-section>
-              <div class="text-subtitle1 text-weight-bold q-mb-sm">Change password</div>
-              <div class="form-grid">
-                <q-input
-                  v-model="passwordForm.currentPassword"
-                  outlined
-                  dense
-                  :type="showCurrentPassword ? 'text' : 'password'"
-                  label="Current Password"
-                  autocomplete="current-password"
-                  class="span-2"
-                  :rules="[(val) => !!val || 'Current password is required']"
-                >
-                  <template #append>
-                    <q-btn
-                      flat
-                      round
-                      dense
-                      :icon="showCurrentPassword ? 'visibility_off' : 'visibility'"
-                      @click="showCurrentPassword = !showCurrentPassword"
-                    />
-                  </template>
-                </q-input>
-                <q-input
-                  v-model="passwordForm.password"
-                  outlined
-                  dense
-                  :type="showNewPassword ? 'text' : 'password'"
-                  label="New Password"
-                  autocomplete="new-password"
-                  :rules="[
-                    (val) => !!val || 'New password is required',
-                    (val) => val.length >= 8 || 'Use at least 8 characters',
-                  ]"
-                >
-                  <template #append>
-                    <q-btn
-                      flat
-                      round
-                      dense
-                      :icon="showNewPassword ? 'visibility_off' : 'visibility'"
-                      @click="showNewPassword = !showNewPassword"
-                    />
-                  </template>
-                </q-input>
-                <q-input
-                  v-model="passwordForm.confirmPassword"
-                  outlined
-                  dense
-                  :type="showConfirmPassword ? 'text' : 'password'"
-                  label="Confirm New Password"
-                  autocomplete="new-password"
-                  :rules="[
-                    (val) => !!val || 'Confirm password is required',
-                    (val) => val === passwordForm.password || 'Passwords do not match',
-                  ]"
-                >
-                  <template #append>
-                    <q-btn
-                      flat
-                      round
-                      dense
-                      :icon="showConfirmPassword ? 'visibility_off' : 'visibility'"
-                      @click="showConfirmPassword = !showConfirmPassword"
-                    />
-                  </template>
-                </q-input>
-              </div>
-            </q-card-section>
+            <div class="panel-head">
+              <h2 class="panel-title">Password</h2>
+              <p class="panel-sub">You'll stay signed in after changing it.</p>
+            </div>
 
-            <q-card-actions class="row justify-end q-pa-md profile-actions">
+            <div class="panel-body form-grid">
+              <q-input
+                v-model="passwordForm.currentPassword"
+                outlined
+                dense
+                :type="showCurrentPassword ? 'text' : 'password'"
+                label="Current password"
+                autocomplete="current-password"
+                class="span-2"
+                :rules="[(val) => !!val || 'Current password is required']"
+              >
+                <template #append>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    :icon="showCurrentPassword ? 'visibility_off' : 'visibility'"
+                    :aria-label="showCurrentPassword ? 'Hide password' : 'Show password'"
+                    @click="showCurrentPassword = !showCurrentPassword"
+                  />
+                </template>
+              </q-input>
+
+              <q-input
+                v-model="passwordForm.password"
+                outlined
+                dense
+                :type="showNewPassword ? 'text' : 'password'"
+                label="New password"
+                autocomplete="new-password"
+                :rules="[(val) => !!val || 'New password is required']"
+              >
+                <template #append>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    :icon="showNewPassword ? 'visibility_off' : 'visibility'"
+                    :aria-label="showNewPassword ? 'Hide password' : 'Show password'"
+                    @click="showNewPassword = !showNewPassword"
+                  />
+                </template>
+              </q-input>
+
+              <q-input
+                v-model="passwordForm.confirmPassword"
+                outlined
+                dense
+                :type="showConfirmPassword ? 'text' : 'password'"
+                label="Confirm new password"
+                autocomplete="new-password"
+                :rules="[
+                  (val) => !!val || 'Confirm password is required',
+                  (val) => val === passwordForm.password || 'Passwords do not match',
+                ]"
+              >
+                <template #append>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    :icon="showConfirmPassword ? 'visibility_off' : 'visibility'"
+                    :aria-label="showConfirmPassword ? 'Hide password' : 'Show password'"
+                    @click="showConfirmPassword = !showConfirmPassword"
+                  />
+                </template>
+              </q-input>
+            </div>
+
+            <div class="panel-foot">
               <q-btn
                 unelevated
+                no-caps
                 color="primary"
-                icon="lock_reset"
-                label="Update Password"
+                label="Update password"
                 type="submit"
+                class="btn-primary"
                 :loading="savingPassword"
               />
-            </q-card-actions>
+            </div>
           </q-form>
         </q-card>
       </div>
@@ -240,9 +270,7 @@ const userInitials = computed(() => {
 })
 
 const statusLabel = computed(() => profileForm.status || 'Active')
-const statusColor = computed(() =>
-  String(statusLabel.value).toLowerCase() === 'active' ? 'positive' : 'grey-7',
-)
+const isActive = computed(() => String(statusLabel.value).toLowerCase() === 'active')
 
 watch(
   () => authStore.user,
@@ -305,18 +333,19 @@ async function saveProfile() {
       if (![404, 405, 501].includes(status)) {
         throw err
       }
-
-      userStore.updateProfile(profileForm)
     }
+
+    userStore.updateProfile(profileForm)
 
     activityLogsStore.addLog('Profile Updated', `${userStore.fullName} updated their profile.`)
     isEditing.value = false
     resetForm()
-    Notify.create({ type: 'positive', message: 'Profile updated.' })
+    Notify.create({ type: 'positive', message: 'Profile saved.' })
   } catch (err) {
     Notify.create({
       type: 'negative',
-      message: err.response?.data?.message || 'Unable to update profile. Please try again.',
+      message:
+        err.response?.data?.message || 'Profile not saved. Check your connection and try again.',
     })
   } finally {
     saving.value = false
@@ -329,9 +358,9 @@ async function savePassword() {
 
   try {
     await authStore.changePassword({
-      current_password: passwordForm.currentPassword,
-      password: passwordForm.password,
-      password_confirmation: passwordForm.confirmPassword,
+      old_password: passwordForm.currentPassword,
+      new_password: passwordForm.password,
+      new_password_confirmation: passwordForm.confirmPassword,
     })
 
     resetPasswordForm()
@@ -344,12 +373,12 @@ async function savePassword() {
       const errors = err.response.data?.errors || {}
       Notify.create({
         type: 'negative',
-        message: Object.values(errors).flat().join(' ') || 'Please check your password details.',
+        message: Object.values(errors).flat().join(' ') || 'Check your password details.',
       })
     } else {
       Notify.create({
         type: 'negative',
-        message: err.response?.data?.message || 'Unable to update password. Please try again.',
+        message: err.response?.data?.message || 'Password not updated. Try again.',
       })
     }
   } finally {
@@ -389,28 +418,123 @@ function resetPhotoInput() {
 </script>
 
 <style scoped>
+.profile-page {
+  --ink: #16202e;
+  --ink-soft: #5b6b7f;
+  --ink-faint: #8a97a8;
+  --line: #e4e9f0;
+  --surface: #ffffff;
+  --canvas: #f6f8fb;
+  --accent: #2f5bd6;
+
+  min-height: 100%;
+  padding: 28px 24px 40px;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+/* Page heading */
+.page-head {
+  margin: 0 auto 22px;
+}
+
+.page-title {
+  margin: 0;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+
+.page-sub {
+  margin: 6px 0 0;
+  max-width: 60ch;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+/* Layout */
 .profile-layout {
+  margin: 0 auto;
   display: grid;
-  grid-template-columns: 280px minmax(0, 1fr);
-  gap: 16px;
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
 }
 
 .profile-details-stack {
   display: grid;
-  gap: 16px;
+  gap: 20px;
 }
 
-.profile-summary,
-.profile-details {
-  border-radius: 8px;
+/* Panels */
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.panel-head {
+  padding: 20px 22px 16px;
+}
+
+.panel-title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.panel-sub {
+  margin: 4px 0 0;
+  max-width: 62ch;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-soft);
+}
+
+.panel-body {
+  padding: 0 22px 4px;
+}
+
+.panel-foot {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 22px;
+  background: #fafbfd;
+  border-top: 1px solid var(--line);
+}
+
+/* Summary panel */
+.panel--summary {
+  position: sticky;
+  top: 20px;
+}
+
+.summary-top {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 30px 22px 22px;
+}
+
+.avatar-wrap {
+  position: relative;
+  margin-bottom: 16px;
 }
 
 .profile-avatar {
-  background: #e3f2fd;
-  color: #1565c0;
+  background: #eef2fb;
+  color: var(--accent);
   font-size: 30px;
-  font-weight: 700;
-  border: 1px solid #bbdefb;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  box-shadow: 0 0 0 1px var(--line);
 }
 
 .profile-avatar img.object-fit {
@@ -420,50 +544,181 @@ function resetPhotoInput() {
   object-position: center;
 }
 
-.profile-photo-wrap {
-  position: relative;
-  width: 112px;
-  height: 112px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+.avatar-edit {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  width: 32px;
+  height: 32px;
+  min-height: 32px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 0 0 1px var(--line);
 }
 
-.profile-photo-wrap .profile-avatar {
-  box-shadow: 0 0 0 4px #ffffff;
+.avatar-edit :deep(.q-icon) {
+  font-size: 17px;
 }
 
 .hidden-photo-input {
   display: none;
 }
 
-.photo-actions {
-  min-height: 40px;
+.summary-name {
+  font-size: 16.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
 }
 
+.summary-role {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 550;
+  border: 1px solid var(--line);
+  color: var(--ink-soft);
+}
+
+.status-pill.is-active {
+  color: #1c6b46;
+  background: #edf8f2;
+  border-color: #cdeadc;
+}
+
+.status-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.photo-clear {
+  margin-top: 12px;
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
+
+/* Summary meta list */
+.summary-meta {
+  margin: 0;
+  padding: 4px 22px 18px;
+  border-top: 1px solid var(--line);
+}
+
+.meta-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 9px 0;
+}
+
+.meta-row + .meta-row {
+  border-top: 1px solid #f0f3f7;
+}
+
+.meta-row dt {
+  font-size: 12.5px;
+  color: var(--ink-faint);
+}
+
+.meta-row dd {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 550;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+
+/* Form */
 .form-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px;
-  padding: 12px;
+  gap: 4px 16px;
 }
 
 .span-2 {
   grid-column: span 2;
 }
 
-.profile-actions {
-  border-top: 1px solid #e5e7eb;
+.form-grid :deep(.q-field--outlined .q-field__control) {
+  border-radius: 9px;
+  background: #fff;
 }
 
-@media (max-width: 799px) {
-  .profile-layout,
+.form-grid :deep(.q-field--outlined .q-field__control:before) {
+  border-color: #dbe2ec;
+}
+
+.field--locked :deep(.q-field__control) {
+  background: #f7f9fc;
+}
+
+.field--locked :deep(.q-field__native),
+.field--locked :deep(.q-icon) {
+  color: var(--ink-faint);
+}
+
+/* Buttons */
+.btn-primary {
+  border-radius: 9px;
+  padding: 0 18px;
+  font-weight: 550;
+}
+
+.btn-quiet {
+  border-radius: 9px;
+  padding: 0 14px;
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+/* Responsive */
+@media (max-width: 1023px) {
+  .profile-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .panel--summary {
+    position: static;
+  }
+}
+
+@media (max-width: 599px) {
+  .profile-page {
+    padding: 20px 14px 32px;
+  }
+
   .form-grid {
     grid-template-columns: 1fr;
   }
 
   .span-2 {
     grid-column: span 1;
+  }
+
+  .panel-head,
+  .panel-body,
+  .panel-foot,
+  .summary-meta {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
   }
 }
 </style>

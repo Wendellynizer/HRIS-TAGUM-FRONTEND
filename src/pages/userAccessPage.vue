@@ -220,7 +220,7 @@
               outlined
               dense
               label="Username"
-              class="form-field"
+              class="form-field no-uppercase"
               :readonly="isViewMode"
               :rules="[
                 (val) => !!val || 'Username is required',
@@ -232,7 +232,7 @@
               v-model.trim="userForm.user_position"
               outlined
               dense
-              label="Position"
+              label="Designation"
               class="form-field"
               :readonly="isViewMode"
             />
@@ -274,11 +274,8 @@
                 dense
                 :type="showPassword ? 'text' : 'password'"
                 label="Password"
-                class="form-field"
-                :rules="[
-                  (val) => !!val || 'Password is required',
-                  (val) => val.length >= 8 || 'Use at least 8 characters',
-                ]"
+                class="form-field no-uppercase"
+                :rules="[(val) => !!val || 'Password is required']"
               >
                 <template #append>
                   <q-btn
@@ -297,7 +294,7 @@
                 dense
                 :type="showConfirmPassword ? 'text' : 'password'"
                 label="Confirm Password"
-                class="form-field"
+                class="form-field no-uppercase"
                 :rules="[
                   (val) => !!val || 'Confirm password is required',
                   (val) => val === userForm.password || 'Passwords do not match',
@@ -314,6 +311,77 @@
                 </template>
               </q-input>
             </template>
+          </div>
+          
+          <!-- Reset Password (edit mode only) -->
+          <div v-if="isEdit" class="reset-password-block">
+            <q-separator class="q-my-md" />
+            <div class="row items-center justify-between">
+              <div class="text-caption text-weight-bold text-grey-8">
+                Password
+                <div class="text-grey-6" style="font-weight: 500">
+                  Forgot password? Set a new one for this user.
+                </div>
+              </div>
+              <q-btn
+                flat
+                dense
+                no-caps
+                size="sm"
+                :color="showResetPasswordFields ? 'secondary' : 'primary'"
+                :icon="showResetPasswordFields ? 'lock_reset' : 'lock_reset'"
+                :label="showResetPasswordFields ? 'Confirm Reset' : 'Reset Password'"
+                :loading="resettingPassword"
+                @click="handleResetPasswordClick"
+              />
+            </div>
+
+            <div v-if="showResetPasswordFields" class="q-mt-sm">
+              <div class="form-grid">
+                <q-input
+                  v-model="resetPasswordForm.password"
+                  outlined
+                  dense
+                  :type="showResetPass ? 'text' : 'password'"
+                  label="New Password"
+                  class="form-field no-uppercase"
+                  :rules="[(val) => !!val || 'New password is required']"
+                >
+                  <template #append>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      :icon="showResetPass ? 'visibility_off' : 'visibility'"
+                      @click="showResetPass = !showResetPass"
+                    />
+                  </template>
+                </q-input>
+
+                <q-input
+                  v-model="resetPasswordForm.confirmPassword"
+                  outlined
+                  dense
+                  :type="showResetConfirm ? 'text' : 'password'"
+                  label="Confirm New Password"
+                  class="form-field no-uppercase"
+                  :rules="[
+                    (val) => !!val || 'Please confirm the new password',
+                    (val) => val === resetPasswordForm.password || 'Passwords do not match',
+                  ]"
+                >
+                  <template #append>
+                    <q-btn
+                      flat
+                      round
+                      dense
+                      :icon="showResetConfirm ? 'visibility_off' : 'visibility'"
+                      @click="showResetConfirm = !showResetConfirm"
+                    />
+                  </template>
+                </q-input>
+              </div>
+            </div>
           </div>
         </q-card-section>
 
@@ -349,10 +417,10 @@
     backdrop-filter="blur(4px)"
   >
     <q-card class="permissions-modal-card column no-wrap">
-      <q-card-section class="user-modal-header row items-center justify-between no-wrap q-pa-md">
+      <q-card-section class="permissions-header row items-center justify-between no-wrap q-pa-md">
         <div class="row items-center q-gutter-sm no-wrap">
-          <q-avatar size="36px" class="user-modal-avatar">
-            <q-icon name="admin_panel_settings" size="20px" />
+          <q-avatar size="38px" class="permissions-header-avatar">
+            <q-icon name="admin_panel_settings" size="19px" />
           </q-avatar>
           <div>
             <div class="text-subtitle1 text-weight-bold text-white leading-tight">
@@ -365,44 +433,135 @@
             </div>
           </div>
         </div>
-        <q-btn flat round dense icon="close" color="white" @click="permissionsModalOpen = false" />
+        <q-btn flat round dense icon="close" color="grey-7" @click="permissionsModalOpen = false" />
       </q-card-section>
 
-      <q-inner-loading :showing="permissionsLoading" color="primary" />
+      <q-inner-loading :showing="permissionsLoading" color="grey-8" />
 
       <q-card-section class="q-pa-md permissions-body">
-        <table class="permissions-table">
-          <thead>
-            <tr>
-              <th class="text-left">Module</th>
-              <th>View</th>
-              <th>Add</th>
-              <th>Edit</th>
-              <th>Delete</th>
-              <th>Print</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="mod in modules" :key="mod.mkey">
-              <td class="text-left text-weight-bold">{{ moduleLabel(mod) }}</td>
-              <td v-for="action in ['view', 'add', 'edit', 'delete', 'print']" :key="action">
-                <q-checkbox v-model="permissionsForm[mod.mkey][action]" dense />
-              </td>
-            </tr>
-            <tr v-if="!permissionsLoading && modules.length === 0">
-              <td colspan="6" class="text-grey-6 q-py-md">No modules found.</td>
-            </tr>
-          </tbody>
-        </table>
+        <div class="row items-center q-col-gutter-sm q-mb-md permissions-toolbar">
+          <div class="col">
+            <q-input
+              v-model="moduleSearchQuery"
+              outlined
+              dense
+              clearable
+              placeholder="Search module..."
+              class="search-input module-search"
+            >
+              <template #prepend>
+                <q-icon name="search" color="grey-6" />
+              </template>
+            </q-input>
+          </div>
+          <!-- <q-select
+            v-model="employmentTypeFilter"
+            :options="employmentTypeOptions"
+            outlined
+            dense
+            clearable
+            label="Employment Type"
+            class="search-input module-search"
+          /> -->
+        </div>
+
+        <div class="permissions-table-wrap">
+          <table class="permissions-table">
+            <thead>
+              <tr>
+                <th class="text-left">Module</th>
+                <th v-for="action in PERMISSION_ACTIONS" :key="action.key">
+                  <div class="column-header column-items-center">
+                    <span>{{ action.label }}</span>
+                  </div>
+                </th>
+              </tr>
+            </thead>
+
+            <tbody v-for="group in groupedModules" :key="group.key">
+              <tr class="module-group-row" @click="toggleGroup(group.key)">
+                <td colspan="6">
+                  <div class="row items-center no-wrap">
+                    <q-icon
+                      name="chevron_right"
+                      size="18px"
+                      class="module-group-arrow q-mr-sm"
+                      :class="{ 'module-group-arrow--open': expandedGroups[group.key] }"
+                    />
+                    <q-checkbox
+                      dense
+                      size="sm"
+                      color="dark"
+                      class="q-mr-sm pds-checkbox"
+                      :model-value="groupIndeterminate(group) ? null : groupAllChecked(group)"
+                      @click.stop="toggleGroupAll(group)"
+                    >
+                      <q-tooltip>Toggle all permissions in {{ group.label }}</q-tooltip>
+                    </q-checkbox>
+                    <span class="text-weight-bold">{{ group.label }}</span>
+                    <q-badge
+                      rounded
+                      class="q-ml-sm module-group-count"
+                      :label="group.modules.length"
+                    />
+                  </div>
+                </td>
+              </tr>
+
+              <template v-if="expandedGroups[group.key]">
+                <tr v-for="mod in group.modules" :key="mod.mkey" class="module-row">
+                  <td class="text-left module-name">
+                    <div class="row items-center no-wrap">
+                      <q-checkbox
+                        dense
+                        size="sm"
+                        color="dark"
+                        class="q-mr-sm pds-checkbox"
+                        :model-value="rowIndeterminate(mod) ? null : rowAllChecked(mod)"
+                        @click="toggleRowAll(mod)"
+                      >
+                        <q-tooltip>Select all permissions for this module</q-tooltip>
+                      </q-checkbox>
+                      <span>{{ moduleLabel(mod) }}</span>
+                      <q-badge
+                        v-if="moduleEmploymentType(mod)"
+                        outline
+                        color="grey-7"
+                        class="q-ml-xs"
+                        :label="moduleEmploymentType(mod)"
+                      />
+                    </div>
+                  </td>
+                  <td v-for="action in PERMISSION_ACTIONS" :key="action.key">
+                    <q-checkbox
+                      v-model="permissionsForm[mod.mkey][action.key]"
+                      dense
+                      color="dark"
+                      class="pds-checkbox"
+                    />
+                  </td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+
+          <div
+            v-if="!permissionsLoading && groupedModules.length === 0"
+            class="text-grey-6 q-py-lg text-center"
+          >
+            No modules found.
+          </div>
+        </div>
       </q-card-section>
 
       <q-card-actions class="row justify-end q-pa-md user-form-actions">
         <q-btn flat color="grey-8" label="Cancel" @click="permissionsModalOpen = false" />
         <q-btn
           unelevated
-          color="primary"
           icon="save"
           label="Save Permissions"
+          class="permissions-save-btn"
+          color="primary"
           :loading="permissionsSaving"
           @click="savePermissions"
         />
@@ -418,6 +577,7 @@ import { useRouter } from 'vue-router'
 import { api } from '@/boot/api'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useAuthStore } from '@/stores/authStore'
+import BASEURL from '@/services/baseUrls'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -449,20 +609,43 @@ const columns = [
     align: 'left',
     sortable: true,
   },
+  {
+    name: 'username',
+    label: 'Username',
+    field: 'username',
+    align: 'left',
+    sortable: true,
+  },
+  {
+    name: 'role',
+    label: 'Role',
+    field: 'role',
+    align: 'left',
+    sortable: true,
+  },
   { name: 'username', label: 'Username', field: 'username', align: 'left', sortable: true },
-  { name: 'role', label: 'Role', field: 'role', align: 'left', sortable: true },
+  {
+    name: 'user_position',
+    label: 'Designation',
+    field: 'user_position',
+    align: 'left',
+    sortable: true,
+  },
   { name: 'status', label: 'Status', field: 'status', align: 'center', sortable: true },
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const pageFrom = computed(() =>
-  pagination.value.rowsNumber === 0
-    ? 0
-    : (pagination.value.page - 1) * pagination.value.rowsPerPage + 1,
-)
+const pageFrom = computed(() => {
+  if (filteredRows.value.length === 0) return 0
+  return (pagination.value.page - 1) * pagination.value.rowsPerPage + 1
+})
+
 const pageTo = computed(() =>
   Math.min(pagination.value.page * pagination.value.rowsPerPage, pagination.value.rowsNumber),
 )
+
+const employmentTypeFilter = ref(null)
+// const employmentTypeOptions = ['Regular', 'Casual', 'Contractual', 'Honorarium']
 
 function isActiveStatus(status) {
   return String(status || '').toLowerCase() === 'active'
@@ -479,7 +662,7 @@ function notify(type, message) {
   $q.notify({ type, message, position: 'top', timeout: 2500 })
 }
 
-// ---------- Fetch / list ----------
+// Fetch / list
 async function fetchUsers() {
   loading.value = true
   error.value = ''
@@ -528,7 +711,7 @@ function onSearchInput() {
   }, 300)
 }
 
-// ---------- Add / Edit / View modal ----------
+// Add / Edit / View modal
 const userModalOpen = ref(false)
 const userModalMode = ref('create') // 'create' | 'edit' | 'view'
 const userFormLoading = ref(false)
@@ -539,6 +722,7 @@ const showConfirmPassword = ref(false)
 
 const isCreate = computed(() => userModalMode.value === 'create')
 const isViewMode = computed(() => userModalMode.value === 'view')
+const isEdit = computed(() => userModalMode.value === 'edit')
 
 const userModalTitle = computed(() => {
   if (isCreate.value) return 'Add User'
@@ -583,6 +767,7 @@ function openAddUserModal() {
   Object.assign(userForm, createEmptyUserForm())
   showPassword.value = false
   showConfirmPassword.value = false
+  resetResetPasswordState()
   userModalOpen.value = true
 }
 
@@ -590,6 +775,7 @@ async function openUserDetail(row, mode) {
   userModalMode.value = mode
   selectedUser.value = row
   fillUserForm(row)
+  resetResetPasswordState()
   userModalOpen.value = true
 
   userFormLoading.value = true
@@ -616,6 +802,7 @@ function openEditUserModal(row) {
 
 function closeUserModal() {
   userModalOpen.value = false
+  resetResetPasswordState()
 }
 
 async function saveUser() {
@@ -665,7 +852,71 @@ async function saveUser() {
   }
 }
 
-// ---------- Toggle status ----------
+// Reset password (superadmin sets a new password for the user)
+const showResetPasswordFields = ref(false)
+const showResetPass = ref(false)
+const showResetConfirm = ref(false)
+const resettingPassword = ref(false)
+
+function createEmptyResetPasswordForm() {
+  return { password: '', confirmPassword: '' }
+}
+
+const resetPasswordForm = reactive(createEmptyResetPasswordForm())
+
+function resetResetPasswordState() {
+  showResetPasswordFields.value = false
+  showResetPass.value = false
+  showResetConfirm.value = false
+  Object.assign(resetPasswordForm, createEmptyResetPasswordForm())
+}
+
+function handleResetPasswordClick() {
+  if (!showResetPasswordFields.value) {
+    // First click: just reveal the fields
+    showResetPasswordFields.value = true
+    showResetPass.value = false
+    showResetConfirm.value = false
+    Object.assign(resetPasswordForm, createEmptyResetPasswordForm())
+  } else {
+    // Second click: fields are visible, submit the reset
+    resetPassword()
+  }
+}
+
+async function resetPassword() {
+  if (!selectedUser.value) return
+
+  if (!resetPasswordForm.password) {
+    notify('negative', 'New password is required.')
+    return
+  }
+  if (resetPasswordForm.password !== resetPasswordForm.confirmPassword) {
+    notify('negative', 'Passwords do not match.')
+    return
+  }
+
+  resettingPassword.value = true
+  try {
+    await api.post(`/users/${selectedUser.value.id}/reset-password`, {
+      password: resetPasswordForm.password,
+      password_confirmation: resetPasswordForm.confirmPassword,
+    })
+    activityLogsStore.addLog(
+      'User Password Reset',
+      `Password was reset for ${selectedUser.value.firstname} ${selectedUser.value.lastname} (${selectedUser.value.username}).`,
+    )
+    notify('positive', 'Password reset successfully.')
+    resetResetPasswordState()
+  } catch (err) {
+    console.error('Failed to reset password:', err)
+    notify('negative', err.response?.data?.message || 'Failed to reset password.')
+  } finally {
+    resettingPassword.value = false
+  }
+}
+
+// Toggle status
 async function toggleStatus(row) {
   togglingId.value = row.id
   try {
@@ -684,27 +935,181 @@ async function toggleStatus(row) {
   }
 }
 
-// ---------- Permissions ----------
+// Permissions
 const permissionsModalOpen = ref(false)
 const permissionsLoading = ref(false)
 const permissionsSaving = ref(false)
 const permissionsUser = ref(null)
 const modules = ref([])
 const permissionsForm = reactive({})
+const moduleSearchQuery = ref('')
+
+const PERMISSION_ACTIONS = [
+  { key: 'view', label: 'View' },
+  { key: 'add', label: 'Add' },
+  { key: 'edit', label: 'Edit' },
+  { key: 'delete', label: 'Delete' },
+  { key: 'print', label: 'Print' },
+]
+const ACTION_KEYS = PERMISSION_ACTIONS.map((a) => a.key)
+
+const PARENT_MODULES = [
+  { key: 'admin', label: 'Admin', match: ['admin', 'user', 'role', 'permission', 'access'] },
+  { key: 'library', label: 'Library', match: ['library', 'book', 'catalog', 'borrow', 'lending'] },
+  { key: 'report', label: 'Report', match: ['report', 'analytics', 'statistic', 'summary'] },
+  { key: 'settings', label: 'Settings', match: ['setting', 'config', 'system', 'preference'] },
+  {
+    key: 'payroll',
+    label: 'Payroll',
+    match: ['payroll', 'salary', 'payslip', 'compensation', 'benefit'],
+  },
+]
 
 function moduleLabel(mod) {
   return mod.mtext || mod.mkey
 }
 
+// Maps a module's raw mparent value to its top-level group + (optional) employment-type sub-tag.
+const ADMIN_PARENT_MAP = {
+  transadmin: { group: 'admin', employmentType: null }, // general/base admin, no sub-type
+  transadminregular: { group: 'admin', employmentType: 'Regular' },
+  transadmincasual: { group: 'admin', employmentType: 'Casual' },
+  transadmincontractual: { group: 'admin', employmentType: 'Contractual' },
+  transadminhonorarium: { group: 'admin', employmentType: 'Honorarium' },
+}
+
+// Maps the backend's grouping keys (from ModuleAccessLookupController) to this component's group keys/labels.
+const BACKEND_GROUP_MAP = {
+  admin: 'admin',
+  payroll: 'payroll',
+  settings: 'settings',
+  reports: 'report',
+  libraries: 'library',
+}
+
+function classifyModule(mod) {
+  if (mod._backendGroup && BACKEND_GROUP_MAP[mod._backendGroup]) {
+    return BACKEND_GROUP_MAP[mod._backendGroup]
+  }
+
+  // fallback only for anything the backend didn't categorize (shouldn't normally hit this)
+  const haystack = `${mod.mkey || ''} ${mod.mtext || ''}`.toLowerCase()
+  const found = PARENT_MODULES.find((p) => p.match.some((kw) => haystack.includes(kw)))
+  return found ? found.key : 'other'
+}
+
+function moduleEmploymentType(mod) {
+  const parent = String(mod.mparent || '').toLowerCase()
+  return ADMIN_PARENT_MAP[parent]?.employmentType || null
+}
+
 function emptyModulePermissions() {
-  return { view: false, add: false, edit: false, delete: false, print: false }
+  return ACTION_KEYS.reduce((acc, key) => ({ ...acc, [key]: false }), {})
+}
+
+
+// Row: has every action been checked for this module?
+function rowAllChecked(mod) {
+  const perm = permissionsForm[mod.mkey]
+  if (!perm) return false
+  return ACTION_KEYS.every((key) => perm[key])
+}
+
+// Row: is this module partially checked (some but not all actions)?
+function rowIndeterminate(mod) {
+  const perm = permissionsForm[mod.mkey]
+  if (!perm) return false
+  const checked = ACTION_KEYS.filter((key) => perm[key]).length
+  return checked > 0 && checked < ACTION_KEYS.length
+}
+
+// Row: toggle every action for a single module on/off.
+function toggleRowAll(mod) {
+  const perm = permissionsForm[mod.mkey]
+  if (!perm) return
+  const next = !rowAllChecked(mod)
+  ACTION_KEYS.forEach((key) => {
+    perm[key] = next
+  })
+}
+
+// Group: has every module in this group had every action checked?
+function groupAllChecked(group) {
+  return group.modules.length > 0 && group.modules.every((mod) => rowAllChecked(mod))
+}
+
+// Group: is any module in this group partially or fully checked, but not the whole group?
+function groupIndeterminate(group) {
+  const anyChecked = group.modules.some((mod) => rowAllChecked(mod) || rowIndeterminate(mod))
+  return anyChecked && !groupAllChecked(group)
+}
+
+// Group: toggle every action for every module in this group.
+function toggleGroupAll(group) {
+  const next = !groupAllChecked(group)
+  group.modules.forEach((mod) => {
+    const perm = permissionsForm[mod.mkey]
+    if (!perm) return
+    ACTION_KEYS.forEach((key) => {
+      perm[key] = next
+    })
+  })
+}
+
+// Modules filtered by the search box (matches module label or key).
+const filteredModules = computed(() => {
+  const query = moduleSearchQuery.value?.trim().toLowerCase()
+  return modules.value.filter((mod) => {
+    const label = moduleLabel(mod).toLowerCase()
+    const key = String(mod.mkey || '').toLowerCase()
+    const matchesQuery = !query || label.includes(query) || key.includes(query)
+    const matchesEmploymentType =
+      !employmentTypeFilter.value || moduleEmploymentType(mod) === employmentTypeFilter.value
+    return matchesQuery && matchesEmploymentType
+  })
+})
+
+const groupedModules = computed(() => {
+  const buckets = {}
+  PARENT_MODULES.forEach((parent) => {
+    buckets[parent.key] = { key: parent.key, label: parent.label, modules: [] }
+  })
+  buckets.other = { key: 'other', label: 'Other', modules: [] }
+
+  filteredModules.value.forEach((mod) => {
+    buckets[classifyModule(mod)].modules.push(mod)
+  })
+
+  return Object.values(buckets).filter((group) => group.modules.length > 0)
+})
+
+const expandedGroups = reactive({})
+
+watch(
+  groupedModules,
+  (groups) => {
+    groups.forEach((group) => {
+      if (!(group.key in expandedGroups)) expandedGroups[group.key] = true
+    })
+  },
+  { immediate: true },
+)
+
+function toggleGroup(key) {
+  expandedGroups[key] = !expandedGroups[key]
 }
 
 async function ensureModulesLoaded() {
   if (modules.value.length > 0) return
   try {
-    const { data } = await api.get('/modules')
-    modules.value = Array.isArray(data) ? data : data.data || []
+    const { data } = await api.get(BASEURL.LOOKUP.MODULES)
+    if (Array.isArray(data)) {
+      modules.value = data
+    } else {
+      modules.value = Object.entries(data || {}).flatMap(([groupKey, mods]) =>
+        (mods || []).map((mod) => ({ ...mod, _backendGroup: groupKey })),
+      )
+    }
   } catch (err) {
     console.error('Failed to load modules:', err)
     notify('negative', 'Failed to load modules.')
@@ -715,6 +1120,7 @@ async function openPermissionsModal(row) {
   permissionsUser.value = row
   permissionsModalOpen.value = true
   permissionsLoading.value = true
+  moduleSearchQuery.value = ''
 
   try {
     await ensureModulesLoaded()
@@ -782,7 +1188,7 @@ async function savePermissions() {
   }
 }
 
-// ---------- Lifecycle ----------
+// Lifecycle
 onMounted(() => {
   fetchUsers()
 })
@@ -883,7 +1289,8 @@ watch(
 .permissions-modal-card {
   width: 720px;
   max-width: 95vw;
-  border-radius: 8px;
+  border-radius: 10px;
+  overflow: hidden;
 }
 
 .user-modal-header {
@@ -897,6 +1304,20 @@ watch(
 
 .modal-subtitle {
   opacity: 0.85;
+}
+
+.permissions-header {
+  background: var(--q-primary, #1b8a3e);
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.permissions-header .modal-subtitle {
+  opacity: 1;
+}
+
+.permissions-header-avatar {
+  background: rgba(255, 255, 255, 0.18);
+  color: #ffffff;
 }
 
 .user-form {
@@ -918,32 +1339,155 @@ watch(
   grid-column: span 2;
 }
 
+.reset-password-block {
+  margin-top: 4px;
+}
+
 .user-form-actions {
   border-top: 1px solid #e5e7eb;
 }
 
 .permissions-body {
   overflow-x: auto;
+  background: #ffffff;
+}
+
+.module-search :deep(.q-field__control) {
+  background: #ffffff;
+}
+
+.permissions-toolbar {
+  flex-wrap: wrap;
+}
+
+/* .permissions-save-btn {
+  border-radius: 6px;
+  font-weight: 600;
+  padding: 8px 18px;
+  background: #1f2937;
+  color: #ffffff;
+} */
+
+.permissions-save-btn:hover {
+  background: #111827;
+}
+
+.permissions-table-wrap {
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #ffffff;
 }
 
 .permissions-table {
   width: 100%;
   border-collapse: collapse;
-}
-
-.permissions-table th,
-.permissions-table td {
-  padding: 8px 10px;
-  border-bottom: 1px solid #e5e7eb;
-  text-align: center;
   font-size: 13px;
 }
 
-.permissions-table th {
-  color: #4b5563;
+.permissions-table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 11px 10px;
+  text-align: center;
+  color: #64748b;
+  background: #f8fafc;
+  border-bottom: 1px solid #e2e8f0;
   text-transform: uppercase;
   font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.permissions-table thead th:first-child {
+  text-align: left;
+  padding-left: 16px;
+}
+
+.column-header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+/* Neutral, monochrome checkbox styling throughout the permissions table */
+.pds-checkbox :deep(.q-checkbox__inner) {
+  color: #cbd5e1;
+}
+
+.pds-checkbox :deep(.q-checkbox__inner--truthy),
+.pds-checkbox :deep(.q-checkbox__inner--indet) {
+  color: #1f2937;
+}
+
+/* Group divider row */
+.module-group-row {
+  cursor: pointer;
+  user-select: none;
+  background: #fafbfc;
+  transition: background-color 0.15s ease;
+}
+
+.module-group-row:hover {
+  background: #f3f4f6;
+}
+
+.module-group-row td {
+  padding: 10px 16px;
+  border-top: 1px solid #e5e7eb;
+  border-bottom: 1px solid #e5e7eb;
+  font-size: 12.5px;
+  color: #1f2937;
+  text-transform: uppercase;
   letter-spacing: 0.4px;
+}
+
+.module-group-arrow {
+  color: #94a3b8;
+  transition: transform 0.18s ease;
+}
+
+.module-group-arrow--open {
+  transform: rotate(90deg);
+  color: #1f2937;
+}
+
+.module-group-count {
+  font-size: 11px;
+  font-weight: 700;
+  min-width: 22px;
+  padding: 2px 7px;
+  background: #e2e8f0;
+  color: #475569;
+}
+
+/* Module data rows */
+.module-row td {
+  padding: 9px 10px;
+  border-bottom: 1px solid #f0f2f4;
+  text-align: center;
+}
+
+.module-row:hover {
+  background: #fafbfc;
+}
+
+.module-row:last-child td {
+  border-bottom: none;
+}
+
+.module-name {
+  text-align: left;
+  padding-left: 16px !important;
+  font-weight: 600;
+  color: #374151;
+}
+
+.no-uppercase :deep(.q-field__native),
+.no-uppercase :deep(.q-field__input) {
+  text-transform: none !important;
 }
 
 @media (max-width: 599px) {
