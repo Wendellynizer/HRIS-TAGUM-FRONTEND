@@ -484,64 +484,13 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       }
     },
 
-    // submitCreateRequest(employeeProfileId, requested) {
-    //   const tempId = makeTempId()
-    //   this.pendingCreates.push({
-    //     type: 'create',
-    //     tempId,
-    //     employeeProfileId,
-    //     requested: { ...requested },
-    //     requestedAt: new Date().toISOString(),
-    //     status: 'pending',
-    //   })
-    //   return tempId
-    //   // return api.post(`${BASEURL.SERVICE_RECORD}/${employeeProfileId}/create-requests`, requested)
-    // },
-
-    // submitEditRequest(serviceId, original, requested) {
-    //   this.pendingEditsByService[serviceId] = {
-    //     type: 'edit',
-    //     original: { ...original },
-    //     requested: { ...requested },
-    //     requestedAt: new Date().toISOString(),
-    //     status: 'pending',
-    //   }
-    //   // return api.post(`${BASEURL.SERVICE(serviceId)}/edit-requests`, requested)
-    // },
-
-    // submitDeleteRequest(serviceId, original) {
-    //   this.pendingEditsByService[serviceId] = {
-    //     type: 'delete',
-    //     original: { ...original },
-    //     requested: null,
-    //     requestedAt: new Date().toISOString(),
-    //     status: 'pending',
-    //   }
-    //   // return api.post(`${BASEURL.SERVICE(serviceId)}/delete-requests`)
-    // },
-
-    async fetchOwnedChangeRequests() {
-      this.ownedChangeRequestsLoading = true
-      try {
-        const response = await api.get(BASEURL.SERVICE_CHANGE_REQUESTS_OWNED)
-        const requests = normalizeChangeRequestList(response.data)
-        this.ownedChangeRequests = await enrichChangeRequests(requests, (serviceId) =>
-          this.fetchServiceById(serviceId),
-        )
-      } catch (error) {
-        console.error('Failed to fetch owned change requests:', error)
-      } finally {
-        this.ownedChangeRequestsLoading = false
-      }
-    },
-
     // superadmin approval queue
     async fetchChangeRequests() {
       this.changeRequestsLoading = true
       this.changeRequestsError = null
       try {
-        const response = await api.get(BASEURL.SERVICE_CHANGE_REQUESTS)
-        const requests = normalizeChangeRequestList(response.data)
+        const allRows = await this.fetchAllChangeRequestPages(BASEURL.SERVICE_CHANGE_REQUESTS)
+        const requests = normalizeChangeRequestList(allRows)
         this.changeRequests = await enrichChangeRequests(requests, (serviceId) =>
           this.fetchServiceById(serviceId),
         )
@@ -552,6 +501,40 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       } finally {
         this.changeRequestsLoading = false
       }
+    },
+
+    async fetchOwnedChangeRequests() {
+      this.ownedChangeRequestsLoading = true
+      try {
+        const allRows = await this.fetchAllChangeRequestPages(BASEURL.SERVICE_CHANGE_REQUESTS_OWNED)
+        const requests = normalizeChangeRequestList(allRows)
+        this.ownedChangeRequests = await enrichChangeRequests(requests, (serviceId) =>
+          this.fetchServiceById(serviceId),
+        )
+      } catch (error) {
+        console.error('Failed to fetch owned change requests:', error)
+      } finally {
+        this.ownedChangeRequestsLoading = false
+      }
+    },
+
+    async fetchAllChangeRequestPages(url) {
+      const perPage = 100 // ask for a bigger page size to minimize round trips
+      const firstResponse = await api.get(url, { params: { page: 1, per_page: perPage } })
+      const firstData = firstResponse.data
+      const firstRows = Array.isArray(firstData) ? firstData : (firstData?.data ?? [])
+      const lastPage = Number(firstData?.last_page) || 1
+
+      let allRows = [...firstRows]
+      for (let page = 2; page <= lastPage; page++) {
+        const response = await api.get(url, { params: { page, per_page: perPage } })
+        const data = response.data
+        const rows = Array.isArray(data) ? data : (data?.data ?? [])
+        if (rows.length === 0) break
+        allRows = [...allRows, ...rows]
+      }
+
+      return allRows
     },
 
     async fetchChangeRequestById(changeRequestId) {
