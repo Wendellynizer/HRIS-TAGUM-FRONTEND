@@ -236,37 +236,6 @@
         </q-card-actions>
       </q-card>
     </q-dialog>
-
-    <!-- REJECT REMARKS DIALOG
-    <q-dialog v-model="rejectDialogOpen" backdrop-filter="blur(4px)">
-      <q-card style="width: 480px; max-width: 92vw">
-        <q-card-section class="row items-center q-gutter-sm">
-          <q-icon name="cancel" color="negative" size="24px" />
-          <span class="text-subtitle1 text-weight-bold">Reject Request</span>
-        </q-card-section>
-        <q-card-section class="q-pt-none">
-          <q-input
-            v-model="rejectRemarks"
-            outlined
-            type="textarea"
-            label="Reason for rejection"
-            hint="This will be shown to the requester."
-            autofocus
-          />
-        </q-card-section>
-        <q-card-actions align="right">
-          <q-btn flat label="Cancel" color="grey-7" v-close-popup />
-          <q-btn
-            unelevated
-            label="Confirm Reject"
-            color="negative"
-            :disable="!rejectRemarks.trim()"
-            :loading="rejecting"
-            @click="confirmReject"
-          />
-        </q-card-actions>
-      </q-card>
-    </q-dialog> -->
   </div>
 </template>
 
@@ -386,7 +355,7 @@ const dateRangeLabel = computed(() => {
   return from || to
 })
 
-// ---- field labels / diff helpers (mirrors ServiceRecordsList.vue) ----
+// field labels / diff helpers (mirrors ServiceRecordsList.vue)
 // const fieldLabels = {
 //   from_date: 'Date From',
 //   to_date: 'Date To',
@@ -472,7 +441,7 @@ function normalizeDate(value) {
 //       after: displayFieldValue(serviceFieldValue(after, key), key),
 //     }))
 // }
-// -----------------------------------------------------------------
+//-
 
 const pendingRequests = computed(() => {
   if (isSuperadmin.value) {
@@ -496,8 +465,14 @@ const completedRequests = computed(() => {
     ? allCompletedChangeRequests.value
     : (ownedChangeRequests.value || []).filter((r) => r.status !== 'pending')
 
-  return source.map((request, index) => makeRequestRow(request, request.type, request.id ?? index))
+  return source
+    .map((request, index) => makeRequestRow(request, request.type, request.id ?? index))
+    .sort(sortByModifiedDate)
 })
+
+function sortByModifiedDate(left, right) {
+  return String(right.modifiedAt || '').localeCompare(String(left.modifiedAt || ''))
+}
 
 const filteredPendingRequests = computed(() =>
   pendingRequests.value.filter((request) => matchesFilters(request, 'pending', false)),
@@ -604,7 +579,17 @@ function sortByRequestDate(left, right) {
 }
 
 function formatDate(value) {
-  return value ? new Date(value).toLocaleString() : '—'
+  if (!value) return '—'
+
+  let normalized = value
+  if (typeof value === 'string' && value.includes(' ') && !value.includes('T')) {
+    normalized = value.replace(' ', 'T') + (value.endsWith('Z') ? '' : 'Z')
+  }
+
+  const date = new Date(normalized)
+  if (Number.isNaN(date.getTime())) return '—'
+
+  return date.toLocaleString()
 }
 
 function requestTypeLabel(type) {
@@ -634,7 +619,7 @@ function resetFilters() {
   filters.status = null
 }
 
-// ---- view / approve / reject dialog logic ----
+// view / approve / reject dialog logic
 const viewDialogOpen = ref(false)
 const rejectDialogOpen = ref(false)
 const selectedRequest = ref(null)
@@ -738,9 +723,6 @@ async function confirmReject() {
   }
 }
 
-console.log('authStore.user:', authStore.user)
-console.log('isSuperadmin:', isSuperadmin.value)
-// -----------------------------------------------
 function getRequestId(request) {
   return request?.changeRequestId ?? request?.id ?? null
 }
