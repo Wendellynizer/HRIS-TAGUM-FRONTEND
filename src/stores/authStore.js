@@ -163,6 +163,62 @@ export const useAuthStore = defineStore('auth', () => {
         .toLowerCase() === 'super admin',
   )
 
+  const PERMISSION_ACTIONS = ['view', 'add', 'edit', 'delete', 'print']
+
+  function normalizePermissionFlags(flags) {
+    if (!flags || typeof flags !== 'object') return null
+
+    return PERMISSION_ACTIONS.reduce((acc, action) => {
+      // The API exposes DB-style columns (`tview`); PermissionService uses `view`.
+      acc[action] = Boolean(flags[action] ?? flags[`t${action}`])
+      return acc
+    }, {})
+  }
+
+
+  const permissions = computed(() => {
+    const raw = user.value?.permissions
+    if (!raw || typeof raw !== 'object') return {}
+
+    const result = {}
+    const assign = (mkey, flags) => {
+      const normalized = normalizePermissionFlags(flags)
+      if (normalized) result[mkey] = normalized
+    }
+
+    if (Array.isArray(raw)) {
+      raw.forEach((entry) => {
+        if (!entry || typeof entry !== 'object') return
+        Object.entries(entry).forEach(([mkey, flags]) => assign(mkey, flags))
+      })
+    } else {
+      Object.entries(raw).forEach(([mkey, flags]) => assign(mkey, flags))
+    }
+
+    return result
+  })
+
+  function can(mkey, action = 'view') {
+    if (!user.value) return false
+    if (isSuperadmin.value) return true
+
+    const resolved = String(action ?? '')
+      .trim()
+      .toLowerCase()
+    if (!PERMISSION_ACTIONS.includes(resolved)) return false
+
+    return Boolean(permissions.value[mkey]?.[resolved])
+  }
+
+  // True when the user may view at least one of the given module keys.
+  function canAny(mkeys) {
+    if (!user.value) return false
+    if (isSuperadmin.value) return true
+
+    const list = Array.isArray(mkeys) ? mkeys : [mkeys]
+    return list.some((mkey) => can(mkey, 'view'))
+  }
+
   async function login(credentials) {
     await ensureCsrfCookie()
     const { data } = await api.post('/login', credentials)
@@ -205,6 +261,9 @@ export const useAuthStore = defineStore('auth', () => {
     sessionChecked,
     isAuthenticated,
     isSuperadmin,
+    permissions,
+    can,
+    canAny,
     setUser,
     clearUser,
     initializeAuthSync,
