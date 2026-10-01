@@ -29,9 +29,12 @@ const BASEURL = {
   SERVICE_CHANGE_REQUEST: (id) => `/service-change-requests/${id}`,
   SERVICE_CHANGE_REQUEST_APPROVE: (id) => `/service-change-requests/${id}/approve`,
   SERVICE_CHANGE_REQUEST_REJECT: (id) => `/service-change-requests/${id}/reject`,
-  SERVICE_CHANGE_REQUEST_REQUEST_ADD: (employeeId) => `/service-change-requests/request-add/${employeeId}`,
-  SERVICE_CHANGE_REQUEST_REQUEST_UPDATE: (serviceId) => `/service-change-requests/request-update/${serviceId}`,
-  SERVICE_CHANGE_REQUEST_REQUEST_DELETE: (serviceId) => `/service-change-requests/request-delete/${serviceId}`,
+  SERVICE_CHANGE_REQUEST_REQUEST_ADD: (employeeId) =>
+    `/service-change-requests/request-add/${employeeId}`,
+  SERVICE_CHANGE_REQUEST_REQUEST_UPDATE: (serviceId) =>
+    `/service-change-requests/request-update/${serviceId}`,
+  SERVICE_CHANGE_REQUEST_REQUEST_DELETE: (serviceId) =>
+    `/service-change-requests/request-delete/${serviceId}`,
 }
 
 export default BASEURL

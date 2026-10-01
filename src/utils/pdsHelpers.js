@@ -1,4 +1,4 @@
-import { createPDS } from '@/models/pds'
+import { createBasePDS } from '@/models/pds'
 
 export const EXCLUDED_UPPERCASE_KEYS = new Set([
   'email',
@@ -60,19 +60,27 @@ export function cloneRecord(data) {
  * Recursively converts string values in payload to uppercase,
  * preserving excluded keys like email and file paths.
  */
-export function uppercasePayload(data, fieldKey = '') {
+export function toUpperCasePayload(data, fieldKey = '') {
   if (typeof data === 'string') {
     return EXCLUDED_UPPERCASE_KEYS.has(fieldKey) ? data.trim() : data.trim().toUpperCase()
   }
+
   if (Array.isArray(data)) {
-    return data.map((element) => uppercasePayload(element, fieldKey))
+    return data.map((element) => toUpperCasePayload(element, fieldKey))
   }
+
   if (data !== null && typeof data === 'object') {
     return Object.fromEntries(
-      Object.entries(data).map(([propertyKey, propertyValue]) => [
-        propertyKey,
-        uppercasePayload(propertyValue, propertyKey),
-      ]),
+      Object.entries(data).map(([propertyKey, propertyValue]) => {
+        let val = propertyValue
+        if (propertyKey === 'salary' && typeof val === 'string') {
+          val = Number(val.replace(/,/g, ''))
+        }
+        return [
+          propertyKey,
+          toUpperCasePayload(val, propertyKey),
+        ]
+      }),
     )
   }
   return data
@@ -253,8 +261,7 @@ export function diffScalarFields(originalRecord, currentRecord) {
 export function diffProfilePicture(originalRecord, currentRecord) {
   const hadPhoto = Boolean(originalRecord.profile_pic && String(originalRecord.profile_pic).trim())
   const hasCurrentPhoto = Boolean(
-    (currentRecord.profile_pic && String(currentRecord.profile_pic).trim()) ||
-    currentRecord._photoFile,
+    currentRecord.profile_pic && String(currentRecord.profile_pic).trim(),
   )
 
   return hadPhoto && !hasCurrentPhoto ? null : undefined
@@ -264,7 +271,7 @@ export function diffProfilePicture(originalRecord, currentRecord) {
  * Normalizes and hydrates raw PDS data received from backend.
  */
 export function normalizePdsRecord(backendData = {}) {
-  const emptyModel = createPDS()
+  const emptyModel = createBasePDS()
   const backendPersonalAddt = backendData.personal_addt || {}
 
   const mergedPersonalAddt = {
@@ -333,5 +340,5 @@ export function generatePdsUpdateDiff(originalPdsData, currentPdsData) {
     diffPayload.profile_pic = profilePicDiff
   }
 
-  return uppercasePayload(diffPayload)
+  return toUpperCasePayload(diffPayload)
 }

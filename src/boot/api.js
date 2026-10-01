@@ -1,13 +1,25 @@
 import { defineBoot } from '#q-app'
 import axios from 'axios'
 
-const isLocal = import.meta.env.APP_IS_LOCAL === 'true'
-const localUrl = import.meta.env.APP_API_URL_LOCAL
-const prodUrl = import.meta.env.APP_API_URL || ''
+const API_BASE_URL = import.meta.env.APP_API_BASE_URL
 
 export const api = axios.create({
-  baseURL: isLocal ? localUrl : prodUrl,
+  baseURL: API_BASE_URL,
+  headers: {
+    Accept: 'application/json',
+  },
+
+  withCredentials: true,
+  withXSRFToken: true, // Required in newer Axios for cross-origin CSRF
 })
+
+// ran before login
+export async function ensureCsrfCookie() {
+  await axios.get('/sanctum/csrf-cookie', {
+    baseURL: import.meta.env.APP_BASE_URL,
+    withCredentials: true,
+  })
+}
 
 //! add interceptors
 

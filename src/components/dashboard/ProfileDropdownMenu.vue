@@ -1,32 +1,32 @@
 <template>
   <q-menu :anchor="anchor" :self="self" :offset="offset" transition-duration="100">
-    <q-list class="user-menu" style="min-width: 180px">
-      <div class="q-pa-sm row items-center">
+    <q-list class="user-menu" style="min-width: 240px" dense>
+      <div class="q-px-md q-py-md row items-center">
         <q-avatar class="user-avatar">
           <img v-if="photo" :src="photo" :alt="fullName" />
-          <span v-else>{{ userInitials }}</span>
+          <span v-else class="text-primary">{{ userInitials }}</span>
         </q-avatar>
 
         <div class="menu-name-container q-ml-md">
           <p class="name q-mb-none">{{ fullName }}</p>
-          <p class="q-mb-none text-grey-6">{{ role }}</p>
+          <p class="q-mb-none text-grey-6 text-caption">{{ role }}</p>
         </div>
       </div>
 
       <q-separator />
 
       <q-item clickable v-close-popup to="/profile">
-        <q-item-section avatar>
+        <q-item-section side>
           <q-icon name="person" />
         </q-item-section>
 
-        <q-item-section>Profile</q-item-section>
+        <q-item-section>View profile</q-item-section>
       </q-item>
 
       <q-separator />
 
-      <q-item clickable v-close-popup class="logout-item" @click="logout">
-        <q-item-section avatar>
+      <q-item clickable v-close-popup @click="logout">
+        <q-item-section side>
           <q-icon name="logout" class="text-red" />
         </q-item-section>
 
@@ -41,8 +41,10 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/userStore.js'
+import { useAuthStore } from '@/stores/authStore'
 
 const router = useRouter()
+const authStore = useAuthStore()
 const userStore = useUserStore()
 const { photo, role, fullName, firstname, lastname } = storeToRefs(userStore)
 
@@ -68,18 +70,17 @@ const userInitials = computed(() => {
   return `${firstInitial}${lastInitial}`.toUpperCase()
 })
 
-function logout() {
+async function logout() {
+  await authStore.logout()
   router.push('/login')
 }
 </script>
 
 <style scoped>
 .user-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
-  font-size: 38px;
-  font-weight: 700;
-  border: 1px solid #d5ead9;
+  font-size: 42px;
+  font-weight: 600;
+  border: 1px solid var(--q-primary-100);
 }
 
 .user-avatar img {
@@ -87,6 +88,10 @@ function logout() {
   height: 100%;
   object-fit: cover;
   object-position: center;
+}
+
+.menu-name-container {
+  line-height: 16px;
 }
 
 .name {

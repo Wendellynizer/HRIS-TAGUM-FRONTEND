@@ -1,14 +1,30 @@
 const routes = [
   {
+    path: '/login',
+    component: () => import('@/pages/LoginPage.vue'),
+    meta: { public: true },
+  },
+  {
     path: '/',
     component: () => import('@/layouts/MainLayout.vue'),
+    meta: { requiresAuth: true },
     children: [
       { path: '', component: () => import('@/pages/dashboard/DashboardPage.vue') },
-      { path: 'pds', component: () => import('@/pages/pds/PersonalDataSheetPage.vue') },
+      {
+        path: 'pds',
+        component: () => import('@/pages/pds/PDSPage.vue'),
+      },
+      {
+        path: 'pds/create',
+        component: () => import('@/pages/pds/PDSCreate.vue'),
+      },
+      {
+        path: 'pds/view',
+        component: () => import('@/pages/pds/PDSView.vue'),
+      },
       {
         path: 'pds/:id',
-        component: () => import('@/pages/pds/PDSForm.vue'),
-        props: { mode: 'view' },
+        component: () => import('@/pages/pds/PDSView.vue'),
       },
       {
         path: 'employee-profiles',
@@ -38,6 +54,10 @@ const routes = [
       {
         path: 'profile',
         component: () => import('@/pages/userProfilePage.vue'),
+      },
+      {
+        path: 'request-status',
+        component: () => import('@/pages/RequestStatusPage.vue'),
       },
     ],
   },

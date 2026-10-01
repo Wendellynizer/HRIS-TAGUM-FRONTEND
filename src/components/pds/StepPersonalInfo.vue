@@ -171,6 +171,7 @@
             <q-input
               v-model="modelValue.tel_no"
               label="Telephone Number"
+              mask="###############"
               outlined
               dense
               :readonly="readonly"
@@ -181,6 +182,7 @@
             <q-input
               v-model="modelValue.personal_addt.mobile_no"
               label="Cellphone Number"
+              mask="###########"
               outlined
               dense
               :readonly="readonly"
@@ -215,6 +217,7 @@
             <q-input
               v-model="modelValue.gsis_no"
               label="GSIS ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -225,6 +228,7 @@
             <q-input
               v-model="modelValue.pagibig_no"
               label="PAGIBIG ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -235,6 +239,7 @@
             <q-input
               v-model="modelValue.phealth_no"
               label="PHILHEALTH ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -249,6 +254,7 @@
             <q-input
               v-model="modelValue.sss_no"
               label="SSS NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -260,6 +266,7 @@
             <q-input
               v-model="modelValue.tin_no"
               label="TIN NO."
+              mask="###-###-###-#####"
               outlined
               dense
               :readonly="readonly"
@@ -667,7 +674,8 @@
       </q-card-section>
     </q-card>
   </div>
-</template>https://github.com/Wendellynizer/HRIS-TAGUM-FRONTEND/pull/15/conflict?name=src%252Fcomponents%252Fpds%252FStepPersonalInfo.vue&ancestor_oid=4f48ee95ab39a5728f56f168bc24e0a9d7d7c768&base_oid=9c426fab0e9d3443d29c25bf8a62b4db71ae2cc0&head_oid=8eea81fe053df328f1fab9a350107e8e7ce8b9a6
+</template>
+https://github.com/Wendellynizer/HRIS-TAGUM-FRONTEND/pull/15/conflict?name=src%252Fcomponents%252Fpds%252FStepPersonalInfo.vue&ancestor_oid=4f48ee95ab39a5728f56f168bc24e0a9d7d7c768&base_oid=9c426fab0e9d3443d29c25bf8a62b4db71ae2cc0&head_oid=8eea81fe053df328f1fab9a350107e8e7ce8b9a6
 
 <script setup>
 import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'

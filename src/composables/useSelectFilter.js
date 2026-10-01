@@ -36,7 +36,10 @@ export function useSelectFilter(sourceListRef, searchProp = 'description') {
     if (!description) return fallback
     const needle = String(description).trim().toUpperCase()
     const match = (sourceListRef.value || []).find(
-      (item) => String(item?.description || '').trim().toUpperCase() === needle,
+      (item) =>
+        String(item?.description || '')
+          .trim()
+          .toUpperCase() === needle,
     )
     return match ? (match.code ?? fallback) : fallback
   }

@@ -1,22 +1,25 @@
 <template>
   <q-drawer v-model="drawerOpen" show-if-above bordered :width="250" class="sidebar">
-    <div class="sidebar-header q-pa-md">
+    <div class="sidebar-header q-px-md q-py-sm">
       <div class="row items-center no-wrap">
-        <q-avatar size="42px" class="brand-avatar">
-          <q-icon name="groups" size="25px" />
+        <q-avatar size="42px" class="brand-avatar q-mr-sm">
+          <img :src="logo" alt="logo" />
         </q-avatar>
 
         <div class="q-ml-sm">
-          <div class="text-subtitle1 text-weight-bold">HRIS</div>
-          <div class="text-caption text-grey-6">Human Resources (Logo Here)</div>
+          <div class="text-h6 text-weight-bold">HRIS</div>
+          <!-- <div class="subtext text-caption text-grey-6">Human Resource Information System</div> -->
         </div>
       </div>
     </div>
 
     <q-separator />
 
-    <q-list padding class="sidebar-list">
-      <q-item-label header class="text-uppercase text-grey-6 text-caption">
+    <q-list padding dense class="sidebar-list">
+      <q-item-label
+        header
+        class="group-name text-uppercase text-weight-medium text-grey-6 text-caption q-pb-none q-mb-sm"
+      >
         Main Menu
       </q-item-label>
 
@@ -49,8 +52,10 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/userStore.js'
+import { useAuthStore } from '@/stores/authStore'
 import ProfileDropdownMenu from '@/components/dashboard/ProfileDropdownMenu.vue'
 import AppSidebarLink from './AppSidebarLink.vue'
+import logo from '@/assets/tagumlogo.png'
 
 const props = defineProps({
   modelValue: {
@@ -62,7 +67,9 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const userStore = useUserStore()
+const authStore = useAuthStore()
 const { photo, firstname, lastname, fullName, role } = storeToRefs(userStore)
+const { isSuperadmin } = storeToRefs(authStore)
 
 const userInitial = computed(() => {
   const firstInitial = firstname.value?.charAt(0) || ''
@@ -76,7 +83,7 @@ const drawerOpen = computed({
   set: (value) => emit('update:modelValue', value),
 })
 
-const menuItems = [
+const allMenuItems = [
   {
     label: 'Dashboard',
     icon: 'dashboard',
@@ -84,23 +91,23 @@ const menuItems = [
   },
   {
     label: 'Personal Data Sheet',
-    icon: 'description',
+    icon: 'contact_page',
     to: '/pds',
   },
   {
-    label: 'Employee Profiles',
+    label: 'Employee Profile',
     icon: 'group',
     to: '/employee-profiles',
   },
-  //   {
-  //     label: 'Appointment Processing Checklist',
-  //     icon: 'fact_check',
-  //     to: '/employees',
-  //   },
   {
     label: 'Service Records',
     icon: 'description',
     to: '/service-records',
+  },
+  {
+    label: 'Request Status',
+    icon: 'hourglass_top',
+    to: '/request-status',
   },
   {
     label: 'Activity Logs',
@@ -111,33 +118,13 @@ const menuItems = [
     label: 'User Access',
     icon: 'manage_accounts',
     to: '/user-access',
+    superadminOnly: true,
   },
-  //   {
-  //     label: 'Departments',
-  //     icon: 'corporate_fare',
-  //     to: '/departments',
-  //   },
-  //   {
-  //     label: 'Positions',
-  //     icon: 'work',
-  //     to: '/positions',
-  //   },
-  //   {
-  //     label: 'Attendance',
-  //     icon: 'schedule',
-  //     to: '/attendance',
-  //   },
-  //   {
-  //     label: 'Leave Management',
-  //     icon: 'event_available',
-  //     to: '/leave',
-  //   },
-  //   {
-  //     label: 'Reports',
-  //     icon: 'assessment',
-  //     to: '/reports',
-  //   },
 ]
+
+const menuItems = computed(() =>
+  allMenuItems.filter((item) => !item.superadminOnly || isSuperadmin.value),
+)
 </script>
 
 <style scoped>
@@ -146,14 +133,22 @@ const menuItems = [
 }
 
 .sidebar-header {
-  min-height: 76px;
+  min-height: 48px;
   display: flex;
   align-items: center;
 }
 
 .brand-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #eaeff6;
+  color: #1976d2;
+}
+
+.subtext {
+  font-size: 10px;
+}
+
+.group-name {
+  letter-spacing: 0.05em;
 }
 
 .sidebar-list {
@@ -166,27 +161,6 @@ const menuItems = [
   object-fit: cover;
   object-position: center;
 }
-
-/* .sidebar-item {
-  min-height: 46px;
-  margin: 3px 10px;
-  border-radius: 8px;
-  color: #5f6b63;
-  transition:
-    background 0.2s ease,
-    color 0.2s ease;
-}
-
-.sidebar-item:hover {
-  background: #f2f8f3;
-  color: #176b2c;
-}
-
-.sidebar-item-active {
-  background: #eaf6ed;
-  color: #176b2c;
-  font-weight: 600;
-} */
 
 .sidebar-footer {
   position: absolute;
@@ -205,14 +179,14 @@ const menuItems = [
 }
 
 .profile-card:hover {
-  background: #e7e9e8;
+  background: #efefef;
   transition:
     background 0.2s ease,
     color 0.2s ease;
 }
 
 .profile-avatar {
-  background: #176b2c;
+  background: #1976d2;
   color: #ffffff;
 }
 </style>

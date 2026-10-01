@@ -43,4 +43,8 @@ export default {
   getSalaryGrades() {
     return api.get(BASEURL.LOOKUP.SALARY_GRADE)
   },
+
+  getEmploymentStatus() {
+    return api.get(BASEURL.LOOKUPS_STATUS)
+  },
 }

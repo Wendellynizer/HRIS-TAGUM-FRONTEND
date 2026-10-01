@@ -349,7 +349,7 @@
               <q-btn
                 unelevated
                 color="positive"
-                icon="check_circle" 
+                icon="check_circle"
                 label="Approve"
                 :loading="approving"
                 @click="$emit('approve')"
