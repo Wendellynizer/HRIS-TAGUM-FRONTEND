@@ -14,7 +14,7 @@
               {{ modelValue.citizenship || '-' }}
               <q-chip
                 v-if="
-                  modelValue.citizenship === 'FILIPINO' &&
+                  modelValue.citizenship === 'DUAL CITIZENSHIP' &&
                   modelValue.personal_addt?.citizenship_status
                 "
                 dense
@@ -42,14 +42,7 @@
           </div>
         </div>
       </div>
-      <div
-        v-if="
-          modelValue.citizenship === 'DUAL CITIZENSHIP' ||
-          (modelValue.citizenship === 'FILIPINO' &&
-            modelValue.personal_addt?.citizenship_status === 'byNaturalization')
-        "
-        class="col-12 col-sm-6 col-md-4"
-      >
+      <div v-if="modelValue.citizenship === 'DUAL CITIZENSHIP'" class="col-12 col-sm-6 col-md-4">
         <div class="data-field">
           <span class="field-label">PLEASE INDICATE COUNTRY</span>
           <div class="value-row row items-center no-wrap">
@@ -80,7 +73,7 @@
           />
         </div>
       </div>
-      <div v-if="draftCitizenship.type === 'FILIPINO'" class="col">
+      <div v-if="draftCitizenship.type === 'DUAL CITIZENSHIP'" class="col">
         <div class="inline-input-wrapper">
           <span class="field-label">Citizenship Status</span>
           <q-select
@@ -100,13 +93,7 @@
           />
         </div>
       </div>
-      <div
-        v-if="
-          draftCitizenship.type === 'DUAL CITIZENSHIP' ||
-          (draftCitizenship.type === 'FILIPINO' && draftCitizenship.status === 'byNaturalization')
-        "
-        class="col"
-      >
+      <div v-if="draftCitizenship.type === 'DUAL CITIZENSHIP'" class="col">
         <div class="inline-input-wrapper">
           <span class="field-label">Please Indicate Country</span>
           <q-input
@@ -211,10 +198,9 @@ async function saveCitizenship() {
       citizenship: draftCitizenship.value.type,
       personal_addt: {
         citizenship_status:
-          draftCitizenship.value.type === 'FILIPINO' ? draftCitizenship.value.status : null,
+          draftCitizenship.value.type === 'DUAL CITIZENSHIP' ? draftCitizenship.value.status : null,
         birth_country:
-          draftCitizenship.value.type === 'DUAL CITIZENSHIP' ||
-          draftCitizenship.value.status === 'byNaturalization'
+          draftCitizenship.value.type === 'DUAL CITIZENSHIP'
             ? draftCitizenship.value.country
             : null,
       },

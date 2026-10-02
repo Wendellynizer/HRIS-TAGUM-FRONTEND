@@ -378,9 +378,9 @@
           />
         </div>
 
-        <!-- If Filipino: show by birth / by naturalization -->
+        <!-- If Dual Citizenship: show by birth / by naturalization -->
         <div
-          v-if="modelValue.citizenship === 'FILIPINO'"
+          v-if="modelValue.citizenship === 'DUAL CITIZENSHIP'"
           class="col-12 col-md-6 row items-center q-gutter-md q-pl-sm"
         >
           <q-radio
@@ -394,25 +394,11 @@
             label="By Naturalization"
           />
         </div>
-
-        <!-- If Dual Citizenship: show country input on right -->
-        <div v-else-if="modelValue.citizenship === 'DUAL CITIZENSHIP'" class="col-12 col-md-6">
-          <q-input
-            v-model="modelValue.personal_addt.birth_country"
-            label="Please Indicate Country"
-            outlined
-            dense
-            class="pds-field upper-field"
-          />
-        </div>
       </div>
 
-      <!-- If Filipino and by naturalization: show country input below -->
+      <!-- If Dual Citizenship: show country input below -->
       <div
-        v-if="
-          modelValue.citizenship === 'FILIPINO' &&
-          modelValue.personal_addt.citizenship_status === 'byNaturalization'
-        "
+        v-if="modelValue.citizenship === 'DUAL CITIZENSHIP'"
         class="row q-col-gutter-sm"
       >
         <div class="col-12 col-md-6">

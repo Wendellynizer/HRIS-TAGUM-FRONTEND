@@ -32,16 +32,13 @@
 
       <template #body-cell-date_to="props">
         <q-td :props="props" class="text-grey-9">
-          <span
-            v-if="
-              !props.row.date_to || new Date(props.row.date_to) >= new Date().setHours(0, 0, 0, 0)
-            "
-          >
-            CURRENT
+          <span v-if="props.row.date_to === 'PRESENT'">
+            PRESENT
           </span>
-          <span v-else>
+          <span v-else-if="props.row.date_to">
             {{ date.formatDate(props.row.date_to, 'MMM DD, YYYY') }}
           </span>
+          <span v-else>-</span>
         </q-td>
       </template>
 

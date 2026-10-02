@@ -126,6 +126,12 @@ const routes = [
       },
     ],
   },
+
+  {
+    path: '/printpds',
+    component: () => import('@/pages/pds/PersonalDataSheetPDF.vue'),
+  },
+
   {
     path: '/:catchAll(.*)*',
     component: () => import('@/pages/ErrorNotFound.vue'),

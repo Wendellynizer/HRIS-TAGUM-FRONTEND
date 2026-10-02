@@ -1,4 +1,7 @@
 import { createBasePDS } from '@/models/pds'
+import { date } from 'quasar'
+
+const { extractDate, formatDate } = date
 
 export const EXCLUDED_UPPERCASE_KEYS = new Set([
   'email',
@@ -76,10 +79,7 @@ export function toUpperCasePayload(data, fieldKey = '') {
         if (propertyKey === 'salary' && typeof val === 'string') {
           val = Number(val.replace(/,/g, ''))
         }
-        return [
-          propertyKey,
-          toUpperCasePayload(val, propertyKey),
-        ]
+        return [propertyKey, toUpperCasePayload(val, propertyKey)]
       }),
     )
   }
@@ -341,4 +341,77 @@ export function generatePdsUpdateDiff(originalPdsData, currentPdsData) {
   }
 
   return toUpperCasePayload(diffPayload)
+}
+
+const monthNames = [
+  'JANUARY',
+  'FEBRUARY',
+  'MARCH',
+  'APRIL',
+  'MAY',
+  'JUNE',
+  'JULY',
+  'AUGUST',
+  'SEPTEMBER',
+  'OCTOBER',
+  'NOVEMBER',
+  'DECEMBER',
+]
+
+export function createDate(date) {
+  const isDate = date instanceof Date
+  let format
+  let isValid
+  const dateFormats = {
+    'MM/DD/YYYY': /^(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/(19|20)\d{2}$/, // mm/dd/yyyy
+    'YYYY-MM-DD': /^(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/, // yyyy-mm-dd
+    'DD/MM/YYYY': /^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/(19|20)\d{2}$/, // dd/mm/yyyy
+  }
+
+  Object.entries(dateFormats).forEach(([key, value]) => {
+    if (value.test(date)) {
+      format = key
+      isValid = isValid || true
+    }
+  })
+
+  isValid = isValid || isDate
+  const _date = isDate ? date : extractDate(date, format)
+
+  return {
+    date: !isValid ? date : _date,
+    get values() {
+      return !isValid
+        ? { date, error: 'Invalid date' }
+        : {
+            day: _date.getDate(),
+            month: _date.getMonth() + 1, // Get month as 1-indexed
+            year: _date.getFullYear(),
+          }
+    },
+    get str() {
+      return !isValid ? date : formatDate(date, 'DD/MM/YYYY')
+    },
+    get shortStr() {
+      return !isValid ? date : formatDate(date, 'DD/MM/YYYY')
+    },
+    get longStr() {
+      return !isValid ? date : formatDate(date, 'DD/MM/YYYY')
+    },
+    get monthDayYearStr() {
+      return !isValid
+        ? date
+        : `${monthNames[_date.getMonth()]} ${_date.getDate()}, ${_date.getFullYear()}`
+    },
+  }
+}
+
+export function splitArray(arr, firstHalfLength) {
+  // Check for invalid input
+  if (firstHalfLength < 0 || firstHalfLength >= arr.length) {
+    return [arr, []]
+  }
+  const firstHalf = [...arr].slice(0, firstHalfLength)
+  const secondHalf = [...arr].slice(firstHalfLength)
+  return [firstHalf, secondHalf]
 }

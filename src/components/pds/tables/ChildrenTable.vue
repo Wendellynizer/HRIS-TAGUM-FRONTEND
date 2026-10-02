@@ -106,6 +106,7 @@
             :rules="[(val) => !!val || 'Name is required']"
             @update:model-value="(val) => (newChildForm.child_name = val.toUpperCase())"
           />
+
           <q-input
             v-model="newChildForm.birthdate"
             label="Date of Birth"

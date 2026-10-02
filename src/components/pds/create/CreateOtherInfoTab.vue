@@ -27,15 +27,16 @@
                 <q-radio v-model="modelValue.q11" val="YES" label="Yes" dense />
                 <q-radio v-model="modelValue.q11" val="NO" label="No" dense />
               </div>
+
               <div v-if="modelValue.q11 === 'YES'" class="q-mt-sm">
                 <q-input
-                  v-model="modelValue.r1"
+                  v-model="modelValue.r11"
                   outlined
                   dense
                   autofocus
                   placeholder="If YES, give details"
                   class="conditional-input upper-field"
-                  @update:model-value="(val) => (modelValue.r1 = val ? val.toUpperCase() : val)"
+                  @update:model-value="(val) => (modelValue.r11 = val ? val.toUpperCase() : val)"
                   :rules="[(val) => !!val || 'Field is required']"
                 />
               </div>
@@ -51,18 +52,18 @@
             35. a. Have you ever been found guilty of any administrative offense?
           </div>
           <div class="row q-gutter-md q-my-sm items-center">
-            <q-radio v-model="modelValue.q2" val="YES" label="Yes" dense />
-            <q-radio v-model="modelValue.q2" val="NO" label="No" dense />
+            <q-radio v-model="modelValue.q4" val="YES" label="Yes" dense />
+            <q-radio v-model="modelValue.q4" val="NO" label="No" dense />
           </div>
-          <div v-if="modelValue.q2 === 'YES'" class="q-mt-sm">
+          <div v-if="modelValue.q4 === 'YES'" class="q-mt-sm">
             <q-input
-              v-model="modelValue.r2"
+              v-model="modelValue.r4"
               outlined
               dense
               autofocus
               placeholder="If YES, give details"
               class="conditional-input upper-field"
-              @update:model-value="(val) => (modelValue.r2 = val ? val.toUpperCase() : val)"
+              @update:model-value="(val) => (modelValue.r4 = val ? val.toUpperCase() : val)"
               :rules="[(val) => !!val || 'Field is required']"
             />
           </div>
@@ -72,20 +73,20 @@
           </div>
 
           <div class="row q-gutter-md q-my-sm items-center">
-            <q-radio v-model="modelValue.q22" val="YES" label="Yes" dense />
-            <q-radio v-model="modelValue.q22" val="NO" label="No" dense />
+            <q-radio v-model="modelValue.q7" val="YES" label="Yes" dense />
+            <q-radio v-model="modelValue.q7" val="NO" label="No" dense />
           </div>
 
-          <div v-if="modelValue.q22 === 'YES'" class="row q-col-gutter-sm q-mt-sm">
+          <div v-if="modelValue.q7 === 'YES'" class="row q-col-gutter-sm q-mt-sm">
             <div class="col-12">
               <q-input
-                v-model="modelValue.r11"
+                v-model="modelValue.r7"
                 outlined
                 dense
                 autofocus
                 placeholder="If YES, give details"
                 class="conditional-input upper-field"
-                @update:model-value="(val) => (modelValue.r11 = val ? val.toUpperCase() : val)"
+                @update:model-value="(val) => (modelValue.r7 = val ? val.toUpperCase() : val)"
                 hide-bottom-space
                 :rules="[(val) => !!val || 'Field is required']"
               />
@@ -150,32 +151,6 @@
             finished contract or phased out (abolition) in the public or private sector?
           </div>
           <div class="row q-gutter-md q-my-sm items-center">
-            <q-radio v-model="modelValue.q4" val="YES" label="Yes" dense />
-            <q-radio v-model="modelValue.q4" val="NO" label="No" dense />
-          </div>
-          <div v-if="modelValue.q4 === 'YES'" class="q-mt-sm">
-            <q-input
-              v-model="modelValue.r4"
-              outlined
-              dense
-              autofocus
-              placeholder="If YES, give details"
-              class="conditional-input upper-field"
-              @update:model-value="(val) => (modelValue.r4 = val ? val.toUpperCase() : val)"
-              :rules="[(val) => !!val || 'Field is required']"
-            />
-          </div>
-        </div>
-
-        <q-separator />
-
-        <!-- Question 38 -->
-        <div class="question-block">
-          <div class="text-body2 text-dark q-mb-xs">
-            38. a. Have you ever been a candidate in a national or local election held within the
-            last year (except Barangay election)?
-          </div>
-          <div class="row q-gutter-md q-my-sm items-center">
             <q-radio v-model="modelValue.q5" val="YES" label="Yes" dense />
             <q-radio v-model="modelValue.q5" val="NO" label="No" dense />
           </div>
@@ -191,10 +166,15 @@
               :rules="[(val) => !!val || 'Field is required']"
             />
           </div>
+        </div>
 
-          <div class="text-body2 text-dark q-mt-md q-mb-xs">
-            b. Have you resigned from the government service during the three (3)-month period
-            before the last election to promote/actively campaign for a national or local candidate?
+        <q-separator />
+
+        <!-- Question 38 -->
+        <div class="question-block">
+          <div class="text-body2 text-dark q-mb-xs">
+            38. a. Have you ever been a candidate in a national or local election held within the
+            last year (except Barangay election)?
           </div>
           <div class="row q-gutter-md q-my-sm items-center">
             <q-radio v-model="modelValue.q6" val="YES" label="Yes" dense />
@@ -212,6 +192,29 @@
               :rules="[(val) => !!val || 'Field is required']"
             />
           </div>
+
+          <div class="text-body2 text-dark q-mt-md q-mb-xs">
+            b. Have you resigned from the government service during the three (3)-month period
+            before the last election to promote/actively campaign for a national or local candidate?
+          </div>
+          <div class="row q-gutter-md q-my-sm items-center">
+            <q-radio v-model="modelValue.local" val="YES" label="Yes" dense />
+            <q-radio v-model="modelValue.local" val="NO" label="No" dense />
+          </div>
+          <div v-if="modelValue.local === 'YES'" class="q-mt-sm">
+            <q-input
+              v-model="modelValue.rlocal"
+              outlined
+              dense
+              autofocus
+              placeholder="If YES, give details"
+              class="conditional-input upper-field"
+              @update:model-value="
+                (val) => (modelValue.localdetails = val ? val.toUpperCase() : val)
+              "
+              :rules="[(val) => !!val || 'Field is required']"
+            />
+          </div>
         </div>
 
         <q-separator />
@@ -223,18 +226,20 @@
             country?
           </div>
           <div class="row q-gutter-md q-my-sm items-center">
-            <q-radio v-model="modelValue.q7" val="YES" label="Yes" dense />
-            <q-radio v-model="modelValue.q7" val="NO" label="No" dense />
+            <q-radio v-model="modelValue.country" val="YES" label="Yes" dense />
+            <q-radio v-model="modelValue.country" val="NO" label="No" dense />
           </div>
-          <div v-if="modelValue.q7 === 'YES'" class="q-mt-sm">
+          <div v-if="modelValue.country === 'YES'" class="q-mt-sm">
             <q-input
-              v-model="modelValue.r7"
+              v-model="modelValue.countrydetails"
               outlined
               dense
               autofocus
               placeholder="If YES, give details"
               class="conditional-input upper-field"
-              @update:model-value="(val) => (modelValue.r7 = val ? val.toUpperCase() : val)"
+              @update:model-value="
+                (val) => (modelValue.countrydetails = val ? val.toUpperCase() : val)
+              "
               :rules="[(val) => !!val || 'Field is required']"
             />
           </div>
