@@ -312,7 +312,7 @@
               </q-input>
             </template>
           </div>
-          
+
           <!-- Reset Password (edit mode only) -->
           <div v-if="isEdit" class="reset-password-block">
             <q-separator class="q-my-md" />
@@ -1006,7 +1006,6 @@ function moduleEmploymentType(mod) {
 function emptyModulePermissions() {
   return ACTION_KEYS.reduce((acc, key) => ({ ...acc, [key]: false }), {})
 }
-
 
 // Row: has every action been checked for this module?
 function rowAllChecked(mod) {

@@ -39,7 +39,7 @@
 
               <div v-if="otherInfo.q11 === 'YES'" class="q-mt-sm">
                 <InlineTextField
-                  v-model="otherInfo.r1"
+                  v-model="otherInfo.r11"
                   label="Details"
                   field-name="r1"
                   :record-id="recordId"
@@ -58,19 +58,19 @@
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-6">
               <InlineSelectField
-                v-model="otherInfo.q2"
+                v-model="otherInfo.q4"
                 label="a. Have you ever been found guilty of any administrative offense?"
-                field-name="q2"
+                field-name="q4"
                 :options="YES_NO_OPTIONS"
                 :record-id="recordId"
-                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r2')"
+                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r4')"
                 :value-class="
-                  otherInfo.q2 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                  otherInfo.q4 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
                 "
               />
-              <div v-if="otherInfo.q2 === 'YES'" class="q-mt-sm">
+              <div v-if="otherInfo.q4 === 'YES'" class="q-mt-sm">
                 <InlineTextField
-                  v-model="otherInfo.r2"
+                  v-model="otherInfo.r4"
                   label="Details"
                   field-name="r2"
                   :record-id="recordId"
@@ -78,24 +78,37 @@
                 />
               </div>
             </div>
+
             <div class="col-12 col-md-6">
               <InlineSelectField
-                v-model="otherInfo.q22"
+                v-model="otherInfo.q7"
                 label="b. Have you been criminally charged before any court?"
-                field-name="q22"
+                field-name="q7"
                 :options="YES_NO_OPTIONS"
                 :record-id="recordId"
-                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r11')"
+                :save-handler="
+                  (val, ctx) =>
+                    updateQuestionWithDetails(val, ctx, ['r7', 'personal_addt.date_filed'])
+                "
                 :value-class="
-                  otherInfo.q22 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                  otherInfo.q7 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
                 "
               />
-              <div v-if="otherInfo.q22 === 'YES'" class="q-mt-sm row q-col-gutter-sm">
+              <div v-if="otherInfo.q7 === 'YES'" class="q-mt-sm row q-col-gutter-sm">
                 <div class="col-12 col-sm-6">
                   <InlineTextField
-                    v-model="otherInfo.r11"
+                    v-model="otherInfo.r7"
                     label="Status"
-                    field-name="r11"
+                    field-name="r7"
+                    :record-id="recordId"
+                    :save-handler="updateField"
+                  />
+                </div>
+                <div class="col-12 col-sm-6">
+                  <InlineDateField
+                    v-model="otherInfo.personal_addt.date_filed"
+                    label="Date Filed"
+                    field-name="personal_addt.date_filed"
                     :record-id="recordId"
                     :save-handler="updateField"
                   />
@@ -147,21 +160,21 @@
           </div>
           <div class="q-mt-xs q-pl-md">
             <InlineSelectField
-              v-model="otherInfo.q4"
+              v-model="otherInfo.q5"
               label="Answer"
-              field-name="q4"
+              field-name="q5"
               :options="YES_NO_OPTIONS"
               :record-id="recordId"
-              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r4')"
+              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r5')"
               :value-class="
-                otherInfo.q4 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                otherInfo.q5 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
               "
             />
-            <div v-if="otherInfo.q4 === 'YES'" class="q-mt-sm">
+            <div v-if="otherInfo.q5 === 'YES'" class="q-mt-sm">
               <InlineTextField
-                v-model="otherInfo.r4"
+                v-model="otherInfo.r5"
                 label="Details"
-                field-name="r4"
+                field-name="r5"
                 :record-id="recordId"
                 :save-handler="updateField"
               />
@@ -177,30 +190,8 @@
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-6">
               <InlineSelectField
-                v-model="otherInfo.q5"
-                label="a. Candidate in any national or local election in the last year?"
-                field-name="q5"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
-                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r5')"
-                :value-class="
-                  otherInfo.q5 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
-                "
-              />
-              <div v-if="otherInfo.q5 === 'YES'" class="q-mt-sm">
-                <InlineTextField
-                  v-model="otherInfo.r5"
-                  label="Details"
-                  field-name="r5"
-                  :record-id="recordId"
-                  :save-handler="updateField"
-                />
-              </div>
-            </div>
-            <div class="col-12 col-md-6">
-              <InlineSelectField
                 v-model="otherInfo.q6"
-                label="b. Resigned to campaign for candidate within 3 months of election?"
+                label="a. Candidate in any national or local election in the last year?"
                 field-name="q6"
                 :options="YES_NO_OPTIONS"
                 :record-id="recordId"
@@ -219,6 +210,33 @@
                 />
               </div>
             </div>
+
+            <div class="col-12 col-md-6">
+              <InlineSelectField
+                v-model="otherInfo.personal_addt.local"
+                label="b. Have you resigned from the government service during the three (3)-month period before the last election to promote/actively campaign for a national or local candidate?"
+                field-name="personal_addt.local"
+                :options="YES_NO_OPTIONS"
+                :record-id="recordId"
+                :save-handler="
+                  (val, ctx) => updateQuestionWithDetails(val, ctx, 'personal_addt.localdetails')
+                "
+                :value-class="
+                  otherInfo.personal_addt?.local === 'YES'
+                    ? 'text-positive text-weight-bold'
+                    : 'text-negative'
+                "
+              />
+              <div v-if="otherInfo.personal_addt?.local === 'YES'" class="q-mt-sm">
+                <InlineTextField
+                  v-model="otherInfo.personal_addt.localdetails"
+                  label="Details"
+                  field-name="personal_addt.localdetails"
+                  :record-id="recordId"
+                  :save-handler="updateField"
+                />
+              </div>
+            </div>
           </div>
         </div>
 
@@ -232,21 +250,30 @@
           </div>
           <div class="q-mt-xs q-pl-md">
             <InlineSelectField
-              v-model="otherInfo.q7"
+              v-model="otherInfo.personal_addt.country"
               label="Answer"
-              field-name="q7"
-              :options="YES_NO_OPTIONS"
+              field-name="personal_addt.country"
+              :options="[
+                { label: 'YES', value: '1' },
+                { label: 'NO', value: '0' },
+              ]"
+              emit-value
+              map-options
               :record-id="recordId"
-              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r7')"
+              :save-handler="
+                (val, ctx) => updateQuestionWithDetails(val, ctx, 'personal_addt.countrydetails')
+              "
               :value-class="
-                otherInfo.q7 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                otherInfo.personal_addt.country == '1'
+                  ? 'text-positive text-weight-bold'
+                  : 'text-negative'
               "
             />
-            <div v-if="otherInfo.q7 === 'YES'" class="q-mt-sm">
+            <div v-if="otherInfo.personal_addt.country == '1'" class="q-mt-sm">
               <InlineTextField
-                v-model="otherInfo.r7"
+                v-model="otherInfo.personal_addt.countrydetails"
                 label="Country"
-                field-name="r7"
+                field-name="personal_addt.countrydetails"
                 :record-id="recordId"
                 :save-handler="updateField"
               />
@@ -407,6 +434,7 @@
 import { ref, computed } from 'vue'
 import InlineSelectField from '@/components/common/InlineSelectField.vue'
 import InlineTextField from '@/components/common/InlineTextField.vue'
+import InlineDateField from '@/components/common/InlineDateField.vue'
 import InlineFieldWrapper from '@/components/common/base/InlineFieldWrapper.vue'
 import pdsService from '@/services/pdsService'
 import { YES_NO_OPTIONS, INDIGENOUS_OPTIONS } from '@/constants/pdsOptions'
@@ -449,7 +477,7 @@ async function updateQuestionWithDetails(val, { recordId, fieldName }, detailFie
   if (!recordId) return
   let payload = buildPayload(val, fieldName)
 
-  if (val === 'NO' && detailFields) {
+  if ((val === 'NO' || val === '0' || val === 0) && detailFields) {
     const fields = Array.isArray(detailFields) ? detailFields : [detailFields]
     fields.forEach((field) => {
       if (field.includes('.')) {

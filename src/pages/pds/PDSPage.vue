@@ -120,13 +120,16 @@
               >
                 <q-tooltip class="bg-blue-grey-9 text-white">View PDS</q-tooltip>
               </q-btn>
+
               <q-btn
                 flat
                 round
                 dense
                 color="blue-grey-6"
                 icon="print"
-                @click="printRecord(props.row)"
+                :loading="loadingId === props.row.id"
+                :disable="loadingId !== null && loadingId !== props.row.id"
+                @click="printPDS(props.row.id)"
               >
                 <q-tooltip class="bg-blue-grey-9 text-white">Print PDS</q-tooltip>
               </q-btn>
@@ -201,9 +204,11 @@ import PageTitle from '@/components/common/PageTitle.vue'
 
 const router = useRouter()
 const lookupStore = useLookupStore()
-const pdsStore = usePdsStore()
 
 const statusFilter = ref(null)
+// Modal & Dialog States
+const showPrintDialog = ref(false)
+const loadingId = ref(null)
 
 const statusOptions = computed(() =>
   lookupStore.employmentStatus.map((s) =>
@@ -228,38 +233,13 @@ watch(statusFilter, () => {
   fetchRecords()
 })
 
-// Modal & Dialog States
-const showPrintDialog = ref(false)
-
-// function getStatusColor(status) {
-//   switch (status) {
-//     case 'Permanent':
-//       return 'positive'
-//     case 'Co-terminous':
-//       return 'info'
-//     case 'Casual':
-//       return 'warning'
-//     case 'Elective':
-//       return 'purple'
-//     default:
-//       return 'blue-grey-5'
-//   }
-// }
-
 function viewRecord(row) {
   router.push(`/pds/${row.id}`)
 }
 
-async function printRecord(row) {
-  try {
-    await pdsStore.fetchRecord(row.id)
-    if (pdsStore.currentPds?.personal_addt) {
-      await lookupStore.populateAddressFields(pdsStore.currentPds.personal_addt)
-    }
-    showPrintDialog.value = true
-  } catch (error) {
-    console.error('Failed to load PDS for print:', error)
-  }
+function printPDS(recordId) {
+  sessionStorage.setItem('print_pds_id', recordId)
+  router.push({ path: '/printpds' })
 }
 
 function goToCreatePage() {
