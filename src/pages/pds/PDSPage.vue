@@ -114,7 +114,7 @@
                 flat
                 round
                 dense
-                color="blue-grey-6"
+                color="primary"
                 icon="visibility"
                 @click="viewRecord(props.row)"
               >
@@ -125,7 +125,7 @@
                 flat
                 round
                 dense
-                color="blue-grey-6"
+                color="secondary"
                 icon="print"
                 :loading="loadingId === props.row.id"
                 :disable="loadingId !== null && loadingId !== props.row.id"
