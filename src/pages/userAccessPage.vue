@@ -78,22 +78,13 @@
                   flat
                   round
                   dense
-                  color="primary"
-                  icon="visibility"
-                  @click="openViewUserModal(props.row)"
-                >
-                  <q-tooltip>View User</q-tooltip>
-                </q-btn>
-                <q-btn
-                  flat
-                  round
-                  dense
                   color="warning"
                   icon="edit"
                   @click="openEditUserModal(props.row)"
                 >
                   <q-tooltip>Edit User</q-tooltip>
                 </q-btn>
+
                 <q-btn
                   flat
                   round
@@ -104,6 +95,18 @@
                 >
                   <q-tooltip>Manage Permissions</q-tooltip>
                 </q-btn>
+
+                <q-btn
+                  flat
+                  round
+                  dense
+                  color="primary"
+                  icon="lock_reset"
+                  @click="resetPassword(props.row)"
+                >
+                  <q-tooltip>Reset Password</q-tooltip>
+                </q-btn>
+
                 <q-btn
                   flat
                   round
@@ -884,36 +887,32 @@ function handleResetPasswordClick() {
   }
 }
 
-async function resetPassword() {
-  if (!selectedUser.value) return
+async function resetPassword(row = null) {
+  const user = row && row.id ? row : selectedUser.value
+  if (!user) return
 
-  if (!resetPasswordForm.password) {
-    notify('negative', 'New password is required.')
-    return
-  }
-  if (resetPasswordForm.password !== resetPasswordForm.confirmPassword) {
-    notify('negative', 'Passwords do not match.')
-    return
-  }
-
-  resettingPassword.value = true
-  try {
-    await api.post(`/users/${selectedUser.value.id}/reset-password`, {
-      password: resetPasswordForm.password,
-      password_confirmation: resetPasswordForm.confirmPassword,
-    })
-    activityLogsStore.addLog(
-      'User Password Reset',
-      `Password was reset for ${selectedUser.value.firstname} ${selectedUser.value.lastname} (${selectedUser.value.username}).`,
-    )
-    notify('positive', 'Password reset successfully.')
-    resetResetPasswordState()
-  } catch (err) {
-    console.error('Failed to reset password:', err)
-    notify('negative', err.response?.data?.message || 'Failed to reset password.')
-  } finally {
-    resettingPassword.value = false
-  }
+  $q.dialog({
+    title: 'Confirm Reset Password',
+    message: `Are you sure you want to reset the password for ${user.firstname} ${user.lastname} (${user.username})?`,
+    cancel: true,
+    persistent: true,
+  }).onOk(async () => {
+    resettingPassword.value = true
+    try {
+      await api.post(`/users/${user.id}/reset-password`)
+      activityLogsStore.addLog(
+        'User Password Reset',
+        `Password was reset for ${user.firstname} ${user.lastname} (${user.username}).`,
+      )
+      notify('positive', 'Password reset successfully.')
+      resetResetPasswordState()
+    } catch (err) {
+      console.error('Failed to reset password:', err)
+      notify('negative', err.response?.data?.message || 'Failed to reset password.')
+    } finally {
+      resettingPassword.value = false
+    }
+  })
 }
 
 // Toggle status
@@ -1273,10 +1272,6 @@ watch(
   text-transform: uppercase;
   letter-spacing: 0.5px;
   background: #f9fafb;
-}
-
-:deep(.pds-table tbody tr:hover) {
-  background: #f4fbf6 !important;
 }
 
 .user-modal-card {

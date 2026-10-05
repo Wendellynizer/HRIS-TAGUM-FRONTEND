@@ -246,8 +246,4 @@ onMounted(() => {
   letter-spacing: 0.5px;
   background: #f9fafb;
 }
-
-:deep(.pds-table tbody tr:hover) {
-  background: #f4fbf6 !important;
-}
 </style>
