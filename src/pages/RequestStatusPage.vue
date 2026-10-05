@@ -254,7 +254,7 @@ const authStore = useAuthStore()
 const serviceRecordsStore = useServiceRecordsStore()
 
 // const isSuperadmin = computed(
-//   () => String(authStore.user?.role || '').trim().toLowerCase() === 'super admin',
+//   () => String(authStore.user?.role || '').trim().toLowerCase() === 'superadmin',
 // )
 const { isSuperadmin } = storeToRefs(authStore)
 

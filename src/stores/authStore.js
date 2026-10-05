@@ -160,7 +160,7 @@ export const useAuthStore = defineStore('auth', () => {
     () =>
       String(user.value?.role || '')
         .trim()
-        .toLowerCase() === 'super admin',
+        .toLowerCase() === 'superadmin',
   )
 
   const PERMISSION_ACTIONS = ['view', 'add', 'edit', 'delete', 'print']
