@@ -47,4 +47,8 @@ export default {
   getEmploymentStatus() {
     return api.get(BASEURL.LOOKUPS_STATUS)
   },
+
+  getActiveEmployees() {
+    return api.get(BASEURL.LOOKUP.ACTIVE_EMPLOYEES)
+  },
 }
