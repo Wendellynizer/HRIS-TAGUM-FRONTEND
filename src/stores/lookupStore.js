@@ -22,10 +22,29 @@ export const useLookupStore = defineStore('lookup', {
     salaryGrades: [],
     employmentStatus: [],
 
+    activeEmployees: [],
+
     loading: false,
   }),
 
   actions: {
+    async fetchActiveEmployees() {
+      if (this.activeEmployees.length > 0) return this.activeEmployees
+
+      this.loading = true
+
+      try {
+        const response = await lookupService.getActiveEmployees()
+        this.activeEmployees = extractArray(response)
+        return this.activeEmployees
+      } catch (error) {
+        console.error('Failed to fetch active employees:', error)
+        return []
+      } finally {
+        this.loading = false
+      }
+    },
+
     async fetchRegions() {
       if (this.regions.length > 0) return this.regions
 

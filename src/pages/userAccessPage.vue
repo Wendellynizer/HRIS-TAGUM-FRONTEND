@@ -169,8 +169,9 @@
     transition-show="scale"
     transition-hide="scale"
     backdrop-filter="blur(4px)"
+    position="top"
   >
-    <q-card class="user-modal-card column no-wrap">
+    <q-card class="user-modal-card column no-wrap q-mt-xl">
       <q-card-section class="user-modal-header row items-center justify-between no-wrap q-pa-md">
         <div class="row items-center q-gutter-sm no-wrap">
           <q-avatar size="36px" class="user-modal-avatar">
@@ -193,12 +194,10 @@
         <q-btn flat round dense icon="close" color="white" @click="closeUserModal" />
       </q-card-section>
 
-      <q-inner-loading :showing="userFormLoading" color="primary" />
-
       <q-form class="user-form" @submit.prevent="saveUser">
         <q-card-section class="q-pa-md">
           <div class="form-grid">
-            <q-input
+            <!-- <q-input
               v-model.trim="userForm.firstname"
               outlined
               dense
@@ -216,7 +215,33 @@
               class="form-field"
               :readonly="isViewMode"
               :rules="[(val) => !!val || 'Last name is required']"
-            />
+            /> -->
+
+            <q-select
+              v-if="isCreate"
+              v-model="userForm.employee"
+              :options="filteredEmployees"
+              @filter="filterEmployees"
+              option-label="fullname"
+              option-value="control_no"
+              outlined
+              dense
+              use-input
+              hide-selected
+              fill-input
+              label="Employee"
+              class="span-2 form-field"
+              hide-bottom-space
+              :rules="[(val) => !!val || 'Field is required']"
+            >
+              <template #no-option>
+                <q-item>
+                  <q-item-section class="text-grey">
+                    No matching options (press enter to use typed text)
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
 
             <q-input
               v-model.trim="userForm.username"
@@ -225,6 +250,7 @@
               label="Username"
               class="form-field no-uppercase"
               :readonly="isViewMode"
+              hide-bottom-space
               :rules="[
                 (val) => !!val || 'Username is required',
                 (val) => val.length >= 3 || 'Use at least 3 characters',
@@ -237,7 +263,8 @@
               dense
               label="Designation"
               class="form-field"
-              :readonly="isViewMode"
+              hide-bottom-space
+              readonly
             />
 
             <q-select
@@ -253,13 +280,14 @@
 
             <q-input
               v-if="!isViewMode"
-              :model-value="isCreate ? 'Admin' : selectedUser?.role"
+              :model-value="isCreate ? 'Administrator' : selectedUser?.role"
               outlined
               dense
               readonly
               label="Role"
               class="form-field"
             />
+
             <q-input
               v-else
               :model-value="selectedUser?.role"
@@ -270,7 +298,7 @@
               class="form-field"
             />
 
-            <template v-if="isCreate">
+            <!-- <template v-if="isCreate">
               <q-input
                 v-model="userForm.password"
                 outlined
@@ -313,11 +341,11 @@
                   />
                 </template>
               </q-input>
-            </template>
+            </template> -->
           </div>
 
           <!-- Reset Password (edit mode only) -->
-          <div v-if="isEdit" class="reset-password-block">
+          <!-- <div v-if="isEdit" class="reset-password-block">
             <q-separator class="q-my-md" />
             <div class="row items-center justify-between">
               <div class="text-caption text-weight-bold text-grey-8">
@@ -385,7 +413,7 @@
                 </q-input>
               </div>
             </div>
-          </div>
+          </div> -->
         </q-card-section>
 
         <q-card-actions class="row justify-end q-pa-md user-form-actions">
@@ -409,6 +437,8 @@
           />
         </q-card-actions>
       </q-form>
+
+      <q-inner-loading :showing="userFormLoading" color="primary" />
     </q-card>
   </q-dialog>
 
@@ -581,10 +611,13 @@ import { api } from '@/boot/api'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useAuthStore } from '@/stores/authStore'
 import BASEURL from '@/services/baseUrls'
+import { useLookupStore } from '@/stores/lookupStore'
+import { useSelectFilter } from '@/composables/useSelectFilter'
 
 const $q = useQuasar()
 const router = useRouter()
 const authStore = useAuthStore()
+const lookupStore = useLookupStore()
 const activityLogsStore = useActivityLogsStore()
 
 const STATUS_TO_PAYLOAD = { Active: 'Active', Inactive: 'Inactive' }
@@ -595,6 +628,12 @@ const users = ref([])
 const loading = ref(false)
 const error = ref('')
 const togglingId = ref(null)
+
+const activeEmployees = ref([])
+const { filteredOptions: filteredEmployees, filter: filterEmployees } = useSelectFilter(
+  activeEmployees,
+  'fullname',
+)
 
 const pagination = ref({
   page: 1,
@@ -626,11 +665,15 @@ const columns = [
     align: 'left',
     sortable: true,
   },
-  { name: 'username', label: 'Username', field: 'username', align: 'left', sortable: true },
   {
     name: 'user_position',
     label: 'Designation',
-    field: 'user_position',
+    field: (row) => {
+      const emp = activeEmployees.value.find(
+        (e) => e.firstname === row.firstname && e.surname === row.lastname,
+      )
+      return emp ? emp.designation : row.user_position
+    },
     align: 'left',
     sortable: true,
   },
@@ -725,7 +768,7 @@ const showConfirmPassword = ref(false)
 
 const isCreate = computed(() => userModalMode.value === 'create')
 const isViewMode = computed(() => userModalMode.value === 'view')
-const isEdit = computed(() => userModalMode.value === 'edit')
+// const isEdit = computed(() => userModalMode.value === 'edit')
 
 const userModalTitle = computed(() => {
   if (isCreate.value) return 'Add User'
@@ -740,13 +783,9 @@ const userModalIcon = computed(() => {
 
 function createEmptyUserForm() {
   return {
-    firstname: '',
-    lastname: '',
+    employee: null,
     username: '',
-    user_position: '',
     status: 'Active',
-    password: '',
-    confirmPassword: '',
   }
 }
 
@@ -770,7 +809,7 @@ function openAddUserModal() {
   Object.assign(userForm, createEmptyUserForm())
   showPassword.value = false
   showConfirmPassword.value = false
-  resetResetPasswordState()
+  // resetResetPasswordState()
   userModalOpen.value = true
 }
 
@@ -778,7 +817,7 @@ async function openUserDetail(row, mode) {
   userModalMode.value = mode
   selectedUser.value = row
   fillUserForm(row)
-  resetResetPasswordState()
+  // resetResetPasswordState()
   userModalOpen.value = true
 
   userFormLoading.value = true
@@ -795,9 +834,9 @@ async function openUserDetail(row, mode) {
   }
 }
 
-function openViewUserModal(row) {
-  openUserDetail(row, 'view')
-}
+// function openViewUserModal(row) {
+//   openUserDetail(row, 'view')
+// }
 
 function openEditUserModal(row) {
   openUserDetail(row, 'edit')
@@ -805,46 +844,35 @@ function openEditUserModal(row) {
 
 function closeUserModal() {
   userModalOpen.value = false
-  resetResetPasswordState()
+  Object.assign(userForm, createEmptyUserForm())
+  // resetResetPasswordState()
 }
 
 async function saveUser() {
   saving.value = true
   try {
+    const payload = {
+      control_no: userForm.employee?.control_no,
+      username: userForm.username,
+      user_position: userForm.user_position,
+      status: STATUS_TO_PAYLOAD[userForm.status] || userForm.status,
+    }
+
     if (isCreate.value) {
-      const payload = {
-        firstname: userForm.firstname,
-        lastname: userForm.lastname,
-        username: userForm.username,
-        user_position: userForm.user_position,
-        status: STATUS_TO_PAYLOAD[userForm.status] || userForm.status,
-        password: userForm.password,
-        password_confirmation: userForm.confirmPassword,
-      }
       const { data } = await api.post('/users', payload)
       const created = data.user || data
       activityLogsStore.addLog(
         'User Added',
-        `${created.firstname} ${created.lastname} (${created.username}) was added.`,
+        `User ${created.username || userForm.username} was added.`,
       )
       notify('positive', 'User created successfully.')
     } else {
-      const payload = {
-        firstname: userForm.firstname,
-        lastname: userForm.lastname,
-        username: userForm.username,
-        user_position: userForm.user_position,
-        status: STATUS_TO_PAYLOAD[userForm.status] || userForm.status,
-      }
       await api.post(`/users/${selectedUser.value.id}`, payload)
-      activityLogsStore.addLog(
-        'User Updated',
-        `${userForm.firstname} ${userForm.lastname} (${userForm.username}) was updated.`,
-      )
+      activityLogsStore.addLog('User Updated', `User ${userForm.username} was updated.`)
       notify('positive', 'User updated successfully.')
     }
 
-    userModalOpen.value = false
+    closeUserModal()
     pagination.value.page = 1
     await fetchUsers()
   } catch (err) {
@@ -856,36 +884,38 @@ async function saveUser() {
 }
 
 // Reset password (superadmin sets a new password for the user)
-const showResetPasswordFields = ref(false)
-const showResetPass = ref(false)
-const showResetConfirm = ref(false)
+// const showResetPasswordFields = ref(false)
+// const showResetPass = ref(false)
+// const showResetConfirm = ref(false)
+// const resettingPassword = ref(false)
+
+// function createEmptyResetPasswordForm() {
+//   return { password: '', confirmPassword: '' }
+// }
+
+// const resetPasswordForm = reactive(createEmptyResetPasswordForm())
+
+// function resetResetPasswordState() {
+//   showResetPasswordFields.value = false
+//   showResetPass.value = false
+//   showResetConfirm.value = false
+//   Object.assign(resetPasswordForm, createEmptyResetPasswordForm())
+// }
+
+// function handleResetPasswordClick() {
+//   if (!showResetPasswordFields.value) {
+//     // First click: just reveal the fields
+//     showResetPasswordFields.value = true
+//     showResetPass.value = false
+//     showResetConfirm.value = false
+//     Object.assign(resetPasswordForm, createEmptyResetPasswordForm())
+//   } else {
+//     // Second click: fields are visible, submit the reset
+//     resetPassword()
+//   }
+// }
+
 const resettingPassword = ref(false)
-
-function createEmptyResetPasswordForm() {
-  return { password: '', confirmPassword: '' }
-}
-
-const resetPasswordForm = reactive(createEmptyResetPasswordForm())
-
-function resetResetPasswordState() {
-  showResetPasswordFields.value = false
-  showResetPass.value = false
-  showResetConfirm.value = false
-  Object.assign(resetPasswordForm, createEmptyResetPasswordForm())
-}
-
-function handleResetPasswordClick() {
-  if (!showResetPasswordFields.value) {
-    // First click: just reveal the fields
-    showResetPasswordFields.value = true
-    showResetPass.value = false
-    showResetConfirm.value = false
-    Object.assign(resetPasswordForm, createEmptyResetPasswordForm())
-  } else {
-    // Second click: fields are visible, submit the reset
-    resetPassword()
-  }
-}
 
 async function resetPassword(row = null) {
   const user = row && row.id ? row : selectedUser.value
@@ -905,7 +935,6 @@ async function resetPassword(row = null) {
         `Password was reset for ${user.firstname} ${user.lastname} (${user.username}).`,
       )
       notify('positive', 'Password reset successfully.')
-      resetResetPasswordState()
     } catch (err) {
       console.error('Failed to reset password:', err)
       notify('negative', err.response?.data?.message || 'Failed to reset password.')
@@ -1186,17 +1215,25 @@ async function savePermissions() {
   }
 }
 
-// Lifecycle
-onMounted(() => {
-  fetchUsers()
-})
-
 watch(
   () => authStore.isAuthenticated,
   (loggedIn) => {
     if (!loggedIn) router.push('/login')
   },
 )
+
+watch(
+  () => userForm.employee,
+  (employee) => {
+    if (employee && !employee.control_no) userForm.employee = null
+    userForm.user_position = userForm.employee?.designation || ''
+  },
+)
+
+onMounted(async () => {
+  await fetchUsers()
+  activeEmployees.value = await lookupStore.fetchActiveEmployees()
+})
 </script>
 
 <style scoped>
@@ -1277,7 +1314,7 @@ watch(
 .user-modal-card {
   width: 620px;
   max-width: 92vw;
-  border-radius: 8px;
+  border-radius: 8px !important;
 }
 
 .permissions-modal-card {
