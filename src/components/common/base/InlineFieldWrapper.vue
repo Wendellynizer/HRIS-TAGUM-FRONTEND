@@ -1,10 +1,10 @@
-﻿<template>
+<template>
   <div class="inline-field-container">
     <!-- Display Mode -->
     <div
       v-if="!isEditing"
       class="inline-input-wrapper inline-display"
-      :class="{ 'cursor-pointer': !disable }"
+      :class="{ 'cursor-pointer': !isDisabled }"
       @click="startEditing"
     >
       <span class="field-label">{{ label }}</span>
@@ -16,7 +16,7 @@
           </p>
         </slot>
         <q-btn
-          v-if="!disable"
+          v-if="!isDisabled"
           flat
           round
           dense
@@ -49,7 +49,7 @@
 </template>
 
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, onBeforeUnmount, inject, computed } from 'vue'
 import { useQuasar } from 'quasar'
 import { useInlineField } from '@/composables/useInlineField'
 
@@ -112,8 +112,11 @@ function updateDraftValue(val) {
   draftValue.value = val
 }
 
+const pdsCanEdit = inject('pdsCanEdit', { value: true })
+const isDisabled = computed(() => props.disable || !pdsCanEdit.value)
+
 function startEditing() {
-  if (props.disable) return
+  if (isDisabled.value) return
   setActive(cancelEditing)
   draftValue.value = props.modelValue
   isEditing.value = true

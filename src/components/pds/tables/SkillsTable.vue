@@ -10,7 +10,7 @@
       row-key="id"
       hide-pagination
       class="clean-view-table"
-      @row-click="(evt, row) => openEditDialog(row)"
+      @row-click="(evt, row) => pdsCanEdit && openEditDialog(row)"
     >
       <template #no-data>
         <div class="full-width column flex-center q-py-lg text-center">
@@ -20,7 +20,7 @@
             No special skills or hobbies listed for this profile.
           </div>
 
-          <q-btn unelevated color="primary" size="sm" label="Create" @click="openAddDialog" />
+          <q-btn v-if="pdsCanEdit" unelevated color="primary" size="sm" label="Create" @click="openAddDialog" />
         </div>
       </template>
 
@@ -33,7 +33,7 @@
       <template #body-cell-actions="props">
         <q-td :props="props" class="text-right action-cell">
           <div class="action-btns">
-            <q-btn
+            <q-btn v-if="pdsCanEdit"
               flat
               round
               dense
@@ -43,7 +43,7 @@
               @click.stop="openEditDialog(props.row)"
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
-            <q-btn
+            <q-btn v-if="pdsCanEdit"
               flat
               round
               dense
@@ -57,10 +57,10 @@
         </q-td>
       </template>
 
-      <template v-if="skillsRowsRef.length > 0" #bottom-row>
+      <template v-if="pdsCanEdit && skillsRowsRef.length > 0" #bottom-row>
         <q-tr>
           <q-td colspan="100%" class="q-pa-none" style="padding: 0 !important">
-            <q-btn
+            <q-btn v-if="pdsCanEdit"
               flat
               no-caps
               square
@@ -105,7 +105,8 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+const pdsCanEdit = inject('pdsCanEdit', { value: true })
+import { ref, computed, inject } from 'vue'
 import { useQuasar } from 'quasar'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'

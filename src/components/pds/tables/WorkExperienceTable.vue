@@ -10,7 +10,7 @@
       :row-key="(row) => row.id"
       hide-pagination
       class="clean-view-table"
-      @row-click="(evt, row) => openEditDialog(row)"
+      @row-click="(evt, row) => pdsCanEdit && openEditDialog(row)"
     >
       <template #no-data>
         <div class="full-width column flex-center q-py-lg text-center">
@@ -20,7 +20,7 @@
             No work experience records found for this profile.
           </div>
 
-          <q-btn unelevated color="primary" size="sm" label="Create" @click="openAddDialog" />
+          <q-btn v-if="pdsCanEdit" unelevated color="primary" size="sm" label="Create" @click="openAddDialog" />
         </div>
       </template>
 
@@ -74,7 +74,7 @@
       <template #body-cell-actions="props">
         <q-td :props="props" class="text-right action-cell">
           <div class="action-btns">
-            <q-btn
+            <q-btn v-if="pdsCanEdit"
               flat
               round
               dense
@@ -84,7 +84,7 @@
               @click.stop="openEditDialog(props.row)"
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
-            <q-btn
+            <q-btn v-if="pdsCanEdit"
               flat
               round
               dense
@@ -98,10 +98,10 @@
         </q-td>
       </template>
 
-      <template v-if="expRowsRef.length > 0" #bottom-row>
+      <template v-if="pdsCanEdit && expRowsRef.length > 0" #bottom-row>
         <q-tr>
           <q-td colspan="100%" class="q-pa-none" style="padding: 0 !important">
-            <q-btn
+            <q-btn v-if="pdsCanEdit"
               flat
               no-caps
               square
@@ -257,7 +257,8 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+const pdsCanEdit = inject('pdsCanEdit', { value: true })
+import { computed, ref, inject } from 'vue'
 import { date, useQuasar } from 'quasar'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'

@@ -1,3 +1,5 @@
+import { useAuthStore } from '@/stores/authStore'
+
 const routes = [
   {
     path: '/login',
@@ -13,28 +15,32 @@ const routes = [
       {
         path: 'pds',
         component: () => import('@/pages/pds/PDSPage.vue'),
+        meta: { module: 'employeesPDS', action: 'view' },
       },
       {
         path: 'pds/create',
         component: () => import('@/pages/pds/PDSCreate.vue'),
+        meta: { module: 'employeesPDS', action: 'add' },
       },
       {
         path: 'pds/view',
         component: () => import('@/pages/pds/PDSView.vue'),
+        meta: { module: 'employeesPDS', action: 'view' },
       },
       {
         path: 'pds/:id',
         component: () => import('@/pages/pds/PDSView.vue'),
+        meta: { module: 'employeesPDS', action: 'view' },
       },
       {
         path: 'employee-profiles',
         component: () => import('@/pages/employee/EmployeeProfilePage.vue'),
         meta: { module: 'employeesprofile', action: 'view' },
       },
-      {
-        path: 'test-page',
-        component: () => import('@/pages/TestPage.vue'),
-      },
+      // {
+      //   path: 'test-page',
+      //   component: () => import('@/pages/TestPage.vue'),
+      // },
       {
         path: 'service-records',
         component: () => import('@/pages/serviceRecords/serviceRecordsPage.vue'),

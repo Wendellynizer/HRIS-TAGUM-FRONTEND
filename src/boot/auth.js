@@ -67,6 +67,15 @@ export default defineBoot(({ router }) => {
       }
     }
 
+    // check permissions then boom!
+    if (to.meta.module && to.meta.action) {
+      const hasAccess = authStore.can(to.meta.module, to.meta.action)
+
+      if (!hasAccess) {
+        return { path: to.meta.fallback || '/' }
+      }
+    }
+
     authStore.touchActivity()
     return true
   })
