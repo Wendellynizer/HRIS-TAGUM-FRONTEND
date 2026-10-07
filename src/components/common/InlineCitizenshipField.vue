@@ -3,8 +3,9 @@
     <!-- Display Mode -->
     <div
       v-if="!isEditingCitizenship"
-      class="row q-col-gutter-md q-mb-md cursor-pointer inline-display"
-      @click="startEditCitizenship"
+      class="row q-col-gutter-md q-mb-md inline-display"
+      :class="{ 'cursor-pointer': pdsCanEdit }"
+      @click="pdsCanEdit && startEditCitizenship()"
     >
       <div class="col-12 col-sm-6 col-md-4">
         <div class="data-field">
@@ -31,6 +32,7 @@
               </q-chip>
             </p>
             <q-btn
+              v-if="pdsCanEdit"
               flat
               round
               dense
@@ -140,7 +142,7 @@
 </template>
 
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, onBeforeUnmount, inject } from 'vue'
 import { useQuasar } from 'quasar'
 import pdsService from '@/services/pdsService'
 import { CITIZENSHIP_OPTIONS } from '@/constants/pdsOptions'
@@ -172,7 +174,10 @@ const savingCitizenship = ref(false)
 const instanceId = Symbol('inline-citizenship-field')
 const { setActive, clearActive } = useInlineField(instanceId)
 
+const pdsCanEdit = inject('pdsCanEdit', { value: true })
+
 function startEditCitizenship() {
+  if (!pdsCanEdit.value) return
   setActive(cancelEditCitizenship)
   draftCitizenship.value = {
     type: props.modelValue.citizenship || '',
