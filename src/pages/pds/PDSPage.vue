@@ -1,5 +1,5 @@
 <template>
-  <div class="q-pa-md pds-page">
+  <div class="q-pa-md">
     <PageTitle title="Personal Data Sheets" subtitle="Manage employee records and profiles" />
 
     <!-- Table Card -->
@@ -45,13 +45,11 @@
             <q-btn
               v-if="can('employeesPDS', 'add')"
               no-caps
-              size="sm"
               unelevated
               color="primary"
               icon="add"
-              label="New Record"
+              label="New PDS"
               class="rounded-borders"
-              padding="sm sm"
               @click="goToCreatePage"
             />
           </div>
@@ -73,7 +71,7 @@
         <!-- Control No. Slot -->
         <template #body-cell-control_no="props">
           <q-td :props="props">
-            <div class="text-weight-medium text-blue-grey-8">#{{ props.row.control_no }}</div>
+            <div class="text-weight-medium text-blue-grey-8">{{ props.row.control_no }}</div>
           </q-td>
         </template>
 
@@ -99,7 +97,7 @@
                   {{ props.value }}
                 </div>
 
-                <div v-if="props.row?.services?.designation" class="text-sm text-grey-7">
+                <div v-if="props.row?.services?.designation" class="text-caption text-grey-7">
                   {{ props.row.services.designation }}
                 </div>
               </div>
@@ -246,10 +244,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.pds-page {
-  min-height: 100vh;
-}
-
 .border-bottom {
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }

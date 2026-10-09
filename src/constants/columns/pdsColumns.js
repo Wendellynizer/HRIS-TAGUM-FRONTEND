@@ -20,13 +20,13 @@ export const PDS_LIST_COLUMNS = [
     },
     sortable: true,
   },
-  {
-    name: 'designation',
-    required: true,
-    label: 'Designation',
-    align: 'left',
-    field: (row) => row.services?.designation || '-',
-  },
+  // {
+  //   name: 'designation',
+  //   required: true,
+  //   label: 'Designation',
+  //   align: 'left',
+  //   field: (row) => row.services?.designation || '-',
+  // },
   {
     name: 'office',
     required: true,
