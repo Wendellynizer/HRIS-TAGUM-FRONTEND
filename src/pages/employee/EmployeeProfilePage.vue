@@ -1,5 +1,5 @@
 <template>
-  <div class="q-pa-md employee-profile-page">
+  <div class="q-pa-md">
     <PageTitle
       title="Employee Profiles"
       subtitle="Manage master employee profile records, services, eligibility, and history"
@@ -29,7 +29,23 @@
               </q-input>
             </div>
 
-            <div class="col-12 col-sm-2">
+            <div class="col-12 col-sm-4">
+              <q-select
+                v-model="officeFilter"
+                :options="filteredOfficeOptions"
+                outlined
+                dense
+                clearable
+                use-input
+                hide-bottom-space
+                color="primary"
+                label="Filter by Office"
+                class="bg-grey-1"
+                @filter="filterOffices"
+              />
+            </div>
+
+            <div class="col-12 col-sm-3">
               <q-select
                 v-model="statusFilter"
                 :options="statusOptions"
@@ -61,7 +77,7 @@
         <!-- Control No Slot -->
         <template #body-cell-control_no="props">
           <q-td :props="props">
-            <div class="text-weight-medium text-blue-grey-8">#{{ props.row.control_no }}</div>
+            <div class="text-weight-medium text-blue-grey-8">{{ props.row.control_no }}</div>
           </q-td>
         </template>
 
@@ -87,7 +103,7 @@
                   {{ props.value }}
                 </div>
 
-                <div v-if="props.row?.services?.designation" class="text-sm text-grey-7">
+                <div v-if="props.row?.services?.designation" class="text-caption text-grey-7">
                   {{ props.row.services.designation }}
                 </div>
               </div>
@@ -97,17 +113,17 @@
 
         <!-- Actions Slot -->
         <template #body-cell-actions="props">
-          <q-td :props="props" class="text-right">
-            <div class="row items-center no-wrap q-gutter-xs justify-end">
+          <q-td :props="props" class="text-center">
+            <div class="row items-center no-wrap q-gutter-xs justify-center">
               <q-btn
                 flat
                 round
                 dense
-                color="blue-grey-6"
+                color="primary"
                 icon="visibility"
                 @click="openProfileModal(props.row.id)"
               >
-                <q-tooltip class="bg-blue-grey-9 text-white">View Employee Profile</q-tooltip>
+                <q-tooltip class="text-white">View Employee Profile</q-tooltip>
               </q-btn>
             </div>
           </q-td>
@@ -170,12 +186,36 @@ import PageTitle from '@/components/common/PageTitle.vue'
 const lookupStore = useLookupStore()
 
 const statusFilter = ref(null)
+const officeFilter = ref(null)
 
 const statusOptions = computed(() =>
   lookupStore.employmentStatus.map((s) =>
     typeof s === 'string' ? s : s.name || s.status_name || s.description || s.id,
   ),
 )
+
+const officeOptions = computed(() =>
+  lookupStore.offices.map((o) =>
+    typeof o === 'string' ? o : o.office_name || o.name || o.description || o.id,
+  ),
+)
+
+const filteredOfficeOptions = ref([])
+
+function filterOffices(val, update) {
+  if (val === '') {
+    update(() => {
+      filteredOfficeOptions.value = officeOptions.value
+    })
+    return
+  }
+  update(() => {
+    const needle = val.toLowerCase()
+    filteredOfficeOptions.value = officeOptions.value.filter(
+      (v) => String(v).toLowerCase().indexOf(needle) > -1,
+    )
+  })
+}
 
 const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
   usePaginatedTable(employeeProfileService.list, {
@@ -187,10 +227,15 @@ const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRo
     transformParams: (params) => ({
       ...params,
       status: statusFilter.value || undefined,
+      office: officeFilter.value || undefined,
     }),
   })
 
 watch(statusFilter, () => {
+  fetchRecords()
+})
+
+watch(officeFilter, () => {
   fetchRecords()
 })
 
@@ -203,15 +248,11 @@ function openProfileModal(profileId) {
 }
 
 onMounted(async () => {
-  await lookupStore.fetchEmploymentStatus()
+  await Promise.all([lookupStore.fetchEmploymentStatus(), lookupStore.fetchOffices()])
 })
 </script>
 
 <style scoped>
-.employee-profile-page {
-  min-height: 100vh;
-}
-
 .border-bottom {
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
