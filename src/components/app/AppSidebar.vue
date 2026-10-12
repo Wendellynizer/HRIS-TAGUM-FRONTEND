@@ -3,14 +3,13 @@
     <!-- Header -->
     <div class="sidebar-header">
       <div class="brand-wrapper">
-        <q-avatar size="40px" class="brand-avatar">
-          <q-icon name="groups" size="23px" />
+        <q-avatar size="40px">
+          <img :src="logo" alt="HRIS logo" />
         </q-avatar>
 
         <div class="brand-text">
           <div class="brand-title">HRIS</div>
-          <div class="brand-subtitle">Human Resources</div>
-          <!-- <div class="subtext text-caption text-grey-6">Human Resource Information System</div> -->
+          <div class="brand-subtitle">HR Information System</div>
         </div>
       </div>
     </div>
@@ -52,12 +51,27 @@
 
       <ProfileDropdownMenu self="bottom left" :offset="[8, 0]" />
     </div> -->
+    <div class="sidebar-footer">
+      <q-separator />
+      <div class="sidebar-footer-content">
+        <q-btn flat no-caps class="logout-button" @click="logout">
+          <span class="logout-icon">
+            <q-icon name="logout" size="19px" />
+          </span>
+          <span class="logout-copy">
+            <span class="logout-title">Sign out</span>
+          </span>
+          <q-icon name="arrow_forward" size="17px" class="logout-arrow" />
+        </q-btn>
+      </div>
+    </div>
   </q-drawer>
 </template>
 
 <script setup>
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 
 // import { useUserStore } from '@/stores/userStore.js'
 import { useAuthStore } from '@/stores/authStore'
@@ -77,6 +91,7 @@ const emit = defineEmits(['update:modelValue'])
 
 // const userStore = useUserStore()
 const authStore = useAuthStore()
+const router = useRouter()
 
 // const { photo, firstname, lastname, fullName, role } = storeToRefs(userStore)
 
@@ -98,7 +113,7 @@ const allMenuItems = [
   {
     label: 'Dashboard',
     icon: 'dashboard',
-    to: '/',
+    to: '/dashboard',
   },
   {
     label: 'Personal Data Sheet',
@@ -119,10 +134,27 @@ const allMenuItems = [
     module: 'servicerecords',
   },
   {
+    label: 'Announcements',
+    icon: 'campaign',
+    to: '/announcements',
+  },
+  {
     label: 'Request Status',
     icon: 'pending_actions',
-    to: '/request-status',
-    module: 'servicerecords',
+    // to: '/request-status',
+    // module: 'servicerecords',
+    children: [
+      {
+        label: 'Service Record Requests',
+        to: '/request-status',
+        module: 'servicerecords',
+      },
+      {
+        label: 'PDS Update Requests',
+        to: '/request-status/pds-requests',
+        module: 'pdsrequests',
+      },
+    ],
   },
   {
     label: 'Libraries',
@@ -255,6 +287,11 @@ const menuItems = computed(() =>
       return canAccess(item)
     }),
 )
+
+async function logout() {
+  await authStore.logout()
+  await router.replace('/login')
+}
 </script>
 
 <style scoped>
@@ -275,11 +312,6 @@ const menuItems = computed(() =>
 .brand-wrapper {
   display: flex;
   align-items: center;
-}
-
-.brand-avatar {
-  background: #eaf2fc;
-  color: #1976d2;
 }
 
 .brand-text {
@@ -325,7 +357,79 @@ const menuItems = computed(() =>
   bottom: 0;
   left: 0;
 
-  background: #ffffff;
+  background: #fffafa;
+  color: #1565c0;
+  box-shadow: 0 -8px 20px rgba(16, 24, 40, 0.04);
+  transition:
+    background-color 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.18s ease;
+}
+
+.sidebar-footer-content {
+  padding: 6px 8px 10px;
+}
+
+.logout-button {
+  width: 100%;
+  min-height: 54px;
+  padding: 7px 10px;
+  border-radius: 11px;
+  text-align: left;
+}
+
+.logout-button:hover {
+  border-color: #1565c0;
+  background: #e3f2fd;
+  box-shadow: 0 3px 10px rgba(21, 101, 192, 0.08);
+}
+
+.logout-button:active {
+  transform: translateY(1px);
+}
+
+.logout-button :deep(.q-btn__content) {
+  width: 100%;
+  justify-content: flex-start;
+}
+
+.logout-icon {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.logout-copy {
+  min-width: 0;
+  margin-left: 10px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.25;
+}
+
+.logout-title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.logout-caption {
+  margin-top: 3px;
+  color: #1565c0;
+  font-size: 10.5px;
+  font-weight: 400;
+}
+
+.logout-arrow {
+  margin-left: 8px;
+  color: #1565c0;
 }
 
 .profile-card {
