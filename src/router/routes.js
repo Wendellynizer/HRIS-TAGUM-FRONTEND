@@ -11,7 +11,7 @@ const routes = [
     component: () => import('@/layouts/MainLayout.vue'),
     meta: { requiresAuth: true },
     children: [
-      { path: '', component: () => import('@/pages/dashboard/DashboardPage.vue') },
+      { path: 'dashboard', component: () => import('@/pages/dashboard/DashboardPage.vue') },
       {
         path: 'pds',
         component: () => import('@/pages/pds/PDSPage.vue'),
@@ -36,6 +36,10 @@ const routes = [
         path: 'employee-profiles',
         component: () => import('@/pages/employee/EmployeeProfilePage.vue'),
         meta: { module: 'employeesprofile', action: 'view' },
+      },
+      {
+        path: 'announcements',
+        component: () => import('@/pages/AnnouncementPage.vue'),
       },
       // {
       //   path: 'test-page',
@@ -70,6 +74,16 @@ const routes = [
         path: 'request-status',
         component: () => import('@/pages/RequestStatusPage.vue'),
         meta: { module: 'servicerecords', action: 'view' },
+      },
+      {
+        path: 'request-status/pds-requests',
+        component: () => import('@/pages/PdsUpdateRequestPage.vue'),
+        meta: { module: 'pdsrequests', action: 'view' },
+      },
+      {
+        path: 'request-status/pds-requests/:employee',
+        component: () => import('@/pages/PdsUpdateRequestDetailPage.vue'),
+        meta: { module: 'pdsrequests', action: 'view' },
       },
       // Libraries (grouped)
       {

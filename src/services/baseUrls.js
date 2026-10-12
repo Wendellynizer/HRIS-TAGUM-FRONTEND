@@ -5,6 +5,7 @@
 
 const BASEURL = {
   PDS: '/pds',
+  ANNOUNCEMENTS: '/announcements',
   EMPLOYEE_PROFILE: '/employee-profile',
   SERVICE_RECORD: '/service-records',
   SERVICE: (serviceId) => `/service-records/services/${serviceId}`,
@@ -38,6 +39,11 @@ const BASEURL = {
     `/service-change-requests/request-update/${serviceId}`,
   SERVICE_CHANGE_REQUEST_REQUEST_DELETE: (serviceId) =>
     `/service-change-requests/request-delete/${serviceId}`,
+
+  PDS_UPDATE_REQUESTS: (employee) => `pds/request-updates/${employee}`,
+  PDS_UPDATE_REQUESTS_EMPLOYEES: '/pds/request-updates/employees',
+  PDS_UPDATE_REQUEST_APPROVE: (section, id) => `pds/request-updates/${section}/${id}/approve`,
+  PDS_UPDATE_REQUEST_REJECT: (section, id) => `pds/request-updates/${section}/${id}/reject`,
 }
 
 export default BASEURL
