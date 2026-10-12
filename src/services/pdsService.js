@@ -28,6 +28,22 @@ export default {
     return this.uploadPhoto(id, payload)
   },
 
+  listEmployeesWithPendingUpdates() {
+    return api.get(BASEURL.PDS_UPDATE_REQUESTS_EMPLOYEES)
+  },
+
+  listUpdateRequests(employee, params = {}) {
+    return api.get(BASEURL.PDS_UPDATE_REQUESTS(employee), { params })
+  },
+
+  acceptUpdateRequest(section, id) {
+    return api.post(BASEURL.PDS_UPDATE_REQUEST_APPROVE(section, id))
+  },
+
+  denyUpdateRequest(section, id, remarks = '') {
+    return api.post(BASEURL.PDS_UPDATE_REQUEST_REJECT(section, id), { remarks })
+  },
+
   // children
   createChild(id, payload) {
     return api.post(`${BASEURL.PDS}/${id}/children`, payload)

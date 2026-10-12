@@ -46,7 +46,7 @@ export default defineBoot(({ router }) => {
     if (to.meta.public) {
       if (to.path === '/login' && authStore.isAuthenticated) {
         const redirect = safeInternalPath(to.query.redirect)
-        return redirect === '/' ? { path: '/' } : redirect
+        return redirect === '/' ? { path: '/dashboard' } : redirect
       }
 
       return true
@@ -121,7 +121,7 @@ export default defineBoot(({ router }) => {
     } finally {
       Notify.create({
         type: 'warning',
-        message: 'You were logged out after 10 minutes of inactivity.',
+        message: 'You were logged out after 30 minutes of inactivity.',
         timeout: 4000,
       })
 
