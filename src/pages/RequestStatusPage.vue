@@ -16,7 +16,7 @@
         <div class="row items-center justify-between q-col-gutter-md">
           <div class="col-12 col-sm-6 col-md-4 justify-start">
             <q-input
-              v-model="filters.query"
+              v-model="pendingSearchQuery"
               outlined
               dense
               clearable
@@ -110,11 +110,12 @@
         <q-table
           flat
           bordered
-          :rows="filteredPendingRequests"
+          :rows="pendingRecords.data"
           :columns="pendingColumns"
           row-key="requestKey"
-          :loading="loading"
+          :loading="pendingLoading || requestLoading"
           :pagination="pendingPagination"
+          @request="onPendingRequest"
           class="request-table"
           no-data-label="No pending requests found"
         >
@@ -143,6 +144,34 @@
               </q-btn>
             </q-td>
           </template>
+          <template #bottom>
+            <div class="row items-center justify-between full-width q-pa-sm">
+              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
+                <span>Records per page:</span>
+                <q-select
+                  :model-value="pendingPagination.rowsPerPage"
+                  :options="[5, 10, 25, 50]"
+                  dense
+                  outlined
+                  options-dense
+                  class="rows-per-page-select"
+                  @update:model-value="onPendingRowsPerPageChange"
+                />
+                <span
+                  >{{ pendingRecords.from }}-{{ pendingRecords.to }} of
+                  {{ pendingRecords.total }}</span
+                >
+              </div>
+              <q-pagination
+                v-model="pendingPagination.page"
+                :max="pendingRecords.last_page || 1"
+                :max-pages="6"
+                boundary-numbers
+                direction-links
+                @update:model-value="fetchPendingRecords"
+              />
+            </div>
+          </template>
         </q-table>
       </q-card-section>
     </q-card>
@@ -159,9 +188,12 @@
         <q-table
           flat
           bordered
-          :rows="filteredCompletedRequests"
+          :rows="completedRecords.data"
           :columns="completedColumns"
           row-key="requestKey"
+          :loading="completedLoading || requestLoading"
+          :pagination="completedPagination"
+          @request="onCompletedRequest"
           class="request-table"
           no-data-label="No approved or rejected requests found"
         >
@@ -192,6 +224,34 @@
                 <q-tooltip>View Request</q-tooltip>
               </q-btn>
             </q-td>
+          </template>
+          <template #bottom>
+            <div class="row items-center justify-between full-width q-pa-sm">
+              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
+                <span>Records per page:</span>
+                <q-select
+                  :model-value="completedPagination.rowsPerPage"
+                  :options="[5, 10, 25, 50]"
+                  dense
+                  outlined
+                  options-dense
+                  class="rows-per-page-select"
+                  @update:model-value="onCompletedRowsPerPageChange"
+                />
+                <span
+                  >{{ completedRecords.from }}-{{ completedRecords.to }} of
+                  {{ completedRecords.total }}</span
+                >
+              </div>
+              <q-pagination
+                v-model="completedPagination.page"
+                :max="completedRecords.last_page || 1"
+                :max-pages="6"
+                boundary-numbers
+                direction-links
+                @update:model-value="fetchCompletedRecords"
+              />
+            </div>
           </template>
         </q-table>
       </q-card-section>
@@ -247,6 +307,7 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 import ServiceRecordReviewDialog from '@/components/serviceRecords/ServiceRecordReviewDialog.vue'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
 
 const router = useRouter()
 const $q = useQuasar()
@@ -260,21 +321,22 @@ const { isSuperadmin } = storeToRefs(authStore)
 
 const {
   pendingCreates,
-  loading,
   allIndexRows,
   ownedChangeRequests,
   allPendingChangeRequests,
   allCompletedChangeRequests,
+  changeRequestsLoading,
+  ownedChangeRequestsLoading,
 } = storeToRefs(serviceRecordsStore)
+const requestLoading = computed(() =>
+  isSuperadmin.value ? changeRequestsLoading.value : ownedChangeRequestsLoading.value,
+)
 
 const filters = reactive({
-  query: '',
   dateRange: { from: '', to: '' },
   typeOfRequest: null,
   status: null,
 })
-
-const pendingPagination = ref({ page: 1, rowsPerPage: 10 })
 
 const typeFilterOptions = [
   { label: 'Addition', value: 'create' },
@@ -286,6 +348,46 @@ const statusFilterOptions = [
   { label: 'Approved', value: 'approved' },
   { label: 'Rejected', value: 'rejected' },
 ]
+
+const {
+  records: pendingRecords,
+  pagination: pendingPagination,
+  loading: pendingLoading,
+  searchQuery: pendingSearchQuery,
+  fetchRecords: fetchPendingRecords,
+  onRequest: onPendingRequest,
+  onRowsPerPageChange: onPendingRowsPerPageChange,
+} = usePaginatedTable((params) => paginateRequestRows(filteredPendingRequests.value, params), {
+  initialPagination: { page: 1, rowsPerPage: 10, sortBy: 'requestedAt', descending: true },
+  immediate: false,
+})
+
+const {
+  records: completedRecords,
+  pagination: completedPagination,
+  loading: completedLoading,
+  searchQuery: completedSearchQuery,
+  fetchRecords: fetchCompletedRecords,
+  onRequest: onCompletedRequest,
+  onRowsPerPageChange: onCompletedRowsPerPageChange,
+} = usePaginatedTable((params) => paginateRequestRows(filteredCompletedRequests.value, params), {
+  initialPagination: { page: 1, rowsPerPage: 10, sortBy: 'modifiedAt', descending: true },
+  immediate: false,
+})
+
+watch(pendingSearchQuery, (query) => {
+  completedSearchQuery.value = query
+})
+
+watch(
+  () => [filters.dateRange.from, filters.dateRange.to, filters.typeOfRequest, filters.status],
+  () => {
+    pendingPagination.value.page = 1
+    completedPagination.value.page = 1
+    fetchPendingRecords()
+    fetchCompletedRecords()
+  },
+)
 
 const pendingColumns = computed(() => {
   const base = [
@@ -482,6 +584,36 @@ const filteredCompletedRequests = computed(() =>
   completedRequests.value.filter((request) => matchesFilters(request, request.status)),
 )
 
+function paginateRequestRows(sourceRows, params) {
+  const sortBy = params.sortBy
+  const sortedRows = sortBy
+    ? [...sourceRows].sort((left, right) => {
+        const leftValue = left?.[sortBy]
+        const rightValue = right?.[sortBy]
+        const result = String(leftValue ?? '').localeCompare(String(rightValue ?? ''), undefined, {
+          numeric: true,
+          sensitivity: 'base',
+        })
+        return params.sortByDirection === 'desc' ? -result : result
+      })
+    : sourceRows
+  const perPage = Math.max(1, Number(params.perPage) || 10)
+  const total = sortedRows.length
+  const lastPage = Math.max(1, Math.ceil(total / perPage))
+  const currentPage = Math.min(Math.max(1, Number(params.page) || 1), lastPage)
+  const start = (currentPage - 1) * perPage
+
+  return {
+    data: sortedRows.slice(start, start + perPage),
+    from: total ? start + 1 : 0,
+    to: Math.min(start + perPage, total),
+    total,
+    last_page: lastPage,
+    current_page: currentPage,
+    per_page: perPage,
+  }
+}
+
 function makeRequestRow(request, type, id) {
   const source = {
     ...(request.service || {}),
@@ -558,7 +690,7 @@ function formatRequestor(requestedBy) {
 }
 
 function matchesFilters(request, status, includeStatus = true) {
-  const query = filters.query.trim().toLowerCase()
+  const query = pendingSearchQuery.value.trim().toLowerCase()
   const searchable =
     `${request.name} ${request.subject} ${request.type} ${request.remarks || ''}`.toLowerCase()
   const requestDate = normalizeDate(request.requestedAt)
@@ -613,7 +745,7 @@ function clearDateRange() {
 }
 
 function resetFilters() {
-  filters.query = ''
+  pendingSearchQuery.value = ''
   filters.dateRange = { from: '', to: '' }
   filters.typeOfRequest = null
   filters.status = null
@@ -686,8 +818,9 @@ async function refreshForRole() {
     isSuperadmin.value
       ? serviceRecordsStore.fetchChangeRequests()
       : serviceRecordsStore.fetchOwnedChangeRequests(),
-    allIndexRows.value.length === 0 ? serviceRecordsStore.fetchRecords() : Promise.resolve(),
+    serviceRecordsStore.fetchEmployeeNamesOnce(),
   ])
+  await Promise.all([fetchPendingRecords(), fetchCompletedRecords()])
 }
 
 async function approveSelected() {
