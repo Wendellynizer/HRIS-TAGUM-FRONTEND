@@ -7,7 +7,7 @@ import { mapAuthUserToProfile } from '@/utils/authUser'
 const AUTH_SYNC_KEY = 'hris_auth_sync'
 const RETURN_ROUTE_KEY = 'hris_auth_return_route'
 const LAST_ACTIVITY_KEY = 'hris_last_activity'
-export const IDLE_TIMEOUT_MS = 10 * 60 * 1000
+export const IDLE_TIMEOUT_MS = 30 * 60 * 1000
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref(null)
@@ -132,9 +132,11 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         const { data } = await api.get('/me')
         const loggedInUser = data.user || data.data || data
+        const lastActivity = getLastActivity()
+
         setUser(loggedInUser)
 
-        if (isIdleExpired()) {
+        if (Date.now() - lastActivity >= IDLE_TIMEOUT_MS) {
           await logout()
           return null
         }
@@ -174,7 +176,6 @@ export const useAuthStore = defineStore('auth', () => {
       return acc
     }, {})
   }
-
 
   const permissions = computed(() => {
     const raw = user.value?.permissions
@@ -243,14 +244,52 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function updateProfile(payload) {
-    const { data } = await api.post('/me', payload)
-    const updatedUser = data.user || data.data || data
+    const formData = new FormData()
+    const fallbackPayload = {}
+    let hasFileUpload = false
+
+    for (const [key, value] of Object.entries(payload)) {
+      if (value === undefined || value === null) continue
+
+      if (value instanceof File) {
+        formData.append(key, value, value.name)
+        hasFileUpload = true
+      } else {
+        formData.append(key, value)
+        fallbackPayload[key] = value
+      }
+    }
+
+    const { data } = await api.post('/profile/update', formData)
+    const responseUser = data.user || data.data
+    const refreshedUser = hasFileUpload ? await fetchMe({ force: true }) : null
+    const updatedUser =
+      refreshedUser && typeof refreshedUser === 'object'
+        ? refreshedUser
+        : responseUser && typeof responseUser === 'object'
+          ? { ...user.value, ...responseUser }
+          : { ...user.value, ...fallbackPayload }
+
     setUser(updatedUser)
     return updatedUser
   }
 
+  async function uploadPhoto(personalInfoId, file) {
+    const formData = new FormData()
+    formData.append('profile_pic', file)
+    const { data } = await api.post(`/pds/${personalInfoId}/upload-photo`, formData)
+    await fetchMe({ force: true }) // refresh so the new photo path comes from the server
+    return data
+  }
+
+  async function removeEmployeePhoto(personalInfoId) {
+    const { data } = await api.delete(`/pds/${personalInfoId}/upload-photo`)
+    await fetchMe({ force: true }) // refresh so the cleared photo path comes from the server
+    return data
+  }
+
   async function changePassword(payload) {
-    await api.post('/me/password', payload)
+    await api.post('/profile/change-password', payload)
   }
 
   initializeAuthSync()
@@ -277,6 +316,8 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     logout,
     updateProfile,
+    uploadPhoto,
+    removeEmployeePhoto,
     changePassword,
   }
 })

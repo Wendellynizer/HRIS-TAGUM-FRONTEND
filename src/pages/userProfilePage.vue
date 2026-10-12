@@ -240,12 +240,13 @@
 </template>
 
 <script setup>
-import { computed, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Notify } from 'quasar'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUserStore } from '@/stores/userStore.js'
+import employeeProfileService from '@/services/employeeProfileService'
 
 const userStore = useUserStore()
 const authStore = useAuthStore()
@@ -260,8 +261,20 @@ const showConfirmPassword = ref(false)
 const profileForm = reactive(createProfileForm())
 const passwordForm = reactive(createPasswordForm())
 const photoInputRef = ref(null)
+const selectedPhotoFile = ref(null)
+const photoPreviewUrl = ref('')
+const employeeProfilePhoto = ref('')
+const photoCleared = ref(false)
+const hasEmployeeLink = ref(false)
 
-const displayPhoto = computed(() => profileForm.photo)
+const currentControlNo = computed(() => {
+  const controlNo = String(authStore.user?.control_no || '').trim()
+  return controlNo && !/^0+$/.test(controlNo) ? controlNo : ''
+})
+
+const displayPhoto = computed(
+  () => photoPreviewUrl.value || employeeProfilePhoto.value || profileForm.photo || '',
+)
 
 const userInitials = computed(() => {
   const firstInitial = profileForm.firstname?.charAt(0) || ''
@@ -304,8 +317,34 @@ function createPasswordForm() {
 }
 
 function resetForm() {
+  clearPhotoPreview()
+  selectedPhotoFile.value = null
+  photoCleared.value = false
   Object.assign(profileForm, createProfileForm())
   resetPhotoInput()
+  loadEmployeePhoto()
+}
+
+async function loadEmployeePhoto() {
+  if (!currentControlNo.value) {
+    employeeProfilePhoto.value = ''
+    hasEmployeeLink.value = false
+    return
+  }
+  try {
+    const response = await employeeProfileService.get(currentControlNo.value)
+    if (!response?.data && !response?.data?.data) {
+      employeeProfilePhoto.value = ''
+      hasEmployeeLink.value = false
+      return
+    }
+    const profile = response.data?.data || response.data || {}
+    employeeProfilePhoto.value = profile.profile_picture || ''
+    hasEmployeeLink.value = true
+  } catch {
+    employeeProfilePhoto.value = ''
+    hasEmployeeLink.value = false
+  }
 }
 
 function resetPasswordForm() {
@@ -319,23 +358,33 @@ async function saveProfile() {
   saving.value = true
 
   try {
-    try {
-      await authStore.updateProfile({
-        firstname: profileForm.firstname,
-        lastname: profileForm.lastname,
-        email: profileForm.email,
-        contact_no: profileForm.contactNo,
-        department: profileForm.department,
-        photo: profileForm.photo,
-      })
-    } catch (err) {
-      const status = err.response?.status
-      if (![404, 405, 501].includes(status)) {
-        throw err
-      }
+    const payload = {
+      firstname: profileForm.firstname,
+      lastname: profileForm.lastname,
+      username: profileForm.username,
+      user_position: authStore.user?.user_position || profileForm.role,
     }
 
-    userStore.updateProfile(profileForm)
+    if (selectedPhotoFile.value) {
+      payload.profile_pic = selectedPhotoFile.value
+    } else if (photoCleared.value) {
+      payload.profile_pic = ''
+    }
+
+    await authStore.updateProfile(payload)
+
+    if (hasEmployeeLink.value && currentControlNo.value) {
+      if (selectedPhotoFile.value) {
+        const photoRes = await authStore.uploadPhoto(
+          currentControlNo.value,
+          selectedPhotoFile.value,
+        )
+        employeeProfilePhoto.value = photoRes?.data?.profile_pic || ''
+      } else if (photoCleared.value) {
+        await authStore.removeEmployeePhoto(currentControlNo.value)
+        employeeProfilePhoto.value = ''
+      }
+    }
 
     activityLogsStore.addLog('Profile Updated', `${userStore.fullName} updated their profile.`)
     isEditing.value = false
@@ -391,7 +440,12 @@ function openPhotoPicker() {
 }
 
 function clearPhoto() {
+  clearPhotoPreview()
+  selectedPhotoFile.value = null
+  photoCleared.value = true
   profileForm.photo = ''
+  employeeProfilePhoto.value = ''
+  isEditing.value = true
   resetPhotoInput()
 }
 
@@ -399,15 +453,21 @@ function handlePhotoInputChange(event) {
   const [file] = event.target.files || []
   if (!file) return
 
-  if (!isEditing.value) {
-    isEditing.value = true
-  }
+  resetPhotoInput()
 
-  const reader = new FileReader()
-  reader.onload = () => {
-    profileForm.photo = reader.result
+  clearPhotoPreview()
+  photoCleared.value = false
+  selectedPhotoFile.value = file
+  photoPreviewUrl.value = URL.createObjectURL(file)
+  profileForm.photo = photoPreviewUrl.value
+  isEditing.value = true
+}
+
+function clearPhotoPreview() {
+  if (photoPreviewUrl.value) {
+    URL.revokeObjectURL(photoPreviewUrl.value)
+    photoPreviewUrl.value = ''
   }
-  reader.readAsDataURL(file)
 }
 
 function resetPhotoInput() {
@@ -415,6 +475,8 @@ function resetPhotoInput() {
     photoInputRef.value.value = ''
   }
 }
+
+onMounted(loadEmployeePhoto)
 </script>
 
 <style scoped>
