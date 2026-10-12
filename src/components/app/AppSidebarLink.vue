@@ -60,13 +60,15 @@ import { useRoute } from 'vue-router'
 
 const props = defineProps({
   item: {
-     icon: String,
+    icon: String,
     label: String,
     to: String,
   },
 })
 
 const route = useRoute()
+
+const isActive = computed(() => Boolean(props.item.to && route.path === props.item.to))
 
 const isChildActive = computed(() => props.item.children?.some((child) => route.path === child.to))
 

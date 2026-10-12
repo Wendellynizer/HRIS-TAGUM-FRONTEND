@@ -5,13 +5,15 @@
 
       <q-space />
 
-      <q-btn flat round class="avatar-btn">
+      <q-btn flat round class="avatar-btn" to="/profile" aria-label="Open profile">
         <q-avatar size="38px" class="user-avatar bg-white">
           <img v-if="photo" :src="photo" :alt="`${firstname} ${lastname}`" />
           <span v-else class="text-primary">{{ userInitials }}</span>
         </q-avatar>
-
-        <ProfileDropdownMenu />
+        <div class="menu-name-container q-ml-sm">
+          <p class="name q-mb-none">{{ fullName }}</p>
+          <p class="q-mb-none text-white text-caption text-capitalize text-left">{{ role }}</p>
+        </div>
       </q-btn>
     </q-toolbar>
   </q-header>
@@ -21,7 +23,6 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useUserStore } from '@/stores/userStore.js'
-import ProfileDropdownMenu from '@/components/dashboard/ProfileDropdownMenu.vue'
 
 defineProps({
   isDrawerOpen: {
@@ -33,7 +34,7 @@ defineProps({
 defineEmits(['toggle-drawer'])
 
 const userStore = useUserStore()
-const { photo, firstname, lastname } = storeToRefs(userStore)
+const { photo, role, fullName, firstname, lastname } = storeToRefs(userStore)
 
 const userInitials = computed(() => {
   const firstInitial = firstname.value?.charAt(0) || ''
@@ -45,13 +46,21 @@ const userInitials = computed(() => {
 
 <style scoped>
 .avatar-btn {
-  color: #1f2933;
+  color: transparent;
 }
 
 .user-avatar {
   font-size: 14px;
   font-weight: 700;
   border: 1px solid #d5ead9;
+}
+
+.menu-name-container {
+  line-height: 16px;
+  overflow: hidden;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
 }
 
 .user-avatar img {
