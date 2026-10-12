@@ -199,6 +199,7 @@ import { ref, computed, onMounted, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
+import { usePermissions } from '@/composables/usePermissions'
 
 import CreatePersonalInfoTab from '@/components/pds/create/CreatePersonalInfoTab.vue'
 import CreateAddressTab from '@/components/pds/create/CreateAddressTab.vue'
@@ -214,6 +215,14 @@ import CreateReferenceTab from '@/components/pds/create/CreateReferenceTab.vue'
 const router = useRouter()
 const $q = useQuasar()
 const pdsStore = usePdsStore()
+
+const { can } = usePermissions()
+
+onMounted(() => {
+  if (!can('employeesPDS', 'add')) {
+    router.push('/pds')
+  }
+})
 
 const currentTab = ref('personalInfo')
 const pdsFormRef = ref(null)
@@ -273,7 +282,7 @@ async function onTabChange(newTab) {
 
   if (newIndex > currentIndex) {
     const success = await validateCurrentTab()
-    
+
     if (!success) {
       $q.notify({
         type: 'negative',
@@ -327,7 +336,8 @@ async function handleSubmit() {
 
   $q.dialog({
     title: 'Confirm Submission',
-    message: 'Are you sure you want to submit this PDS record? Please double-check that all information is accurate.',
+    message:
+      'Are you sure you want to submit this PDS record? Please double-check that all information is accurate.',
     cancel: true,
     persistent: true,
   }).onOk(async () => {

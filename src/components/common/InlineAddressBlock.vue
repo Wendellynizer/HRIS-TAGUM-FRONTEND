@@ -3,13 +3,14 @@
     <!-- View Mode -->
     <div
       v-if="!isEditing"
-      class="view-mode-container q-pa-sm rounded-borders cursor-pointer"
-      @click="startEdit"
+      class="view-mode-container q-pa-sm rounded-borders"
+      :class="{ 'cursor-pointer hoverable': pdsCanEdit }"
+      @click="pdsCanEdit && startEdit()"
     >
       <!-- Residential Address -->
       <PDSSectionTitle title="Residential Address" icon="home">
         <template #actions>
-          <q-btn flat round dense icon="edit" size="sm" color="grey-7" class="edit-hover-btn" />
+          <q-btn v-if="pdsCanEdit" flat round dense icon="edit" size="sm" color="grey-7" class="edit-hover-btn" />
         </template>
       </PDSSectionTitle>
 
@@ -483,7 +484,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, onBeforeUnmount, inject } from 'vue'
 import { useQuasar } from 'quasar'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
@@ -507,6 +508,8 @@ const lookupStore = useLookupStore()
 
 const instanceId = Symbol('inline-address-block')
 const { setActive, clearActive } = useInlineField(instanceId)
+
+const pdsCanEdit = inject('pdsCanEdit', { value: true })
 
 const isEditing = ref(false)
 const saving = ref(false)
@@ -666,6 +669,7 @@ watch(
 )
 
 function startEdit() {
+  if (!pdsCanEdit.value) return
   setActive(cancelEdit)
   draftAddt.value = JSON.parse(JSON.stringify(props.modelValue.personal_addt || {}))
   sameAsResidential.value = false // Reset toggle on each edit start
@@ -749,7 +753,7 @@ async function save() {
   transition: all 0.2s ease;
 }
 
-.view-mode-container:hover {
+.view-mode-container.hoverable:hover {
   background: #f8fafc;
   border-color: #e2e8f0;
 }
@@ -759,7 +763,7 @@ async function save() {
   transition: opacity 0.2s ease;
 }
 
-.view-mode-container:hover .edit-hover-btn {
+.view-mode-container.hoverable:hover .edit-hover-btn {
   opacity: 1;
 }
 

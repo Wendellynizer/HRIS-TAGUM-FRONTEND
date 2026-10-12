@@ -1,5 +1,5 @@
 <template>
-  <div class="q-pa-md pds-page">
+  <div class="q-pa-md">
     <PageTitle title="Personal Data Sheets" subtitle="Manage employee records and profiles" />
 
     <!-- Table Card -->
@@ -43,14 +43,13 @@
 
           <div class="col-12 col-md-2 text-right">
             <q-btn
+              v-if="can('employeesPDS', 'add')"
               no-caps
-              size="sm"
               unelevated
               color="primary"
               icon="add"
-              label="New Record"
+              label="New PDS"
               class="rounded-borders"
-              padding="sm sm"
               @click="goToCreatePage"
             />
           </div>
@@ -72,7 +71,7 @@
         <!-- Control No. Slot -->
         <template #body-cell-control_no="props">
           <q-td :props="props">
-            <div class="text-weight-medium text-blue-grey-8">#{{ props.row.control_no }}</div>
+            <div class="text-weight-medium text-blue-grey-8">{{ props.row.control_no }}</div>
           </q-td>
         </template>
 
@@ -98,7 +97,7 @@
                   {{ props.value }}
                 </div>
 
-                <div v-if="props.row?.services?.designation" class="text-sm text-grey-7">
+                <div v-if="props.row?.services?.designation" class="text-caption text-grey-7">
                   {{ props.row.services.designation }}
                 </div>
               </div>
@@ -122,6 +121,7 @@
               </q-btn>
 
               <q-btn
+                v-if="canPrint"
                 flat
                 round
                 dense
@@ -174,19 +174,6 @@
         </template>
       </q-table>
     </q-card>
-
-    <q-dialog v-model="showPrintDialog" maximized>
-      <q-card class="bg-grey-2 column">
-        <q-card-section class="row items-center q-pb-none bg-white col-auto border-bottom">
-          <div class="text-h6 text-blue-grey-9">Print PDS Preview</div>
-          <q-space />
-          <q-btn icon="close" flat round dense color="blue-grey-6" v-close-popup />
-        </q-card-section>
-        <q-card-section class="col scroll q-pa-none">
-          <!-- <PrintLayout v-if="showPrintDialog" /> -->
-        </q-card-section>
-      </q-card>
-    </q-dialog>
   </div>
 </template>
 
@@ -199,16 +186,19 @@ import { PDS_LIST_COLUMNS } from '@/constants/columns'
 import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
 import { getInitials } from '@/utils/stringUtils'
 import { useLookupStore } from '@/stores/lookupStore'
-import { usePdsStore } from '@/stores/pdsStore'
 import PageTitle from '@/components/common/PageTitle.vue'
+import { usePermissions } from '@/composables/usePermissions'
 
 const router = useRouter()
 const lookupStore = useLookupStore()
 
+const { can } = usePermissions()
+
 const statusFilter = ref(null)
 // Modal & Dialog States
-const showPrintDialog = ref(false)
 const loadingId = ref(null)
+
+const canPrint = computed(() => can('employeesPDS', 'print'))
 
 const statusOptions = computed(() =>
   lookupStore.employmentStatus.map((s) =>
@@ -238,6 +228,8 @@ function viewRecord(row) {
 }
 
 function printPDS(recordId) {
+  if (!canPrint.value) return
+
   sessionStorage.setItem('print_pds_id', recordId)
   router.push({ path: '/printpds' })
 }
@@ -252,10 +244,6 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.pds-page {
-  min-height: 100vh;
-}
-
 .border-bottom {
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }

@@ -11,10 +11,11 @@
       <div v-else class="row items-center justify-between q-pa-md">
         <div class="row items-center q-gutter-md">
           <div
-            class="avatar-wrapper relative-position cursor-pointer"
+            class="avatar-wrapper relative-position"
+            :class="{ 'cursor-pointer': canEdit }"
             @mouseover="hoverAvatar = true"
             @mouseleave="hoverAvatar = false"
-            @click="triggerFileInput"
+            @click="canEdit && triggerFileInput()"
           >
             <q-avatar size="58px" color="grey-2" text-color="primary" class="employee-avatar">
               <img v-if="personalInfo.profile_pic" :src="personalInfo.profile_pic" alt="Profile" />
@@ -22,6 +23,7 @@
             </q-avatar>
 
             <q-btn
+              v-if="canEdit"
               :class="[
                 'absolute-bottom-right edit-avatar-btn',
                 { 'show-edit-btn': hoverAvatar || uploadingAvatar },
@@ -82,6 +84,7 @@
             @click="goBack"
           />
           <q-btn
+            v-if="can('employeesPDS', 'print')"
             outline
             color="grey-8"
             icon="print"
@@ -200,7 +203,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { ref, computed, watch, provide } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
@@ -218,6 +221,7 @@ import SkillsTab from '@/components/pds/view/SkillsTab.vue'
 import OtherInfoTab from '@/components/pds/view/OtherInfoTab.vue'
 import ReferenceTab from '@/components/pds/view/ReferenceTab.vue'
 import { PdsHeaderSkeleton, PdsTabsSkeleton, PdsContentSkeleton } from '@/components/pds/skeleton'
+import { usePermissions } from '@/composables/usePermissions'
 
 const props = defineProps({
   id: {
@@ -232,10 +236,16 @@ const $q = useQuasar()
 const pdsStore = usePdsStore()
 const lookupStore = useLookupStore()
 
+const { can } = usePermissions()
+
 const currentTab = ref('personalInfo')
 const hoverAvatar = ref(false)
 const uploadingAvatar = ref(false)
 const fileInput = ref(null)
+
+const canEdit = computed(() => can('employeesPDS', 'edit'))
+
+provide('pdsCanEdit', canEdit)
 
 const recordId = computed(() => props.id || route.params.id || route.query.id)
 
@@ -325,6 +335,8 @@ async function onFileSelected(event) {
 }
 
 function printPDS() {
+  if (!can('employeesPDS', 'print')) return
+
   sessionStorage.setItem('print_pds_id', recordId.value)
   router.push({ path: '/printpds' })
 }

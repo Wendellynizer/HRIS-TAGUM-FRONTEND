@@ -51,7 +51,7 @@
               @click.stop="openEditChildDialog(props.row)"
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
-            <q-btn
+            <q-btn v-if="pdsCanEdit"
               flat
               round
               dense
@@ -65,7 +65,7 @@
         </q-td>
       </template>
 
-      <template v-if="children.length > 0" #bottom-row>
+      <template v-if="pdsCanEdit && children.length > 0" #bottom-row>
         <q-tr>
           <q-td colspan="100%" class="q-pa-none" style="padding: 0 !important">
             <q-btn
@@ -124,7 +124,8 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+const pdsCanEdit = inject('pdsCanEdit', { value: true })
+import { ref, inject } from 'vue'
 import { useQuasar, date } from 'quasar'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
