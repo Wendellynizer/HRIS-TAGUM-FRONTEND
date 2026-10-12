@@ -79,7 +79,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="allDesignations"
+          :rows="records.data"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -144,22 +144,22 @@
           <div class="row items-center q-gutter-sm text-body2 text-grey-8">
             <span class="text-weight-medium">Records per page:</span>
             <q-select
-              v-model="tablePagination.rowsPerPage"
+              :model-value="tablePagination.rowsPerPage"
               :options="[10, 25, 50, 100]"
               dense
               outlined
               options-dense
               class="rows-per-page-select"
-              @update:model-value="handleRowsPerPageChange"
+              @update:model-value="onRowsPerPageChange"
             />
             <span class="q-ml-sm text-grey-7">
-              {{ pageFrom }}-{{ pageTo }} of {{ tablePagination.rowsNumber }}
+              {{ records.from }}-{{ records.to }} of {{ records.total }}
             </span>
           </div>
 
           <q-pagination
             v-model="tablePagination.page"
-            :max="lastPage"
+            :max="records.last_page || 1"
             :max-pages="6"
             boundary-numbers
             direction-links
@@ -168,6 +168,7 @@
             active-text-color="white"
             gutter="4px"
             class="pds-pagination"
+            @update:model-value="fetchRecords"
           />
         </div>
       </q-card-section>
@@ -280,6 +281,9 @@ import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 import { api } from '@/boot/api'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import { fetchAllPages } from '@/utils/fetchAllPages'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -379,51 +383,6 @@ function statusColor(status) {
   }
 }
 
-const masterList = ref([]) // every designation, loaded once
-const loading = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-  rowsNumber: 0,
-})
-
-// Search + filters + sort, all client-side
-const filteredDesignations = computed(() => {
-  const q = (searchQuery.value || '').trim().toLowerCase()
-
-  const rows = masterList.value.filter((row) => {
-    if (filters.status && !scheduleMatchesStatus(row.status, filters.status)) return false
-    if (filters.grade != null && String(row.grade) !== String(filters.grade)) return false
-    if (!q) return true
-    return [row.designation_code, row.description, row.status, row.grade].some((v) =>
-      String(v ?? '')
-        .toLowerCase()
-        .includes(q),
-    )
-  })
-
-  const { sortBy, descending } = tablePagination.value
-  const dir = descending ? -1 : 1
-  return rows.sort(
-    (a, b) =>
-      String(a[sortBy] ?? '').localeCompare(String(b[sortBy] ?? ''), undefined, {
-        numeric: true,
-        sensitivity: 'base',
-      }) * dir,
-  )
-})
-
-const allDesignations = computed(() => {
-  const { page, rowsPerPage } = tablePagination.value
-  const start = (page - 1) * rowsPerPage
-  return filteredDesignations.value.slice(start, start + rowsPerPage)
-})
-
 function mapDesignation(item) {
   return {
     id: item.id,
@@ -434,91 +393,64 @@ function mapDesignation(item) {
   }
 }
 
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(tablePagination.value.rowsNumber / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (tablePagination.value.rowsNumber === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+const fetchDesignationRows = createLibraryTableFetcher({
+  fetchPage: (params) => api.get('/libraries/designations', { params }),
+  fetchAll: (force) =>
+    fetchAllPages(
+      (params) => api.get('/libraries/designations', { params }),
+      'designations-cache',
+      { force },
+    ),
+  mapRow: mapDesignation,
+  filterRows: (rows, { search, status, grade }) => {
+    const query = search?.trim().toLowerCase()
+    return rows.filter((row) => {
+      if (status && !scheduleMatchesStatus(row.status, status)) return false
+      if (grade != null && String(row.grade) !== String(grade)) return false
+      return (
+        !query ||
+        [row.designation_code, row.description, row.status, row.grade].some((value) =>
+          String(value ?? '')
+            .toLowerCase()
+            .includes(query),
+        )
+      )
+    })
+  },
+  shouldFilter: ({ search, status, grade, sortBy, sortByDirection }) =>
+    Boolean(search?.trim() || status || grade != null) ||
+    sortBy !== 'description' ||
+    sortByDirection === 'desc',
 })
 
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    tablePagination.value.rowsNumber,
-  ),
-)
-
-// Keep q-table's total in sync and never sit on a page that no longer exists
-watch(
-  () => filteredDesignations.value.length,
-  (n) => {
-    tablePagination.value.rowsNumber = n
-    if (tablePagination.value.page > lastPage.value) tablePagination.value.page = lastPage.value
-  },
-  { immediate: true },
-)
-
-const PER_PAGE = 100 // backend PaginationRequest reads `perPage` and caps it at 100
-const CACHE_KEY = 'designations-cache'
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchDesignationRows, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
+  transformParams: (params) => ({
+    ...params,
+    status: filters.status || undefined,
+    grade: filters.grade ?? undefined,
+  }),
+})
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
 // Loads every designation once (cached per tab session)
-async function fetchDesignations({ force = false } = {}) {
-  loading.value = true
-  loadError.value = ''
+async function fetchDesignations({ refresh = false } = {}) {
   try {
-    if (!force) {
-      try {
-        const cached = sessionStorage.getItem(CACHE_KEY)
-        if (cached) {
-          masterList.value = JSON.parse(cached)
-          return
-        }
-      } catch {
-        // ignore bad cache
-      }
-    }
-
-    const first = await api.get('/libraries/designations', {
-      params: { page: 1, perPage: PER_PAGE },
-    })
-    const total = first.data.total ?? 0
-    const perPage = first.data.per_page || PER_PAGE
-    const lastServerPage = first.data.last_page || Math.max(1, Math.ceil(total / perPage))
-
-    let rows = first.data.data ?? []
-    if (lastServerPage > 1) {
-      const rest = await Promise.all(
-        Array.from({ length: lastServerPage - 1 }, (_, i) =>
-          api.get('/libraries/designations', { params: { page: i + 2, perPage: PER_PAGE } }),
-        ),
-      )
-      rows = rows.concat(rest.flatMap((res) => res.data.data ?? []))
-    }
-
-    masterList.value = rows.map(mapDesignation)
-    try {
-      sessionStorage.setItem(CACHE_KEY, JSON.stringify(masterList.value))
-    } catch {
-      // storage full or unavailable, ignore
-    }
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load designations.'
-  } finally {
-    loading.value = false
+    if (refresh) fetchDesignationRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
   }
-}
-
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
-}
-
-// Header-click sorting (required because rowsNumber makes q-table server-side)
-function onRequest({ pagination }) {
-  tablePagination.value.sortBy = pagination.sortBy
-  tablePagination.value.descending = pagination.descending
-  tablePagination.value.page = 1
 }
 
 // ---- Add / Edit dialog ----
@@ -601,7 +533,7 @@ async function submitForm() {
       notify('positive', 'Designation added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchDesignations({ force: true })
+    await fetchDesignations({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save designation.'
     const errors = err.response?.data?.errors || {}
@@ -633,7 +565,7 @@ async function confirmDelete() {
     await api.post(`/libraries/designations/${selectedDesignation.value.id}/delete`)
     notify('info', 'Designation deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchDesignations({ force: true })
+    await fetchDesignations({ refresh: true })
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete designation.', 'error')
   } finally {
@@ -663,8 +595,9 @@ watch(
 )
 
 // Any search/filter change goes back to page 1 (filtering itself is reactive)
-watch([searchQuery, () => filters.status, () => filters.grade], () => {
+watch([() => filters.status, () => filters.grade], () => {
   tablePagination.value.page = 1
+  fetchRecords()
 })
 
 // onBeforeUnmount(() => {

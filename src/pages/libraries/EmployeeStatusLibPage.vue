@@ -47,7 +47,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredStatuses"
+          :rows="records.data"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -55,6 +55,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No employee statuses found'"
+          @request="onRequest"
         >
           <!-- Code Slot -->
           <template #body-cell-code="props">
@@ -97,22 +98,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredStatuses.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -121,6 +122,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -203,11 +205,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import { fetchAllPages } from '@/utils/fetchAllPages'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -225,18 +230,6 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const allStatuses = ref([])
-const loading = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
-
 function mapStatus(item) {
   return {
     id: item.id,
@@ -245,71 +238,49 @@ function mapStatus(item) {
   }
 }
 
-const filteredStatuses = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const rows = !query
-    ? allStatuses.value
-    : allStatuses.value.filter((row) =>
-        `${row.code} ${row.description}`.toLowerCase().includes(query),
-      )
-
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
-
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right)
-  })
-
-  return descending ? sorted.reverse() : sorted
+const fetchStatusRows = createLibraryTableFetcher({
+  fetchPage: (params) => libraryService.getEmployeeStatuses(params),
+  fetchAll: (force) =>
+    fetchAllPages(
+      (params) => libraryService.getEmployeeStatuses(params),
+      'employee-statuses-cache',
+      {
+        force,
+      },
+    ),
+  mapRow: mapStatus,
+  filterRows: (rows, { search }) => {
+    const query = search?.trim().toLowerCase()
+    return query
+      ? rows.filter((row) => `${row.code} ${row.description}`.toLowerCase().includes(query))
+      : rows
+  },
+  shouldFilter: ({ search, sortBy, sortByDirection }) =>
+    Boolean(search?.trim()) || sortBy !== 'description' || sortByDirection === 'desc',
 })
 
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredStatuses.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredStatuses.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchStatusRows, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
 })
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredStatuses.value.length,
-  ),
-)
-
-async function fetchStatuses() {
-  loading.value = true
-  loadError.value = ''
+async function fetchStatuses({ refresh = false } = {}) {
   try {
-    let page = 1
-    let lastPage = 1
-    const rows = []
-
-    do {
-      const response = await libraryService.getEmployeeStatuses({ page })
-      const payload = response.data
-
-      const pageRows = payload.data ?? payload
-      rows.push(...pageRows.map(mapStatus))
-
-      lastPage = payload.meta?.last_page ?? payload.last_page ?? 1
-      page += 1
-    } while (page <= lastPage)
-
-    allStatuses.value = rows
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load employee statuses.'
-  } finally {
-    loading.value = false
+    if (refresh) fetchStatusRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
   }
-}
-
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
 }
 
 // ---- Add / Edit dialog ----
@@ -369,7 +340,7 @@ async function submitForm() {
       notify('positive', 'Employee status added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchStatuses()
+    await fetchStatuses({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save employee status.'
     const serverErrors = err.response?.data?.errors || {}
@@ -398,7 +369,7 @@ async function confirmDelete() {
     await libraryService.deleteEmployeeStatus(selectedStatus.value.id)
     notify('info', 'Employee status deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchStatuses()
+    await fetchStatuses({ refresh: true })
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete employee status.', 'error')
   } finally {
@@ -416,24 +387,6 @@ watch(
     if (!loggedIn) router.push('/login')
   },
 )
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
-watch(filteredStatuses, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>

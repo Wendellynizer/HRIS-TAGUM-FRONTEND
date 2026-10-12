@@ -43,7 +43,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredBranches"
+          :rows="records.data"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -51,6 +51,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No branches found'"
+          @request="onRequest"
         >
           <!-- Code Slot -->
           <template #body-cell-code="props">
@@ -93,22 +94,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredBranches.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -117,6 +118,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -199,11 +201,12 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { api } from '@/boot/api'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -221,18 +224,6 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const allBranches = ref([])
-const loading = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
-
 function mapBranch(item) {
   return {
     id: item.id,
@@ -241,72 +232,91 @@ function mapBranch(item) {
   }
 }
 
-const filteredBranches = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const rows = !query
-    ? allBranches.value
-    : allBranches.value.filter((row) =>
-        `${row.code} ${row.description}`.toLowerCase().includes(query),
+let branchCache = null
+
+async function fetchBranchPage(params) {
+  if (!branchCache) {
+    const response = await api.get('/libraries/branches', {
+      params: { page: 1, perPage: 100, per_page: 100 },
+    })
+    const payload = response.data
+    const rows = [...(Array.isArray(payload) ? payload : (payload?.data ?? []))]
+    const lastPage = Number(payload?.meta?.last_page ?? payload?.last_page) || 1
+
+    if (lastPage > 1) {
+      const remainingPages = await Promise.all(
+        Array.from({ length: lastPage - 1 }, (_, index) =>
+          api.get('/libraries/branches', {
+            params: { page: index + 2, perPage: 100, per_page: 100 },
+          }),
+        ),
       )
+      remainingPages.forEach((pageResponse) => {
+        const pageData = pageResponse.data
+        rows.push(...(Array.isArray(pageData) ? pageData : (pageData?.data ?? [])))
+      })
+    }
 
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
+    branchCache = rows.map(mapBranch)
+  }
 
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right)
-  })
+  const query = params.search?.trim().toLowerCase()
+  const filteredRows = query
+    ? branchCache.filter((row) => `${row.code} ${row.description}`.toLowerCase().includes(query))
+    : branchCache
+  const sortBy = params.sortBy
+  const sortedRows = sortBy
+    ? [...filteredRows].sort((left, right) => {
+        const result = String(left[sortBy] ?? '').localeCompare(
+          String(right[sortBy] ?? ''),
+          undefined,
+          {
+            numeric: true,
+            sensitivity: 'base',
+          },
+        )
+        return params.sortByDirection === 'desc' ? -result : result
+      })
+    : filteredRows
+  const perPage = Math.max(1, Number(params.perPage) || 10)
+  const total = sortedRows.length
+  const lastPage = Math.max(1, Math.ceil(total / perPage))
+  const currentPage = Math.min(Math.max(1, Number(params.page) || 1), lastPage)
+  const start = (currentPage - 1) * perPage
 
-  return descending ? sorted.reverse() : sorted
-})
-
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredBranches.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredBranches.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
-})
-
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredBranches.value.length,
-  ),
-)
-
-async function fetchBranches() {
-  loading.value = true
-  loadError.value = ''
-  try {
-    let page = 1
-    let lastPage = 1
-    const rows = []
-
-    do {
-      const response = await api.get('/libraries/branches', { params: { page } })
-      const payload = response.data
-
-      const pageRows = payload.data ?? payload
-      rows.push(...pageRows.map(mapBranch))
-
-      // handle both flat Laravel paginator shape and a possible {meta:{...}} wrapper
-      lastPage = payload.meta?.last_page ?? payload.last_page ?? 1
-      page += 1
-    } while (page <= lastPage)
-
-    allBranches.value = rows
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load branches.'
-  } finally {
-    loading.value = false
+  return {
+    data: sortedRows.slice(start, start + perPage),
+    from: total ? start + 1 : 0,
+    to: Math.min(start + perPage, total),
+    total,
+    last_page: lastPage,
+    current_page: currentPage,
+    per_page: perPage,
   }
 }
 
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchBranchPage, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
+})
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
+
+async function fetchBranches({ refresh = false } = {}) {
+  try {
+    if (refresh) branchCache = null
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
+  }
 }
 
 // ---- Add / Edit dialog ----
@@ -363,7 +373,7 @@ async function submitForm() {
       notify('positive', 'Branch added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchBranches()
+    await fetchBranches({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save branch.'
     const serverErrors = err.response?.data?.errors?.description
@@ -391,7 +401,7 @@ async function confirmDelete() {
     await api.post(`/libraries/branches/${selectedBranch.value.id}/delete`)
     notify('info', 'Branch deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchBranches()
+    await fetchBranches({ refresh: true })
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete branch.', 'error')
   } finally {
@@ -409,24 +419,6 @@ watch(
     if (!loggedIn) router.push('/login')
   },
 )
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
-watch(filteredBranches, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>

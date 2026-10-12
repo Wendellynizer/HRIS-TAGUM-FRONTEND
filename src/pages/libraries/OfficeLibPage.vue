@@ -47,7 +47,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredOffices"
+          :rows="records.data"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -55,6 +55,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No offices found'"
+          @request="onRequest"
         >
           <!-- Code Slot -->
           <template #body-cell-office_code="props">
@@ -108,22 +109,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredOffices.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -132,6 +133,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -235,19 +237,27 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import { fetchAllPages } from '@/utils/fetchAllPages'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
 const authStore = useAuthStore()
 
 const columns = [
-  { name: 'office_code', label: 'Office Code', field: 'office_code', align: 'left', sortable: true },
+  {
+    name: 'office_code',
+    label: 'Office Code',
+    field: 'office_code',
+    align: 'left',
+    sortable: true,
+  },
   {
     name: 'description',
     label: 'Description',
@@ -261,18 +271,6 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const allOffices = ref([])
-const loading = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
-
 function mapOffice(item) {
   return {
     id: item.id,
@@ -284,63 +282,47 @@ function mapOffice(item) {
   }
 }
 
-const filteredOffices = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const rows = !query
-    ? allOffices.value
-    : allOffices.value.filter((row) =>
-        `${row.office_code} ${row.description} ${row.abbr} ${row.ncode}`
-          .toLowerCase()
-          .includes(query),
-      )
-
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
-
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right)
-  })
-
-  return descending ? sorted.reverse() : sorted
+const fetchOfficeRows = createLibraryTableFetcher({
+  fetchPage: (params) => libraryService.getOffices(params),
+  fetchAll: (force) =>
+    fetchAllPages((params) => libraryService.getOffices(params), 'offices-cache', { force }),
+  mapRow: mapOffice,
+  filterRows: (rows, { search }) => {
+    const query = search?.trim().toLowerCase()
+    return query
+      ? rows.filter((row) =>
+          `${row.office_code} ${row.description} ${row.abbr} ${row.ncode}`
+            .toLowerCase()
+            .includes(query),
+        )
+      : rows
+  },
+  shouldFilter: ({ search, sortBy, sortByDirection }) =>
+    Boolean(search?.trim()) || sortBy !== 'description' || sortByDirection === 'desc',
 })
 
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredOffices.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredOffices.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchOfficeRows, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
 })
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredOffices.value.length,
-  ),
-)
-
-async function fetchOffices({ force = false } = {}) {
-  loading.value = true
-  loadError.value = ''
+async function fetchOffices({ refresh = false } = {}) {
   try {
-    const rows = await fetchAllPages(
-      (params) => libraryService.getOffices(params),
-      'offices-cache',
-      { force },
-    )
-    allOffices.value = rows.map(mapOffice)
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load offices.'
-  } finally {
-    loading.value = false
+    if (refresh) fetchOfficeRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
   }
-}
-
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
 }
 
 // Add / Edit dialog
@@ -415,7 +397,7 @@ async function submitForm() {
       notify('positive', 'Office added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchOffices({ force: true })
+    await fetchOffices({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save office.'
     const serverErrors = err.response?.data?.errors || {}
@@ -447,7 +429,7 @@ async function confirmDelete() {
     await libraryService.deleteOffice(selectedOffice.value.id)
     notify('info', 'Office deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchOffices({ force: true })
+    await fetchOffices({ refresh: true })
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete office.', 'error')
   } finally {
@@ -465,24 +447,6 @@ watch(
     if (!loggedIn) router.push('/login')
   },
 )
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
-watch(filteredOffices, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>

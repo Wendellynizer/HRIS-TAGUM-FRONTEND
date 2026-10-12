@@ -38,6 +38,38 @@
               </template>
             </q-input>
           </div>
+
+          <div class="justify-end row col-12 col-sm-6 col-md-8 q-col-gutter-md">
+            <div class="col-12 col-sm-3 col-md-3">
+              <q-select
+                v-model="filters.office"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="Office"
+                :options="officeFilterOptions"
+              />
+            </div>
+            <div class="col-12 col-sm-3 col-md-3">
+              <q-select
+                v-model="filters.division"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="Division"
+                :options="divisionFilterOptions"
+              />
+            </div>
+            <div class="items-center justify-center">
+              <q-btn flat round dense icon="restart_alt" color="grey-7" @click="resetFilters">
+                <q-tooltip>Reset Filters</q-tooltip>
+              </q-btn>
+            </div>
+          </div>
         </div>
       </q-card-section>
 
@@ -45,7 +77,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredSections"
+          :rows="sectionRows"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -53,6 +85,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No sections found'"
+          @request="onRequest"
         >
           <!-- Office Slot -->
           <template #body-cell-office_name="props">
@@ -119,22 +152,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredSections.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -143,6 +176,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -290,11 +324,13 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -327,22 +363,11 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const allSections = ref([])
 const allOffices = ref([])
 const allDivisions = ref([])
-const loading = ref(false)
 const officesLoading = ref(false)
 const divisionsLoading = ref(false)
 const lookupsReady = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
 
 const officeOptions = computed(() =>
   allOffices.value.map((office) => ({
@@ -359,6 +384,27 @@ const divisionOptionsForOffice = computed(() =>
       value: division.code,
     })),
 )
+
+const filters = reactive({
+  office: null,
+  division: null,
+})
+
+const officeFilterOptions = computed(() => officeOptions.value)
+const divisionFilterOptions = computed(() =>
+  allDivisions.value
+    .filter((division) => !filters.office || division.office_code === filters.office)
+    .map((division) => ({
+      label: `${division.code} - ${division.description}`,
+      value: `${normalizeKey(division.office_code)}|${normalizeKey(division.code)}`,
+    })),
+)
+
+function resetFilters() {
+  filters.office = null
+  filters.division = null
+  searchQuery.value = ''
+}
 
 const officeNeedle = ref('')
 const divisionNeedle = ref('')
@@ -398,6 +444,9 @@ function mapSection(item) {
   }
 }
 
+const PER_PAGE = 100
+const CACHE_KEY = 'sections-cache'
+
 // Legacy PMIS codes are inconsistently padded/cased, so match on a
 // normalized key instead of the raw value.
 const normalizeKey = (value) =>
@@ -426,7 +475,7 @@ const divisionMissingTooltip =
   'No matching division under this office — showing the code. Add the division record to resolve this.'
 
 const sectionRows = computed(() =>
-  allSections.value.map((row) => {
+  records.value.data.map((row) => {
     const officeName = officeNameByCode.value.get(normalizeKey(row.office_code))
     const divisionName = divisionNameByKey.value.get(
       `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}`,
@@ -441,50 +490,58 @@ const sectionRows = computed(() =>
   }),
 )
 
-const filteredSections = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const rows = !query
-    ? sectionRows.value
-    : sectionRows.value.filter((row) =>
-        `${row.office_code} ${row.office_name} ${row.division_code} ${row.division_name} ${row.section_code} ${row.description} ${row.abbr}`
-          .toLowerCase()
-          .includes(query),
+const fetchSectionRows = createLibraryTableFetcher({
+  fetchPage: (params) => libraryService.getSections(params),
+  fetchAll: (force) =>
+    fetchAllPages((params) => libraryService.getSections(params), CACHE_KEY, { force }),
+  mapRow: mapSection,
+  filterRows: (rows, { search, office, division }) => {
+    const query = search?.trim().toLowerCase()
+    return rows.filter((row) => {
+      const officeName = officeNameByCode.value.get(normalizeKey(row.office_code))
+      const divisionName = divisionNameByKey.value.get(
+        `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}`,
       )
-
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
-
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right)
-  })
-
-  return descending ? sorted.reverse() : sorted
+      const divisionKey = `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}`
+      return (
+        (!office || normalizeKey(row.office_code) === normalizeKey(office)) &&
+        (!division || divisionKey === division) &&
+        (!query ||
+          `${row.office_code} ${officeName ?? ''} ${row.division_code} ${divisionName ?? ''} ${row.section_code} ${row.description} ${row.abbr}`
+            .toLowerCase()
+            .includes(query))
+      )
+    })
+  },
+  shouldFilter: ({ search, office, division, sortBy, sortByDirection }) =>
+    Boolean(search?.trim() || office || division) ||
+    sortBy !== 'description' ||
+    sortByDirection === 'desc',
 })
 
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredSections.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredSections.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchSectionRows, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
+  transformParams: (params) => ({
+    ...params,
+    office: filters.office || undefined,
+    division: filters.division || undefined,
+  }),
 })
-
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredSections.value.length,
-  ),
-)
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
 // The backend's PaginationRequest reads `perPage` (camelCase) and caps it at
 // 100. Sending `per_page` is silently ignored, so every page would come back
 // with only 5 rows — 70+ requests just to resolve office/division names.
-const PER_PAGE = 100
-const CACHE_KEY = 'sections-cache'
-
 async function fetchAllPages(fetcher, cacheKey, { force = false } = {}) {
   if (!force) {
     try {
@@ -515,18 +572,12 @@ async function fetchAllPages(fetcher, cacheKey, { force = false } = {}) {
   return rows
 }
 
-async function fetchSections({ force = false } = {}) {
-  loading.value = true
-  loadError.value = ''
+async function fetchSections({ refresh = false } = {}) {
   try {
-    const rows = await fetchAllPages((params) => libraryService.getSections(params), CACHE_KEY, {
-      force,
-    })
-    allSections.value = rows.map(mapSection)
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load sections.'
-  } finally {
-    loading.value = false
+    if (refresh) fetchSectionRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
   }
 }
 
@@ -566,10 +617,6 @@ async function fetchDivisions() {
   } finally {
     divisionsLoading.value = false
   }
-}
-
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
 }
 
 // ---- Add / Edit dialog ----
@@ -666,7 +713,7 @@ async function submitForm() {
       notify('positive', 'Section added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchSections({ force: true })
+    await fetchSections({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save section.'
     const serverErrors = err.response?.data?.errors || {}
@@ -713,7 +760,7 @@ async function confirmDelete() {
     }
   }
   deleteDialogOpen.value = false
-  await fetchSections({ force: true })
+  await fetchSections({ refresh: true })
   deleting.value = false
 }
 
@@ -728,29 +775,25 @@ onMounted(async () => {
 })
 
 watch(
+  () => [filters.office, filters.division],
+  () => {
+    if (
+      filters.division &&
+      !divisionFilterOptions.value.some((option) => option.value === filters.division)
+    ) {
+      filters.division = null
+    }
+    tablePagination.value.page = 1
+    fetchRecords()
+  },
+)
+
+watch(
   () => authStore.isAuthenticated,
   (loggedIn) => {
     if (!loggedIn) router.push('/login')
   },
 )
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
-watch(filteredSections, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>

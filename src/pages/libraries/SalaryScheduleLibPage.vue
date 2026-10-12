@@ -79,7 +79,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredSchedules"
+          :rows="records.data"
           :columns="columns"
           row-key="row_key"
           v-model:pagination="tablePagination"
@@ -87,6 +87,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No salary schedules found'"
+          @request="onRequest"
         >
           <!-- Status Slot -->
           <template #body-cell-status="props">
@@ -146,22 +147,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredSchedules.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -170,6 +171,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -281,12 +283,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import { fetchAllPages } from '@/utils/fetchAllPages'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -309,19 +313,7 @@ const columns = [
 
 const allSchedules = ref([])
 const allStatuses = ref([])
-const loading = ref(false)
 const statusesLoading = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-// NOTE: `rowsNumber` must stay undefined — Quasar treats its presence as
-// server-side mode (table-pagination.js) and then never slices rows itself.
-const tablePagination = ref({
-  sortBy: 'salary_grade',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
 
 const filters = reactive({
   status: null,
@@ -395,73 +387,78 @@ function mapSchedule(item) {
   return row
 }
 
-const filteredSchedules = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-
-  const rows = allSchedules.value.filter((row) => {
-    if (filters.status && !scheduleMatchesStatus(row.status, filters.status)) return false
-    if (filters.grade && String(row.salary_grade) !== String(filters.grade)) return false
-    if (!query) return true
-    return `${row.status} ${row.salary_grade}`.toLowerCase().includes(query)
-  })
-
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
-
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right, undefined, { numeric: true })
-  })
-
-  return descending ? sorted.reverse() : sorted
+const fetchScheduleRows = createLibraryTableFetcher({
+  fetchPage: (params) => libraryService.getSalarySchedules(params),
+  fetchAll: (force) =>
+    fetchAllPages((params) => libraryService.getSalarySchedules(params), 'salary-schedules-cache', {
+      force,
+    }),
+  mapRow: mapSchedule,
+  filterRows: (rows, { search, status, grade }) => {
+    const query = search?.trim().toLowerCase()
+    return rows.filter((row) => {
+      if (status && !scheduleMatchesStatus(row.status, status)) return false
+      if (grade && String(row.salary_grade) !== String(grade)) return false
+      return !query || `${row.status} ${row.salary_grade}`.toLowerCase().includes(query)
+    })
+  },
+  shouldFilter: ({ search, status, grade, sortBy, sortByDirection }) =>
+    Boolean(search?.trim() || status || grade) ||
+    sortBy !== 'salary_grade' ||
+    sortByDirection === 'desc',
 })
 
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredSchedules.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredSchedules.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchScheduleRows, {
+  initialPagination: { sortBy: 'salary_grade', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
+  transformParams: (params) => ({
+    ...params,
+    status: filters.status || undefined,
+    grade: filters.grade || undefined,
+  }),
 })
-
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredSchedules.value.length,
-  ),
-)
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
 function formatRate(value) {
   const num = Number(value) || 0
   return num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
-async function fetchSchedules({ force = false } = {}) {
-  loading.value = true
-  loadError.value = ''
+async function fetchSchedules({ refresh = false } = {}) {
   try {
-    const rows = await fetchAllPages(
-      (params) => libraryService.getSalarySchedules(params),
-      'salary-schedules-cache',
-      { force },
-    )
+    if (refresh) fetchScheduleRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
+  }
+}
+
+async function fetchScheduleOptions() {
+  try {
+    const response = await libraryService.getSalarySchedules({ page: 1, perPage: 100 })
+    const payload = response.data
+    const rows = Array.isArray(payload) ? payload : (payload?.data ?? [])
     allSchedules.value = rows.map(mapSchedule)
   } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load salary schedules.'
-  } finally {
-    loading.value = false
+    console.error('Failed to load salary schedule options.', err)
   }
 }
 
 async function fetchStatuses() {
   statusesLoading.value = true
   try {
-    const rows = await fetchAllPages(
-      (params) => libraryService.getEmployeeStatuses(params),
-      'employee-statuses-cache',
-    )
+    const response = await libraryService.getEmployeeStatuses({ page: 1, perPage: 100 })
+    const payload = response.data
+    const rows = Array.isArray(payload) ? payload : (payload?.data ?? [])
     allStatuses.value = rows.map(mapStatus)
   } catch (err) {
     console.error('Failed to load employee statuses.', err)
@@ -482,10 +479,6 @@ function resetFilters() {
   filters.status = null
   filters.grade = null
   searchQuery.value = ''
-  tablePagination.value.page = 1
-}
-
-function handleRowsPerPageChange() {
   tablePagination.value.page = 1
 }
 
@@ -573,7 +566,7 @@ async function submitForm() {
       notify('positive', 'Salary schedule added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchSchedules({ force: true })
+    await Promise.all([fetchSchedules({ refresh: true }), fetchScheduleOptions()])
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save salary schedule.'
     const serverErrors = err.response?.data?.errors || {}
@@ -607,7 +600,7 @@ async function confirmDelete() {
     )
     notify('info', 'Salary schedule deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchSchedules({ force: true })
+    await Promise.all([fetchSchedules({ refresh: true }), fetchScheduleOptions()])
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete salary schedule.', 'error')
   } finally {
@@ -617,6 +610,7 @@ async function confirmDelete() {
 
 onMounted(() => {
   fetchSchedules()
+  fetchScheduleOptions()
   // Needed up front: the Status filter dropdown shares these options.
   fetchStatuses()
 })
@@ -628,14 +622,6 @@ watch(
   },
 )
 
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
 watch(
   () => [filters.status, filters.grade],
   () => {
@@ -643,18 +629,9 @@ watch(
       filters.grade = null
     }
     tablePagination.value.page = 1
+    fetchRecords()
   },
 )
-
-watch(filteredSchedules, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>

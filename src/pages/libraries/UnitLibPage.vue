@@ -47,7 +47,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredUnits"
+          :rows="unitRows"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -55,6 +55,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No units found'"
+          @request="onRequest"
         >
           <!-- Office Slot -->
           <template #body-cell-office_name="props">
@@ -127,22 +128,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredUnits.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -151,6 +152,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -288,11 +290,13 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -320,24 +324,13 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const allUnits = ref([])
 const allOffices = ref([])
 const allDivisions = ref([])
 const allSections = ref([])
-const loading = ref(false)
 const officesLoading = ref(false)
 const divisionsLoading = ref(false)
 const sectionsLoading = ref(false)
 const lookupsReady = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
 
 const officeOptions = computed(() =>
   allOffices.value.map((office) => ({
@@ -380,6 +373,8 @@ function mapUnit(item) {
   }
 }
 
+const PER_PAGE = 100
+
 // Legacy PMIS codes are inconsistently padded/cased, so match on a
 // normalized key instead of the raw value.
 const normalizeKey = (value) =>
@@ -420,7 +415,7 @@ const missingSectionTooltip =
   'No matching section under this division — showing the code. Add the section record to resolve this.'
 
 const unitRows = computed(() =>
-  allUnits.value.map((row) => {
+  records.value.data.map((row) => {
     const office = normalizeKey(row.office_code)
     const division = `${office}|${normalizeKey(row.division_code)}`
     const section = `${division}|${normalizeKey(row.section_code)}`
@@ -441,60 +436,48 @@ const unitRows = computed(() =>
   }),
 )
 
-const filteredUnits = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const rows = !query
-    ? unitRows.value
-    : unitRows.value.filter((row) =>
-        [
-          row.office_code,
-          row.office_name,
-          row.division_code,
-          row.division_name,
-          row.section_code,
-          row.section_name,
-          row.unit_code,
-          row.description,
-          row.abbr,
-        ]
-          .join(' ')
-          .toLowerCase()
-          .includes(query),
+const fetchUnitRows = createLibraryTableFetcher({
+  fetchPage: (params) => libraryService.getUnits(params),
+  fetchAll: async () => fetchAllPages((params) => libraryService.getUnits(params)),
+  mapRow: mapUnit,
+  filterRows: (rows, { search }) => {
+    const query = search?.trim().toLowerCase()
+    if (!query) return rows
+    return rows.filter((row) => {
+      const office = officeNameByCode.value.get(normalizeKey(row.office_code))
+      const division = divisionNameByKey.value.get(
+        `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}`,
       )
-
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
-
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right)
-  })
-
-  return descending ? sorted.reverse() : sorted
+      const section = sectionNameByKey.value.get(
+        `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}|${normalizeKey(row.section_code)}`,
+      )
+      return `${row.office_code} ${office ?? ''} ${row.division_code} ${division ?? ''} ${row.section_code} ${section ?? ''} ${row.unit_code} ${row.description} ${row.abbr}`
+        .toLowerCase()
+        .includes(query)
+    })
+  },
+  shouldFilter: ({ search, sortBy, sortByDirection }) =>
+    Boolean(search?.trim()) || sortBy !== 'description' || sortByDirection === 'desc',
 })
 
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredUnits.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredUnits.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchUnitRows, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
 })
-
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredUnits.value.length,
-  ),
-)
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
 // The backend's PaginationRequest reads `perPage` (camelCase) and caps it at
 // 100. Sending `per_page` — or omitting it — is silently ignored and falls back
 // to 5 rows/page, which is 70+ requests per lookup endpoint.
-const PER_PAGE = 100
-
 async function fetchAllPages(fetcher) {
   const first = await fetcher({ page: 1, perPage: PER_PAGE })
   const payload = first.data
@@ -511,16 +494,12 @@ async function fetchAllPages(fetcher) {
   return rows
 }
 
-async function fetchUnits() {
-  loading.value = true
-  loadError.value = ''
+async function fetchUnits({ refresh = false } = {}) {
   try {
-    const rows = await fetchAllPages((params) => libraryService.getUnits(params))
-    allUnits.value = rows.map(mapUnit)
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load units.'
-  } finally {
-    loading.value = false
+    if (refresh) fetchUnitRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
   }
 }
 
@@ -574,10 +553,6 @@ async function fetchSections() {
   } finally {
     sectionsLoading.value = false
   }
-}
-
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
 }
 
 // ---- Add / Edit dialog ----
@@ -693,7 +668,7 @@ async function submitForm() {
       notify('positive', 'Unit added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchUnits()
+    await fetchUnits({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save unit.'
     const serverErrors = err.response?.data?.errors || {}
@@ -733,7 +708,7 @@ async function confirmDelete() {
     await libraryService.deleteUnit(selectedUnit.value.id)
     notify('info', 'Unit deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchUnits()
+    await fetchUnits({ refresh: true })
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete unit.', 'error')
   } finally {
@@ -758,24 +733,6 @@ watch(
     if (!loggedIn) router.push('/login')
   },
 )
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
-watch(filteredUnits, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>
