@@ -47,7 +47,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredEligibilities"
+          :rows="records.data"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -55,6 +55,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No eligibilities found'"
+          @request="onRequest"
         >
           <!-- Code Slot -->
           <template #body-cell-code="props">
@@ -97,22 +98,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredEligibilities.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -121,6 +122,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -203,12 +205,14 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import { fetchAllPages } from '@/utils/fetchAllPages'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -226,18 +230,6 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const allEligibilities = ref([])
-const loading = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
-
 function mapEligibility(item) {
   return {
     id: item.id,
@@ -246,61 +238,45 @@ function mapEligibility(item) {
   }
 }
 
-const filteredEligibilities = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const rows = !query
-    ? allEligibilities.value
-    : allEligibilities.value.filter((row) =>
-        `${row.code} ${row.description}`.toLowerCase().includes(query),
-      )
-
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
-
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right)
-  })
-
-  return descending ? sorted.reverse() : sorted
+const fetchEligibilityRows = createLibraryTableFetcher({
+  fetchPage: (params) => libraryService.getEligibilities(params),
+  fetchAll: (force) =>
+    fetchAllPages((params) => libraryService.getEligibilities(params), 'eligibilities-cache', {
+      force,
+    }),
+  mapRow: mapEligibility,
+  filterRows: (rows, { search }) => {
+    const query = search?.trim().toLowerCase()
+    return query
+      ? rows.filter((row) => `${row.code} ${row.description}`.toLowerCase().includes(query))
+      : rows
+  },
+  shouldFilter: ({ search, sortBy, sortByDirection }) =>
+    Boolean(search?.trim()) || sortBy !== 'description' || sortByDirection === 'desc',
 })
 
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredEligibilities.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredEligibilities.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchEligibilityRows, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
 })
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredEligibilities.value.length,
-  ),
-)
-
-async function fetchEligibilities({ force = false } = {}) {
-  loading.value = true
-  loadError.value = ''
+async function fetchEligibilities({ refresh = false } = {}) {
   try {
-    const rows = await fetchAllPages(
-      (params) => libraryService.getEligibilities(params),
-      'eligibilities-cache',
-      { force },
-    )
-    allEligibilities.value = rows.map(mapEligibility)
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load eligibilities.'
-  } finally {
-    loading.value = false
+    if (refresh) fetchEligibilityRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
   }
-}
-
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
 }
 
 // ---- Add / Edit dialog ----
@@ -355,7 +331,7 @@ async function submitForm() {
       notify('positive', 'Eligibility added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchEligibilities({ force: true })
+    await fetchEligibilities({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save eligibility.'
     const serverErrors = err.response?.data?.errors?.description
@@ -383,7 +359,7 @@ async function confirmDelete() {
     await libraryService.deleteEligibility(selectedEligibility.value.id)
     notify('info', 'Eligibility deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchEligibilities({ force: true })
+    await fetchEligibilities({ refresh: true })
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete eligibility.', 'error')
   } finally {
@@ -401,24 +377,6 @@ watch(
     if (!loggedIn) router.push('/login')
   },
 )
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
-watch(filteredEligibilities, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>

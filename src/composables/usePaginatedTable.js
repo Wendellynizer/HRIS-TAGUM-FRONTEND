@@ -81,7 +81,9 @@ export function usePaginatedTable(fetchData, options = {}) {
               Array.isArray(response?.data?.data) &&
               response?.data?.total !== undefined
             ? response.data
-            : response?.data || response
+            : Array.isArray(response?.data) && response?.total !== undefined
+              ? response
+              : response?.data || response
 
       const dataList = Array.isArray(resData?.data)
         ? resData.data
@@ -90,19 +92,25 @@ export function usePaginatedTable(fetchData, options = {}) {
           : []
 
       const currentPage =
-        Number(resData?.current_page) ||
-        Number(resData?.currentPage) ||
+        Number(resData?.current_page ?? resData?.meta?.current_page) ||
+        Number(resData?.currentPage ?? resData?.meta?.currentPage) ||
         Number(pagination.value.page) ||
         1
       const perPage =
-        Number(resData?.per_page) ||
-        Number(resData?.perPage) ||
+        Number(resData?.per_page ?? resData?.meta?.per_page) ||
+        Number(resData?.perPage ?? resData?.meta?.perPage) ||
         Number(pagination.value.rowsPerPage) ||
         5
-      const total = Number(resData?.total) || (Array.isArray(resData) ? resData.length : 0)
-      const lastPage = Number(resData?.last_page) || (total > 0 ? Math.ceil(total / perPage) : 1)
-      const from = Number(resData?.from) || (total > 0 ? (currentPage - 1) * perPage + 1 : 0)
-      const to = Number(resData?.to) || Math.min(currentPage * perPage, total)
+      const total =
+        Number(resData?.total ?? resData?.meta?.total) ||
+        (Array.isArray(resData) ? resData.length : 0)
+      const lastPage =
+        Number(resData?.last_page ?? resData?.meta?.last_page) ||
+        (total > 0 ? Math.ceil(total / perPage) : 1)
+      const from =
+        Number(resData?.from ?? resData?.meta?.from) ||
+        (total > 0 ? (currentPage - 1) * perPage + 1 : 0)
+      const to = Number(resData?.to ?? resData?.meta?.to) || Math.min(currentPage * perPage, total)
 
       records.value = {
         ...(typeof resData === 'object' && resData !== null ? resData : {}),

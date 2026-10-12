@@ -38,6 +38,25 @@
               </template>
             </q-input>
           </div>
+          <div class="justify-end row col-12 col-sm-6 col-md-8 q-col-gutter-md">
+            <div class="col-12 col-sm-3 col-md-3">
+              <q-select
+                v-model="filters.office"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="Office"
+                :options="officeOptions"
+              />
+            </div>
+            <div class="items-center justify-center">
+              <q-btn flat round dense icon="restart_alt" color="grey-7" @click="resetFilters">
+                <q-tooltip>Reset Filters</q-tooltip>
+              </q-btn>
+            </div>
+          </div>
         </div>
       </q-card-section>
 
@@ -45,7 +64,7 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredDivisions"
+          :rows="divisionRows"
           :columns="columns"
           row-key="id"
           v-model:pagination="tablePagination"
@@ -53,6 +72,7 @@
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No divisions found'"
+          @request="onRequest"
         >
           <!-- Code Slot -->
           <template #body-cell-code="props">
@@ -95,22 +115,22 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
                   options-dense
                   class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
+                  @update:model-value="onRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredDivisions.length }}
+                  {{ records.from }}-{{ records.to }} of {{ records.total }}
                 </span>
               </div>
 
               <q-pagination
                 v-model="tablePagination.page"
-                :max="lastPage"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -119,6 +139,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="fetchRecords"
               />
             </div>
           </template>
@@ -222,11 +243,13 @@
 </template>
 
 <script setup>
-import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -246,19 +269,8 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
-const allDivisions = ref([])
 const allOffices = ref([])
-const loading = ref(false)
 const officesLoading = ref(false)
-const loadError = ref('')
-const searchQuery = ref('')
-
-const tablePagination = ref({
-  sortBy: 'description',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
 
 const officeOptions = computed(() =>
   allOffices.value.map((office) => ({
@@ -267,13 +279,17 @@ const officeOptions = computed(() =>
   })),
 )
 
+const filters = reactive({
+  office: null,
+})
+
 const officeMap = computed(
   () => new Map(allOffices.value.map((office) => [office.office_code, office])),
 )
 
 // Divisions with the office's readable name attached
 const divisionRows = computed(() =>
-  allDivisions.value.map((row) => {
+  records.value.data.map((row) => {
     const office = officeMap.value.get(row.office_code)
     return {
       ...row,
@@ -292,46 +308,7 @@ function mapDivision(item) {
   }
 }
 
-const filteredDivisions = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  const rows = !query
-    ? divisionRows.value
-    : divisionRows.value.filter((row) =>
-        `${row.office_name} ${row.office_code} ${row.code} ${row.description} ${row.abbr}`
-          .toLowerCase()
-          .includes(query),
-      )
-
-  const { sortBy, descending } = tablePagination.value
-  if (!sortBy) return rows
-
-  const sorted = [...rows].sort((a, b) => {
-    const left = String(a[sortBy] ?? '').toLowerCase()
-    const right = String(b[sortBy] ?? '').toLowerCase()
-    return left.localeCompare(right)
-  })
-
-  return descending ? sorted.reverse() : sorted
-})
-
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredDivisions.value.length / tablePagination.value.rowsPerPage)),
-)
-
-const pageFrom = computed(() => {
-  if (filteredDivisions.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
-})
-
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredDivisions.value.length,
-  ),
-)
-
 const PER_PAGE = 100
-const DIVISIONS_CACHE = 'divisions-cache'
 const OFFICES_CACHE = 'offices-cache'
 
 async function fetchAllPages(fetcher, cacheKey, { force = false } = {}) {
@@ -364,20 +341,52 @@ async function fetchAllPages(fetcher, cacheKey, { force = false } = {}) {
   return rows
 }
 
-async function fetchDivisions({ force = false } = {}) {
-  loading.value = true
-  loadError.value = ''
+const fetchDivisionRows = createLibraryTableFetcher({
+  fetchPage: (params) => libraryService.getDivisions(params),
+  fetchAll: (force) =>
+    fetchAllPages((params) => libraryService.getDivisions(params), 'divisions-cache', { force }),
+  mapRow: mapDivision,
+  filterRows: (rows, { search, office: officeFilter }) => {
+    const query = search?.trim().toLowerCase()
+    return rows.filter((row) => {
+      const officeRecord = officeMap.value.get(row.office_code)
+      return (
+        (!officeFilter ||
+          String(row.office_code).trim().toUpperCase() ===
+            String(officeFilter).trim().toUpperCase()) &&
+        (!query ||
+          `${officeRecord?.description ?? ''} ${officeRecord?.abbr ?? ''} ${row.office_code} ${row.code} ${row.description} ${row.abbr}`
+            .toLowerCase()
+            .includes(query))
+      )
+    })
+  },
+  shouldFilter: ({ search, office, sortBy, sortByDirection }) =>
+    Boolean(search?.trim() || office) || sortBy !== 'description' || sortByDirection === 'desc',
+})
+
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+  onRowsPerPageChange,
+} = usePaginatedTable(fetchDivisionRows, {
+  initialPagination: { sortBy: 'description', descending: false, page: 1, rowsPerPage: 10 },
+  immediate: false,
+  transformParams: (params) => ({ ...params, office: filters.office || undefined }),
+})
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
+
+async function fetchDivisions({ refresh = false } = {}) {
   try {
-    const rows = await fetchAllPages(
-      (params) => libraryService.getDivisions(params),
-      DIVISIONS_CACHE,
-      { force },
-    )
-    allDivisions.value = rows.map(mapDivision)
-  } catch (err) {
-    loadError.value = err.response?.data?.message || 'Failed to load divisions.'
-  } finally {
-    loading.value = false
+    if (refresh) fetchDivisionRows.invalidate()
+    await fetchRecords()
+  } catch {
+    // The composable exposes the request error to the page.
   }
 }
 
@@ -398,8 +407,9 @@ async function fetchOffices() {
   }
 }
 
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
+function resetFilters() {
+  filters.office = null
+  searchQuery.value = ''
 }
 
 // ---- Add / Edit dialog ----
@@ -478,7 +488,7 @@ async function submitForm() {
       notify('positive', 'Division added.', 'check_circle')
     }
     formDialogOpen.value = false
-    await fetchDivisions({ force: true })
+    await fetchDivisions({ refresh: true })
   } catch (err) {
     const message = err.response?.data?.message || 'Failed to save division.'
     const serverErrors = err.response?.data?.errors || {}
@@ -510,7 +520,7 @@ async function confirmDelete() {
     await libraryService.deleteDivision(selectedDivision.value.id)
     notify('info', 'Division deleted.', 'delete')
     deleteDialogOpen.value = false
-    await fetchDivisions({ force: true })
+    await fetchDivisions({ refresh: true })
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to delete division.', 'error')
   } finally {
@@ -524,29 +534,19 @@ onMounted(() => {
 })
 
 watch(
+  () => filters.office,
+  () => {
+    tablePagination.value.page = 1
+    fetchRecords()
+  },
+)
+
+watch(
   () => authStore.isAuthenticated,
   (loggedIn) => {
     if (!loggedIn) router.push('/login')
   },
 )
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
-  searchTimeout = setTimeout(() => {
-    tablePagination.value.page = 1
-  }, 400)
-})
-
-watch(filteredDivisions, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
-})
-
-onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
-})
 </script>
 
 <style scoped>
