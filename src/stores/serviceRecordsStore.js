@@ -10,93 +10,24 @@ function normalizeIndexResponse(responseData) {
     }
   }
 
+  const nestedData =
+    responseData?.data && !Array.isArray(responseData.data) ? responseData.data : null
+  const response = nestedData ? { ...responseData, ...nestedData } : responseData
   const arrayKeys = ['data', 'records', 'service_records', 'serviceRecords', 'employees']
   const rows = arrayKeys.reduce((foundRows, key) => {
     if (foundRows.length > 0) return foundRows
-    return Array.isArray(responseData?.[key]) ? responseData[key] : []
+    return Array.isArray(response?.[key]) ? response[key] : []
   }, [])
 
   return {
     rows,
-    meta: responseData || {},
+    meta: response || {},
   }
-}
-
-function getIndexSearchValue(row) {
-  const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename]
-    .filter(Boolean)
-    .join(' ')
-  const surname = row?.surname ?? row?.Surname
-  const fullName = [surname, firstMiddle].filter(Boolean).join(', ')
-
-  return [
-    row?.control_no ?? row?.ControlNo,
-    row?.pmid ?? row?.PMID,
-    row?.firstname ?? row?.Firstname,
-    row?.middlename ?? row?.Middlename,
-    surname,
-    fullName,
-  ]
-    .filter((value) => value !== null && value !== undefined)
-    .join(' ')
-    .toLowerCase()
-}
-
-function getIndexSortValue(row, sortBy) {
-  if (sortBy === 'name') {
-    return [
-      row?.surname ?? row?.Surname,
-      row?.firstname ?? row?.Firstname,
-      row?.middlename ?? row?.Middlename,
-    ]
-      .filter(Boolean)
-      .join(' ')
-  }
-
-  if (sortBy === 'ControlNo') {
-    return row?.control_no ?? row?.ControlNo
-  }
-
-  return row?.[sortBy]
-}
-
-function sortRows(rows, sortBy, descending) {
-  if (!sortBy) return rows
-
-  return [...rows].sort((left, right) => {
-    const leftValue = getIndexSortValue(left, sortBy)
-    const rightValue = getIndexSortValue(right, sortBy)
-
-    if (leftValue === rightValue) return 0
-    if (leftValue === null || leftValue === undefined) return descending ? 1 : -1
-    if (rightValue === null || rightValue === undefined) return descending ? -1 : 1
-
-    const result = String(leftValue).localeCompare(String(rightValue), undefined, {
-      numeric: true,
-      sensitivity: 'base',
-    })
-
-    return descending ? -result : result
-  })
-}
-
-function getIndexRowKey(row) {
-  return row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo ?? JSON.stringify(row)
 }
 
 function getServiceRequestKey(serviceId) {
   if (serviceId === null || serviceId === undefined || serviceId === '') return null
   return String(serviceId)
-}
-function uniqueRows(rows) {
-  const seen = new Set()
-
-  return rows.filter((row) => {
-    const key = getIndexRowKey(row)
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }
 
 function normalizeChangeRequestType(rawType) {
@@ -200,45 +131,6 @@ function normalizeChangeRequestList(responseData) {
   return rows.map(normalizeChangeRequest)
 }
 
-async function enrichChangeRequests(requests, fetchService) {
-  return Promise.all(
-    requests.map(async (request) => {
-      if (!request.serviceId) return request
-
-      try {
-        const response = await fetchService(request.serviceId)
-        const service = response?.data ?? response?.service ?? response ?? {}
-        const employee =
-          service.employee_profile ?? service.employeeProfile ?? service.employee ?? null
-
-        return {
-          ...request,
-          service: request.service || service,
-          employee: request.employee || employee,
-          employeeProfileId:
-            request.employeeProfileId ??
-            service.employee_profile_id ??
-            service.employeeProfileId ??
-            employee?.id ??
-            null,
-          controlNo:
-            request.controlNo ??
-            service.control_no ??
-            service.controlNo ??
-            service.ControlNo ??
-            employee?.control_no ??
-            employee?.controlNo ??
-            employee?.ControlNo ??
-            null,
-        }
-      } catch (error) {
-        console.warn(`Unable to load service ${request.serviceId} for change request`, error)
-        return request
-      }
-    }),
-  )
-}
-
 export const useServiceRecordsStore = defineStore('serviceRecords', {
   state: () => ({
     // employee list (Service Record index page)
@@ -282,6 +174,36 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         },
         align: 'left',
         sortable: true,
+      },
+      {
+        name: 'Office',
+        required: true,
+        label: 'Office',
+        field: (row) => row?.office ?? '-',
+        align: 'left',
+        sortable: true,
+        style: 'width: 180px',
+        headerStyle: 'width: 180px',
+      },
+      {
+        name: 'Designation',
+        required: true,
+        label: 'Designation',
+        field: (row) => row?.designation ?? '-',
+        align: 'left',
+        sortable: true,
+        style: 'width: 180px',
+        headerStyle: 'width: 180px',
+      },
+      {
+        name: 'Division',
+        required: true,
+        label: 'Division',
+        field: (row) => row?.division ?? '-',
+        align: 'left',
+        sortable: true,
+        style: 'width: 160px',
+        headerStyle: 'width: 160px',
       },
       {
         name: 'actions',
@@ -382,6 +304,10 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
     error: null,
     searchQuery: '',
     serviceSearchQuery: '',
+    indexFilters: {
+      office: null,
+      division: null,
+    },
     allIndexRows: [],
     pagination: {
       page: 1,
@@ -393,6 +319,30 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
   }),
 
   actions: {
+    async fetchIndexPage(params = {}) {
+      const sortByMap = {
+        ControlNo: 'control_no',
+        Office: 'office',
+        Designation: 'designation',
+        Division: 'division',
+        name: 'surname',
+      }
+
+      return api.get(BASEURL.SERVICE_RECORD, {
+        params: {
+          page: params.page,
+          perPage: params.perPage,
+          per_page: params.perPage,
+          search: params.search,
+          office_code: params.officeCode,
+          division_code: params.divisionCode,
+          sortBy: sortByMap[params.sortBy] ?? params.sortBy,
+          sortDirection: params.sortByDirection,
+          sortByDirection: params.sortByDirection,
+        },
+      })
+    },
+
     // GET /service-record/  -> paginated list of employees (index page)
     async fetchRecords() {
       this.loading = true
@@ -401,8 +351,38 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       this.allServiceRows = []
 
       try {
-        this.allIndexRows = await this.fetchAllIndexRows()
-        this.paginateIndexLocally()
+        const response = await this.fetchIndexPage({
+          page: this.pagination.page,
+          perPage: this.pagination.rowsPerPage,
+          search: this.searchQuery,
+          officeCode: this.indexFilters.office,
+          divisionCode: this.indexFilters.division,
+          sortBy: this.pagination.sortBy,
+          sortByDirection: this.pagination.descending ? 'desc' : 'asc',
+        })
+        const { rows, meta } = normalizeIndexResponse(response.data)
+        const page = Number(meta.current_page ?? meta.meta?.current_page) || this.pagination.page
+        const perPage = Number(meta.per_page ?? meta.meta?.per_page) || this.pagination.rowsPerPage
+        const reportedTotal = Number(meta.total ?? meta.meta?.total)
+        const reportedLastPage = Number(meta.last_page ?? meta.meta?.last_page)
+        const total =
+          Number.isFinite(reportedTotal) && reportedTotal >= 0
+            ? reportedTotal
+            : reportedLastPage > 0
+              ? reportedLastPage * perPage
+              : rows.length
+        const lastPage = reportedLastPage || (total > 0 ? Math.ceil(total / perPage) : 1)
+
+        this.records = {
+          data: rows,
+          from: Number(meta.from ?? meta.meta?.from) || (total ? (page - 1) * perPage + 1 : 0),
+          to: Number(meta.to ?? meta.meta?.to) || Math.min(page * perPage, total),
+          total,
+          last_page: lastPage,
+        }
+        this.pagination.page = page
+        this.pagination.rowsPerPage = perPage
+        this.pagination.rowsNumber = total
       } catch (error) {
         this.error =
           error.response?.data?.message || error.message || 'Unable to load service records.'
@@ -410,30 +390,6 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       } finally {
         this.loading = false
       }
-    },
-
-    async fetchAllIndexRows() {
-      const perPage = 100
-      const firstResponse = await api.get(BASEURL.SERVICE_RECORD, {
-        params: { page: 1, per_page: perPage },
-      })
-      const firstPage = normalizeIndexResponse(firstResponse.data)
-      const lastPage = Number(firstPage.meta.last_page) || 1
-      let allRows = [...firstPage.rows]
-
-      for (let page = 2; page <= lastPage; page++) {
-        const response = await api.get(BASEURL.SERVICE_RECORD, {
-          params: { page, per_page: perPage },
-        })
-        const { rows } = normalizeIndexResponse(response.data)
-        const beforeCount = uniqueRows(allRows).length
-
-        allRows = uniqueRows([...allRows, ...rows])
-
-        if (rows.length === 0 || allRows.length === beforeCount) break
-      }
-
-      return uniqueRows(allRows)
     },
 
     async fetchLookups() {
@@ -490,10 +446,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       this.changeRequestsError = null
       try {
         const allRows = await this.fetchAllChangeRequestPages(BASEURL.SERVICE_CHANGE_REQUESTS)
-        const requests = normalizeChangeRequestList(allRows)
-        this.changeRequests = await enrichChangeRequests(requests, (serviceId) =>
-          this.fetchServiceById(serviceId),
-        )
+        this.changeRequests = normalizeChangeRequestList(allRows)
       } catch (error) {
         this.changeRequestsError =
           error.response?.data?.message || error.message || 'Unable to load change requests.'
@@ -507,10 +460,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       this.ownedChangeRequestsLoading = true
       try {
         const allRows = await this.fetchAllChangeRequestPages(BASEURL.SERVICE_CHANGE_REQUESTS_OWNED)
-        const requests = normalizeChangeRequestList(allRows)
-        this.ownedChangeRequests = await enrichChangeRequests(requests, (serviceId) =>
-          this.fetchServiceById(serviceId),
-        )
+        this.ownedChangeRequests = normalizeChangeRequestList(allRows)
       } catch (error) {
         console.error('Failed to fetch owned change requests:', error)
       } finally {
@@ -518,16 +468,47 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       }
     },
 
+    // One lightweight fetch of all employees (control_no -> name lookup) so the
+    // request-status page can resolve employee names without per-request calls.
+    async fetchEmployeeNamesOnce() {
+      if (this.allIndexRows.length) return
+
+      const params = { page: 1, perPage: 10000, per_page: 10000 }
+      try {
+        const firstResponse = await api.get(BASEURL.EMPLOYEE_PROFILE, { params })
+        const firstRows = Array.isArray(firstResponse.data)
+          ? firstResponse.data
+          : (firstResponse.data?.data ?? [])
+        const lastPage =
+          Number(firstResponse.data?.meta?.last_page ?? firstResponse.data?.last_page ?? 1) || 1
+
+        let rows = [...firstRows]
+
+        for (let page = 2; page <= lastPage; page++) {
+          const response = await api.get(BASEURL.EMPLOYEE_PROFILE, { params: { ...params, page } })
+          const pageRows = Array.isArray(response.data)
+            ? response.data
+            : (response.data?.data ?? [])
+          if (pageRows.length === 0) break
+          rows = [...rows, ...pageRows]
+        }
+
+        this.allIndexRows = rows
+      } catch (error) {
+        console.error('Failed to load employees for request names:', error)
+      }
+    },
+
     async fetchAllChangeRequestPages(url) {
       const perPage = 100 // ask for a bigger page size to minimize round trips
-      const firstResponse = await api.get(url, { params: { page: 1, per_page: perPage } })
+      const firstResponse = await api.get(url, { params: { page: 1, perPage, per_page: perPage } })
       const firstData = firstResponse.data
       const firstRows = Array.isArray(firstData) ? firstData : (firstData?.data ?? [])
       const lastPage = Number(firstData?.last_page) || 1
 
       let allRows = [...firstRows]
       for (let page = 2; page <= lastPage; page++) {
-        const response = await api.get(url, { params: { page, per_page: perPage } })
+        const response = await api.get(url, { params: { page, perPage, per_page: perPage } })
         const data = response.data
         const rows = Array.isArray(data) ? data : (data?.data ?? [])
         if (rows.length === 0) break
@@ -677,31 +658,6 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       this.pendingCreates = this.pendingCreates.filter((p) => p.tempId !== tempId)
     },
 
-    paginateIndexLocally() {
-      const query = this.searchQuery.toLowerCase().trim()
-      const filteredRows = query
-        ? this.allIndexRows.filter((row) => getIndexSearchValue(row).includes(query))
-        : this.allIndexRows
-
-      const sortedRows = sortRows(filteredRows, this.pagination.sortBy, this.pagination.descending)
-      const total = sortedRows.length
-      const perPage = Number(this.pagination.rowsPerPage) || 10
-      const lastPage = Math.max(1, Math.ceil(total / perPage))
-      const page = Math.min(this.pagination.page, lastPage)
-      const start = (page - 1) * perPage
-      const pageRows = sortedRows.slice(start, start + perPage)
-
-      this.records = {
-        data: pageRows,
-        from: total === 0 ? 0 : start + 1,
-        to: Math.min(start + perPage, total),
-        total,
-        last_page: lastPage,
-      }
-      this.pagination.page = page
-      this.pagination.rowsNumber = total
-    },
-
     // GET /service-record/{employeeProfile} -> employee details + full (non-paginated) service list
     async fetchServices(employeeProfileId) {
       this.loading = true
@@ -787,12 +743,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         return
       }
 
-      if (this.allIndexRows.length === 0) {
-        this.fetchRecords()
-        return
-      }
-
-      this.paginateIndexLocally()
+      return this.fetchRecords()
     },
 
     // GET /service-record/services/{service} -> single service record (for edit dialogs)

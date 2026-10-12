@@ -64,7 +64,7 @@
                 </template>
                 <template #append>
                   <q-icon
-                    v-if="filters.dateRange.from"
+                    v-if="normalizedDateRange.from"
                     name="close"
                     class="cursor-pointer"
                     @click.stop="clearDateRange"
@@ -815,6 +815,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
+// import {usePaginatedTable} from '@/composables/usePaginatedTable'
 import ServiceRecordExportDialog from '@/components/serviceRecords/ServiceRecordExportPreview.vue'
 
 const route = useRoute()
@@ -875,16 +876,35 @@ const servicePagination = ref({
   descending: true,
 })
 
-const dateRangeLabel = computed(() => {
-  const { from, to } = filters.dateRange
-  if (!from && !to) return ''
-  if (from && to && from !== to) return `${from} - ${to}`
-  return from || to
+const dateRangeLabel = computed({
+  get() {
+    const { from, to } = normalizedDateRange.value
+    if (!from && !to) return ''
+    if (from && to && from !== to) return `${from} - ${to}`
+    return from || to
+  },
+  set(value) {
+    const [from = '', to = ''] = String(value || '')
+      .split(/\s+-\s+/)
+      .map((date) => date.trim())
+    filters.dateRange = { from, to: to || from }
+  },
 })
 
 function clearDateRange() {
   filters.dateRange = { from: '', to: '' }
 }
+
+const normalizedDateRange = computed(() => {
+  const dateRange = filters.dateRange
+  if (typeof dateRange === 'string') {
+    return { from: dateRange, to: dateRange }
+  }
+  return {
+    from: dateRange?.from || '',
+    to: dateRange?.to || dateRange?.from || '',
+  }
+})
 
 const mergedServiceRows = computed(() => {
   const creates = pendingCreates.value
@@ -969,10 +989,9 @@ const filteredServiceRows = computed(() => {
       searchableValues(serviceRow)
         .filter((value) => value !== null && value !== undefined)
         .some((value) => String(value).toLowerCase().includes(query))
-    const matchesFromDate =
-      !filters.dateRange.from || !rowToDate || rowToDate >= filters.dateRange.from
-    const matchesToDate =
-      !filters.dateRange.to || !rowFromDate || rowFromDate <= filters.dateRange.to
+    const { from: filterFromDate, to: filterToDate } = normalizedDateRange.value
+    const matchesFromDate = !filterFromDate || !rowToDate || rowToDate >= filterFromDate
+    const matchesToDate = !filterToDate || !rowFromDate || rowFromDate <= filterToDate
     const matchesStatus = !filters.status || rowStatus === filters.status
     const matchesPendingStatus =
       !filters.pendingStatus || getPendingType(serviceRow) === filters.pendingStatus
@@ -1646,7 +1665,7 @@ async function editRecord(row) {
   serviceModalMode.value = 'edit'
   serviceModalOpen.value = true
   await loadServiceForModal(row)
-}
+} 
 
 function closeServiceModal() {
   serviceModalOpen.value = false

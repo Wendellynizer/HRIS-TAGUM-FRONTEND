@@ -20,9 +20,10 @@
           <q-btn
             unelevated
             color="primary"
-            icon="print"
-            label="Export PDF"
-            @click="printExportPdf"
+            icon="download"
+            label="Download PDF"
+            :loading="exportingPdf"
+            @click="downloadExportPdf"
           />
         </div>
       </q-card-section>
@@ -305,6 +306,7 @@ const settings = reactive(createDefaultSettings())
 
 const previewWrapRef = ref(null)
 const previewScale = ref(1)
+const exportingPdf = ref(false)
 const MIN_SCALE = 0.5
 const MAX_SCALE = 2.5
 
@@ -413,7 +415,7 @@ function createDefaultSettings() {
     certifierChrm: 'City Human Resource Management Officer',
     note: 'This is to certify that employee name herein above actually rendered services in this office as shown by the service record below, each line of which is supported by appointment and other papers actually issued by this office and approved by the authorities concerned:',
     useFilteredRows: true,
-    salaryBasis: 'year', // 'day' | 'month' | 'year'
+    salaryBasis: 'year', // 'day' | 'month' | 'year'P
   }
 }
 
@@ -437,7 +439,7 @@ function rowSalary(row) {
   return moneyLabel(serviceValue(row, fields))
 }
 
-async function printExportPdf() {
+async function downloadExportPdf() {
   const sources = document.querySelectorAll('.pages-stack .service-record-preview')
   if (!sources.length) {
     $q.notify({
@@ -451,6 +453,7 @@ async function printExportPdf() {
   }
 
   try {
+    exportingPdf.value = true
     $q.loading.show({
       message: `Generating Service Record PDF (${sources.length} page${
         sources.length > 1 ? 's' : ''
@@ -483,33 +486,36 @@ async function printExportPdf() {
       clone.style.transform = 'none'
       clone.style.overflow = 'hidden'
 
-      document.body.appendChild(clone)
+      let canvas
+      try {
+        document.body.appendChild(clone)
 
-      // Wait for the cloned logo/images to finish loading before rendering.
-      const images = Array.from(clone.querySelectorAll('img'))
-      await Promise.all(
-        images.map((img) =>
-          img.complete
-            ? Promise.resolve()
-            : new Promise((resolve) => {
-                img.onload = resolve
-                img.onerror = resolve
-              }),
-        ),
-      )
+        // Wait for the cloned logo/images to finish loading before rendering.
+        const images = Array.from(clone.querySelectorAll('img'))
+        await Promise.all(
+          images.map((img) =>
+            img.complete
+              ? Promise.resolve()
+              : new Promise((resolve) => {
+                  img.onload = resolve
+                  img.onerror = resolve
+                }),
+          ),
+        )
 
-      const canvas = await html2canvas(clone, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-        width: 794,
-        height: 1123,
-        windowWidth: 794,
-        windowHeight: 1123,
-        logging: false,
-      })
-
-      document.body.removeChild(clone)
+        canvas = await html2canvas(clone, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          width: 794,
+          height: 1123,
+          windowWidth: 794,
+          windowHeight: 1123,
+          logging: false,
+        })
+      } finally {
+        clone.remove()
+      }
 
       const imageData = canvas.toDataURL('image/png', 1.0)
 
@@ -530,7 +536,7 @@ async function printExportPdf() {
     const safeFileName =
       employeeName.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'Service_Record'
 
-    pdf.save(`${safeFileName}_Service_Record.pdf`)
+    downloadPdfBlob(pdf.output('blob'), `${safeFileName}_Service_Record.pdf`)
   } catch (error) {
     console.error('Service Record PDF export failed:', error)
 
@@ -542,8 +548,21 @@ async function printExportPdf() {
       timeout: 3000,
     })
   } finally {
+    exportingPdf.value = false
     $q.loading.hide()
   }
+}
+
+function downloadPdfBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function getServiceRowKey(row) {
