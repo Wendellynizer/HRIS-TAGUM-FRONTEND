@@ -1,8 +1,6 @@
 import { defineStore } from 'pinia'
 
 const STORAGE_KEY = 'hris_current_user'
-const LEGACY_DEFAULT_PHOTO =
-  'https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQQn5zYYE_rkc6-77RoZHuMI0EeleP-j4VfQPYm14fZiZn3xUPozytx0dUc&s=10'
 
 const emptyUser = {
   firstname: '',
@@ -25,9 +23,7 @@ function readStoredUser() {
       ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}'),
     }
 
-    if (storedUser.photo === LEGACY_DEFAULT_PHOTO) {
-      storedUser.photo = ''
-    }
+    storedUser.photo = ''
 
     return storedUser
   } catch {
@@ -55,8 +51,7 @@ export const useUserStore = defineStore('user', {
         username: this.username,
         // email: this.email,
         // department: this.department,
-        // contactNo: this.contactNo,
-        photo: this.photo,
+        // contact  No: this.contactNo,
         status: this.status,
       })
     },

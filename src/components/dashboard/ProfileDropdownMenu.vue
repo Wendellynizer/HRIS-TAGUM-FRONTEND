@@ -1,7 +1,7 @@
 <template>
   <q-menu :anchor="anchor" :self="self" :offset="offset" transition-duration="100">
-    <q-list class="user-menu" style="min-width: 240px" dense>
-      <div class="q-px-md q-py-md row items-center">
+    <q-list class="user-menu" style="min-width: 200px">
+      <!-- <div class="q-px-md q-py-md row items-center">
         <q-avatar class="user-avatar">
           <img v-if="photo" :src="photo" :alt="fullName" />
           <span v-else class="text-primary">{{ userInitials }}</span>
@@ -11,7 +11,7 @@
           <p class="name q-mb-none">{{ fullName }}</p>
           <p class="q-mb-none text-grey-6 text-caption">{{ role }}</p>
         </div>
-      </div>
+      </div> -->
 
       <q-separator />
 
@@ -37,16 +37,16 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+// import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { storeToRefs } from 'pinia'
-import { useUserStore } from '@/stores/userStore.js'
+// import { storeToRefs } from 'pinia'
+// import { useUserStore } from '@/stores/userStore.js'
 import { useAuthStore } from '@/stores/authStore'
 
 const router = useRouter()
 const authStore = useAuthStore()
-const userStore = useUserStore()
-const { photo, role, fullName, firstname, lastname } = storeToRefs(userStore)
+// const userStore = useUserStore()
+// const { photo, role, fullName, firstname, lastname } = storeToRefs(userStore)
 
 defineProps({
   self: {
@@ -63,12 +63,12 @@ defineProps({
   },
 })
 
-const userInitials = computed(() => {
-  const firstInitial = firstname.value?.charAt(0) || ''
-  const lastInitial = lastname.value?.charAt(0) || ''
+// const userInitials = computed(() => {
+//   const firstInitial = firstname.value?.charAt(0) || ''
+//   const lastInitial = lastname.value?.charAt(0) || ''
 
-  return `${firstInitial}${lastInitial}`.toUpperCase()
-})
+//   return `${firstInitial}${lastInitial}`.toUpperCase()
+// })
 
 async function logout() {
   await authStore.logout()

@@ -681,8 +681,25 @@ const columns = [
   { name: 'actions', label: 'Actions', field: 'actions', align: 'center' },
 ]
 
+// function filteredRows() {
+//   let filtered = users.value
+
+//   if (searchQuery.value) {
+//     const query = searchQuery.value.toLowerCase()
+//     filtered = filtered.filter(
+//       (user) =>
+//         user.firstname?.toLowerCase().includes(query) ||
+//         user.lastname?.toLowerCase().includes(query) ||
+//         user.username?.toLowerCase().includes(query) ||
+//         user.user_position?.toLowerCase().includes(query),
+//     )
+//   }
+
+//   return filtered
+// }
+
 const pageFrom = computed(() => {
-  if (filteredRows.value.length === 0) return 0
+  if (pagination.value.rowsNumber === 0) return 0
   return (pagination.value.page - 1) * pagination.value.rowsPerPage + 1
 })
 
