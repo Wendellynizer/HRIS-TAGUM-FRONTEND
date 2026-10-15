@@ -47,7 +47,9 @@
                   dense
                   autofocus
                   hide-bottom-space
-                  @update:model-value="(val) => (dist.non_academic_name = val ? val.toUpperCase() : val)"
+                  @update:model-value="
+                    (val) => (dist.non_academic_name = val ? val.toUpperCase() : val)
+                  "
                   :rules="[(val) => !!val || 'Required']"
                 />
               </template>
@@ -113,5 +115,4 @@ function createOrganization() {
 }
 </script>
 
-<style scoped>
-</style>
+<style scoped></style>

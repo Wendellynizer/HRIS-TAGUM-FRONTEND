@@ -1665,7 +1665,7 @@ async function editRecord(row) {
   serviceModalMode.value = 'edit'
   serviceModalOpen.value = true
   await loadServiceForModal(row)
-} 
+}
 
 function closeServiceModal() {
   serviceModalOpen.value = false

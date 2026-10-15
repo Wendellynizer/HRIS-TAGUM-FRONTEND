@@ -1,4 +1,5 @@
 // app global css
+@import '@fontsource/jetbrains-mono';
 @import 'pdsStyle.scss';
 
 $primary: #1976d2;
@@ -102,11 +103,13 @@ button {
   }
 }
 
-@import '@fontsource/jetbrains-mono';
-
 .font-mono {
   font-family: $font-family-mono !important;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums !important;
+}
+
+.font-geist {
+  font-family: $font-family-geist !important;
 }
 
 code,

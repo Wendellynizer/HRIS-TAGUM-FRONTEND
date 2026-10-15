@@ -44,7 +44,6 @@
           <div class="text-body2">{{ request.remarks }}</div>
         </div>
 
-
         <div v-else class="q-mx-md q-mt-md">
           <div
             class="text-subtitle2 text-weight-bold"

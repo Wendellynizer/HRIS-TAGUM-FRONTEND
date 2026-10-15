@@ -1,4 +1,3 @@
-
 const PER_PAGE = 100
 
 export async function fetchAllPages(fetcher, cacheKey, { force = false } = {}) {

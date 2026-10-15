@@ -1,7 +1,11 @@
 <template>
   <div>
     <!-- Display the generated PDF in an iframe -->
-    <iframe v-if="!loading && pdf['pds']" :src="pdf.pds" style="width: 100%; height: 100vh; border: none; display: block;" />
+    <iframe
+      v-if="!loading && pdf['pds']"
+      :src="pdf.pds"
+      style="width: 100%; height: 100vh; border: none; display: block"
+    />
   </div>
 
   <!-- Container for hidden DocumentPersonalData, but visible in DOM for jsPDF -->
