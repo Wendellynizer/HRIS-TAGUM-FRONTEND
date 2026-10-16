@@ -51,7 +51,8 @@
               @click.stop="openEditChildDialog(props.row)"
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
-            <q-btn v-if="pdsCanEdit"
+            <q-btn
+              v-if="pdsCanEdit"
               flat
               round
               dense

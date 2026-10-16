@@ -20,7 +20,14 @@
             No work experience records found for this profile.
           </div>
 
-          <q-btn v-if="pdsCanEdit" unelevated color="primary" size="sm" label="Create" @click="openAddDialog" />
+          <q-btn
+            v-if="pdsCanEdit"
+            unelevated
+            color="primary"
+            size="sm"
+            label="Create"
+            @click="openAddDialog"
+          />
         </div>
       </template>
 
@@ -32,9 +39,7 @@
 
       <template #body-cell-date_to="props">
         <q-td :props="props" class="text-grey-9">
-          <span v-if="props.row.date_to === 'PRESENT'">
-            PRESENT
-          </span>
+          <span v-if="props.row.date_to === 'PRESENT'"> PRESENT </span>
           <span v-else-if="props.row.date_to">
             {{ date.formatDate(props.row.date_to, 'MMM DD, YYYY') }}
           </span>
@@ -74,7 +79,8 @@
       <template #body-cell-actions="props">
         <q-td :props="props" class="text-right action-cell">
           <div class="action-btns">
-            <q-btn v-if="pdsCanEdit"
+            <q-btn
+              v-if="pdsCanEdit"
               flat
               round
               dense
@@ -84,7 +90,8 @@
               @click.stop="openEditDialog(props.row)"
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
-            <q-btn v-if="pdsCanEdit"
+            <q-btn
+              v-if="pdsCanEdit"
               flat
               round
               dense
@@ -101,7 +108,8 @@
       <template v-if="pdsCanEdit && expRowsRef.length > 0" #bottom-row>
         <q-tr>
           <q-td colspan="100%" class="q-pa-none" style="padding: 0 !important">
-            <q-btn v-if="pdsCanEdit"
+            <q-btn
+              v-if="pdsCanEdit"
               flat
               no-caps
               square

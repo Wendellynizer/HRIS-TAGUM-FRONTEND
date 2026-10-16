@@ -20,7 +20,14 @@
             No character or work references provided for this profile.
           </div>
 
-          <q-btn v-if="pdsCanEdit" unelevated color="primary" size="sm" label="Create" @click="openAddDialog" />
+          <q-btn
+            v-if="pdsCanEdit"
+            unelevated
+            color="primary"
+            size="sm"
+            label="Create"
+            @click="openAddDialog"
+          />
         </div>
       </template>
 
@@ -45,7 +52,8 @@
       <template #body-cell-actions="props">
         <q-td :props="props" class="text-right action-cell">
           <div class="action-btns">
-            <q-btn v-if="pdsCanEdit"
+            <q-btn
+              v-if="pdsCanEdit"
               flat
               round
               dense
@@ -55,7 +63,8 @@
               @click.stop="openEditDialog(props.row)"
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
-            <q-btn v-if="pdsCanEdit"
+            <q-btn
+              v-if="pdsCanEdit"
               flat
               round
               dense
@@ -72,7 +81,8 @@
       <template v-if="pdsCanEdit && referenceRowsRef.length > 0" #bottom-row>
         <q-tr>
           <q-td colspan="100%" class="q-pa-none" style="padding: 0 !important">
-            <q-btn v-if="pdsCanEdit"
+            <q-btn
+              v-if="pdsCanEdit"
               flat
               no-caps
               square

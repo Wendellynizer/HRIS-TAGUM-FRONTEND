@@ -397,10 +397,7 @@
       </div>
 
       <!-- If Dual Citizenship: show country input below -->
-      <div
-        v-if="modelValue.citizenship === 'DUAL CITIZENSHIP'"
-        class="row q-col-gutter-sm"
-      >
+      <div v-if="modelValue.citizenship === 'DUAL CITIZENSHIP'" class="row q-col-gutter-sm">
         <div class="col-12 col-md-6">
           <q-input
             v-model="modelValue.personal_addt.birth_country"

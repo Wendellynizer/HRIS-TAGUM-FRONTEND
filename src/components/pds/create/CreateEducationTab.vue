@@ -80,7 +80,12 @@
                 outlined
                 dense
                 hide-bottom-space
-                @update:model-value="() => (school.date_attended = [school.date_from, school.date_to].filter(Boolean).join(' - '))"
+                @update:model-value="
+                  () =>
+                    (school.date_attended = [school.date_from, school.date_to]
+                      .filter(Boolean)
+                      .join(' - '))
+                "
                 :rules="[(val) => !!val || 'Field required']"
               />
             </div>
@@ -93,7 +98,12 @@
                 outlined
                 dense
                 hide-bottom-space
-                @update:model-value="() => (school.date_attended = [school.date_from, school.date_to].filter(Boolean).join(' - '))"
+                @update:model-value="
+                  () =>
+                    (school.date_attended = [school.date_from, school.date_to]
+                      .filter(Boolean)
+                      .join(' - '))
+                "
                 :rules="[(val) => !!val || 'Field required']"
               />
             </div>

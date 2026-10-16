@@ -10,7 +10,16 @@
       <!-- Residential Address -->
       <PDSSectionTitle title="Residential Address" icon="home">
         <template #actions>
-          <q-btn v-if="pdsCanEdit" flat round dense icon="edit" size="sm" color="grey-7" class="edit-hover-btn" />
+          <q-btn
+            v-if="pdsCanEdit"
+            flat
+            round
+            dense
+            icon="edit"
+            size="sm"
+            color="grey-7"
+            class="edit-hover-btn"
+          />
         </template>
       </PDSSectionTitle>
 
