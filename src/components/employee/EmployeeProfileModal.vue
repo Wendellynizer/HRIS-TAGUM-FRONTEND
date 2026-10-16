@@ -597,10 +597,7 @@
 
             <!-- Tab 5: Eligibility -->
             <q-tab-panel name="eligibility" class="q-pa-none">
-              <div
-                v-if="!(profile.civil_services || profile.civilServices)?.length"
-                class="empty-state-dashed"
-              >
+              <div v-if="!profile.civil_services?.length" class="empty-state-dashed">
                 <div class="empty-icon-wrap q-mb-sm">
                   <q-icon name="verified_user" size="28px" color="grey-6" />
                 </div>
@@ -627,7 +624,6 @@
                   >
                     <td>
                       <div class="row items-center q-gutter-x-sm">
-                        <q-icon name="verified" color="primary" size="18px" />
                         <span class="text-body2 text-weight-medium text-grey-9">
                           {{ item.civil_serve || item.CivilServe || '—' }}
                         </span>
@@ -729,6 +725,7 @@
 import { ref, computed, watch } from 'vue'
 import { useQuasar, date } from 'quasar'
 import employeeProfileService from '@/services/employeeProfileService'
+import { printEmployeeProfile } from '@/utils/printEmployeeProfile'
 
 const hasPhoto = computed(() => {
   return Boolean(profile.value?.profile_picture || profile.value?.Photo)
@@ -889,7 +886,8 @@ async function handleSaveRemark() {
 }
 
 function printRecord() {
-  window.print()
+  if (!profile.value) return
+  printEmployeeProfile(profile.value)
 }
 
 watch(
