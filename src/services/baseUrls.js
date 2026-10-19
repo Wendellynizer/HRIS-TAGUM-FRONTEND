@@ -44,6 +44,13 @@ const BASEURL = {
   PDS_UPDATE_REQUESTS_EMPLOYEES: '/pds/request-updates/employees',
   PDS_UPDATE_REQUEST_APPROVE: (section, id) => `pds/request-updates/${section}/${id}/approve`,
   PDS_UPDATE_REQUEST_REJECT: (section, id) => `pds/request-updates/${section}/${id}/reject`,
+
+  REPORTS: {
+    SCHEMA: '/reports/schema',
+    DATA: '/reports/data',
+    TEMPLATES: '/reports/templates',
+    TEMPLATE: (id) => `/reports/templates/${id}`,
+  },
 }
 
 export default BASEURL

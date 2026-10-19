@@ -103,6 +103,14 @@ button {
   }
 }
 
+.no-uppercase {
+  .q-field__native,
+  .q-field__input,
+  input {
+    text-transform: none !important;
+  }
+}
+
 .font-mono {
   font-family: $font-family-mono !important;
   font-variant-numeric: tabular-nums !important;

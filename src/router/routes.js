@@ -39,6 +39,11 @@ const routes = [
         path: 'announcements',
         component: () => import('@/pages/AnnouncementPage.vue'),
       },
+      {
+        path: 'reports',
+        component: () => import('@/pages/reports/ReportsPage.vue'),
+        meta: { requiresAuth: true },
+      },
       // {
       //   path: 'test-page',
       //   component: () => import('@/pages/TestPage.vue'),

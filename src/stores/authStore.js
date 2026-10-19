@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api, ensureCsrfCookie } from '@/boot/api'
 import { useUserStore } from '@/stores/userStore'
+import { useReportsStore } from '@/stores/reportsStore'
 import { mapAuthUserToProfile } from '@/utils/authUser'
 
 const AUTH_SYNC_KEY = 'hris_auth_sync'
@@ -141,6 +142,9 @@ export const useAuthStore = defineStore('auth', () => {
           return null
         }
 
+        // Prefetch report schema when session restored
+        useReportsStore().fetchSchema().catch(() => {})
+
         return loggedInUser
       } catch {
         clearUser()
@@ -227,6 +231,10 @@ export const useAuthStore = defineStore('auth', () => {
     sessionChecked.value = true
     touchActivity()
     broadcastAuthChange('login')
+
+    // Prefetch report schema in background
+    useReportsStore().fetchSchema().catch(() => {})
+
     return user.value
   }
 
@@ -238,6 +246,7 @@ export const useAuthStore = defineStore('auth', () => {
     } finally {
       rememberCurrentRoute()
       clearUser()
+      useReportsStore().reset()
       sessionChecked.value = true
       broadcastAuthChange('logout')
     }
