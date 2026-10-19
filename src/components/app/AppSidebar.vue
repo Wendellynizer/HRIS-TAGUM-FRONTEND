@@ -218,6 +218,11 @@ const allMenuItems = [
     ],
   },
   {
+    label: 'Reports',
+    icon: 'table_view',
+    to: '/reports',
+  },
+  {
     label: 'Activity Logs',
     icon: 'history',
     to: '/activity-logs',
