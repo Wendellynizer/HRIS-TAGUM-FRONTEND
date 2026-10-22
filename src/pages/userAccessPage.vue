@@ -551,6 +551,7 @@
                         color="dark"
                         class="q-mr-sm pds-checkbox"
                         :model-value="rowIndeterminate(mod) ? null : rowAllChecked(mod)"
+                        :disable="availableActions(mod).length === 0"
                         @click="toggleRowAll(mod)"
                       >
                         <q-tooltip>Select all permissions for this module</q-tooltip>
@@ -571,7 +572,12 @@
                       dense
                       color="dark"
                       class="pds-checkbox"
-                    />
+                      :disable="!isActionAvailable(mod, action.key)"
+                    >
+                      <q-tooltip v-if="!isActionAvailable(mod, action.key)">
+                        Not available for this module
+                      </q-tooltip>
+                    </q-checkbox>
                   </td>
                 </tr>
               </template>
@@ -608,7 +614,6 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { api } from '@/boot/api'
-import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useAuthStore } from '@/stores/authStore'
 import BASEURL from '@/services/baseUrls'
 import { useLookupStore } from '@/stores/lookupStore'
@@ -618,7 +623,6 @@ const $q = useQuasar()
 const router = useRouter()
 const authStore = useAuthStore()
 const lookupStore = useLookupStore()
-const activityLogsStore = useActivityLogsStore()
 
 const STATUS_TO_PAYLOAD = { Active: 'Active', Inactive: 'Inactive' }
 const statusOptions = Object.keys(STATUS_TO_PAYLOAD)
@@ -876,16 +880,10 @@ async function saveUser() {
     }
 
     if (isCreate.value) {
-      const { data } = await api.post('/users', payload)
-      const created = data.user || data
-      activityLogsStore.addLog(
-        'User Added',
-        `User ${created.username || userForm.username} was added.`,
-      )
+      await api.post('/users', payload)
       notify('positive', 'User created successfully.')
     } else {
       await api.post(`/users/${selectedUser.value.id}`, payload)
-      activityLogsStore.addLog('User Updated', `User ${userForm.username} was updated.`)
       notify('positive', 'User updated successfully.')
     }
 
@@ -947,10 +945,6 @@ async function resetPassword(row = null) {
     resettingPassword.value = true
     try {
       await api.post(`/users/${user.id}/reset-password`)
-      activityLogsStore.addLog(
-        'User Password Reset',
-        `Password was reset for ${user.firstname} ${user.lastname} (${user.username}).`,
-      )
       notify('positive', 'Password reset successfully.')
     } catch (err) {
       console.error('Failed to reset password:', err)
@@ -967,10 +961,6 @@ async function toggleStatus(row) {
   try {
     const { data } = await api.post(`/users/${row.id}/toggle-account-status`)
     row.status = data.status
-    activityLogsStore.addLog(
-      'User Status Changed',
-      `${row.firstname} ${row.lastname} (${row.username}) is now ${data.status}.`,
-    )
     notify('positive', data.message || 'Status updated.')
   } catch (err) {
     console.error('Failed to toggle status:', err)
@@ -1052,27 +1042,41 @@ function emptyModulePermissions() {
   return ACTION_KEYS.reduce((acc, key) => ({ ...acc, [key]: false }), {})
 }
 
-// Row: has every action been checked for this module?
+// A module action is only available when the module's own DB flag (t<action>) is truthy.
+function isActionAvailable(mod, actionKey) {
+  if (!mod) return false
+  return !!mod[`t${actionKey}`]
+}
+
+// Actions that can actually be granted for this module.
+function availableActions(mod) {
+  return ACTION_KEYS.filter((key) => isActionAvailable(mod, key))
+}
+
+// Row: has every available action been checked for this module?
 function rowAllChecked(mod) {
   const perm = permissionsForm[mod.mkey]
   if (!perm) return false
-  return ACTION_KEYS.every((key) => perm[key])
+  const actions = availableActions(mod)
+  if (actions.length === 0) return false
+  return actions.every((key) => perm[key])
 }
 
-// Row: is this module partially checked (some but not all actions)?
+// Row: is this module partially checked (some but not all available actions)?
 function rowIndeterminate(mod) {
   const perm = permissionsForm[mod.mkey]
   if (!perm) return false
-  const checked = ACTION_KEYS.filter((key) => perm[key]).length
-  return checked > 0 && checked < ACTION_KEYS.length
+  const actions = availableActions(mod)
+  const checked = actions.filter((key) => perm[key]).length
+  return checked > 0 && checked < actions.length
 }
 
-// Row: toggle every action for a single module on/off.
+// Row: toggle every available action for a single module on/off.
 function toggleRowAll(mod) {
   const perm = permissionsForm[mod.mkey]
   if (!perm) return
   const next = !rowAllChecked(mod)
-  ACTION_KEYS.forEach((key) => {
+  availableActions(mod).forEach((key) => {
     perm[key] = next
   })
 }
@@ -1088,13 +1092,13 @@ function groupIndeterminate(group) {
   return anyChecked && !groupAllChecked(group)
 }
 
-// Group: toggle every action for every module in this group.
+// Group: toggle every available action for every module in this group.
 function toggleGroupAll(group) {
   const next = !groupAllChecked(group)
   group.modules.forEach((mod) => {
     const perm = permissionsForm[mod.mkey]
     if (!perm) return
-    ACTION_KEYS.forEach((key) => {
+    availableActions(mod).forEach((key) => {
       perm[key] = next
     })
   })
@@ -1178,20 +1182,23 @@ async function openPermissionsModal(row) {
     const { data } = await api.get(`/users/${row.id}/permissions`)
     const existing = Array.isArray(data) ? data : data.data || []
 
+    const moduleMap = new Map(modules.value.map((mod) => [mod.mkey, mod]))
+
     existing.forEach((item) => {
       if (!item || typeof item !== 'object' || Array.isArray(item)) return
 
       const key = Object.keys(item)[0]
       if (!key || !permissionsForm[key]) return
 
+      const mod = moduleMap.get(key)
       const perm = item[key] || {}
-      permissionsForm[key] = {
-        view: !!perm.tview,
-        add: !!perm.tadd,
-        edit: !!perm.tedit,
-        delete: !!perm.tdelete,
-        print: !!perm.tprint,
-      }
+      permissionsForm[key] = ACTION_KEYS.reduce(
+        (acc, actionKey) => ({
+          ...acc,
+          [actionKey]: isActionAvailable(mod, actionKey) && !!perm[`t${actionKey}`],
+        }),
+        {},
+      )
     })
   } catch (err) {
     console.error('Failed to load permissions:', err)
@@ -1209,19 +1216,15 @@ async function savePermissions() {
     const payload = {
       permissions: modules.value.map((mod) => ({
         key: mod.mkey,
-        view: !!permissionsForm[mod.mkey]?.view,
-        add: !!permissionsForm[mod.mkey]?.add,
-        edit: !!permissionsForm[mod.mkey]?.edit,
-        delete: !!permissionsForm[mod.mkey]?.delete,
-        print: !!permissionsForm[mod.mkey]?.print,
+        view: isActionAvailable(mod, 'view') && !!permissionsForm[mod.mkey]?.view,
+        add: isActionAvailable(mod, 'add') && !!permissionsForm[mod.mkey]?.add,
+        edit: isActionAvailable(mod, 'edit') && !!permissionsForm[mod.mkey]?.edit,
+        delete: isActionAvailable(mod, 'delete') && !!permissionsForm[mod.mkey]?.delete,
+        print: isActionAvailable(mod, 'print') && !!permissionsForm[mod.mkey]?.print,
       })),
     }
 
     await api.post(`/users/${permissionsUser.value.id}/permissions`, payload)
-    activityLogsStore.addLog(
-      'User Permissions Updated',
-      `Updated module permissions for ${permissionsUser.value.firstname} ${permissionsUser.value.lastname}.`,
-    )
     notify('positive', 'Permissions updated successfully.')
     permissionsModalOpen.value = false
   } catch (err) {
