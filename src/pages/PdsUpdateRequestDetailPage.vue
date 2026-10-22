@@ -81,11 +81,7 @@
                   <div class="summary-strip row no-wrap">
                     <div class="summary-item">
                       <div class="summary-value">{{ totalPending }}</div>
-                      <div class="summary-label">Total changes</div>
-                    </div>
-                    <div class="summary-item">
-                      <div class="summary-value">{{ sections.length }}</div>
-                      <div class="summary-label">Sections</div>
+                      <div class="summary-label">Pending</div>
                     </div>
                   </div>
                 </div>
@@ -94,154 +90,194 @@
           </q-card-section>
         </q-card>
 
-        <template v-if="sections.length">
-          <div class="section-masonry">
-            <div
-              v-for="(column, columnIndex) in sectionColumns"
-              :key="`section-column-${columnIndex}`"
-              class="section-column"
-            >
-              <q-card
-                v-for="(group, groupIndex) in column"
-                :key="`${group.label}-${groupIndex}`"
-                flat
-                bordered
-                class="section-card"
-              >
-                <q-card-section class="section-heading">
-                  <div
-                    class="section-heading-content row items-start justify-between q-col-gutter-sm"
+        <template v-if="fieldRows.length">
+          <q-card flat bordered class="review-card">
+            <div class="review-layout">
+              <nav class="tabs-section" aria-label="Request sections">
+                <div class="tabs-heading">
+                  <div class="tabs-heading-title">Request sections</div>
+                  <div class="tabs-heading-subtitle">Select a section to review</div>
+                </div>
+                <q-tabs
+                  v-model="activeSection"
+                  :vertical="$q.screen.gt.xs"
+                  dense
+                  align="left"
+                  active-color="primary"
+                  indicator-color="primary"
+                  class="request-tabs"
+                  narrow-indicator
+                  outside-arrows
+                  mobile-arrows
+                >
+                  <q-tab
+                    v-for="group in sections"
+                    :key="group.section"
+                    :name="group.section"
+                    class="section-tab"
+                    no-caps
                   >
-                    <div class="col section-heading-main">
-                      <div class="section-title-row row items-center no-wrap q-gutter-sm">
-                        <div class="section-icon">
-                          <q-icon name="folder_open" size="18px" />
-                        </div>
-                        <div>
-                          <div class="section-title">{{ group.label }}</div>
-                          <div class="section-subtitle">
-                            {{ group.rows.length }} change(s) · {{ group.pendingCount }} pending
-                          </div>
-                        </div>
+                    <div class="tab-label">
+                      <span>{{ group.label }}</span>
+                      <q-badge
+                        rounded
+                        :color="group.pendingCount ? 'primary' : 'grey-5'"
+                        text-color="white"
+                        class="tab-count"
+                      >
+                        {{ group.pendingCount }}
+                      </q-badge>
+                    </div>
+                  </q-tab>
+                </q-tabs>
+              </nav>
+
+              <q-tab-panels v-model="activeSection" animated keep-alive class="section-panels">
+                <q-tab-panel
+                  v-for="group in sections"
+                  :key="`${group.section}-panel`"
+                  :name="group.section"
+                  class="section-panel"
+                >
+                  <div class="section-toolbar row items-center justify-between q-col-gutter-md">
+                    <div class="col-12 col-md">
+                      <div class="section-title">{{ group.label }}</div>
+                      <div class="section-subtitle">
+                        {{ group.rows.length }} change(s) submitted · {{ group.pendingCount }}
+                        pending
                       </div>
                     </div>
                     <div
-                      v-if="group.pendingCount > 0"
-                      class="col-auto row items-center q-gutter-xs section-actions"
+                      v-if="canReview && group.pendingCount > 0"
+                      class="col-12 col-md-auto row items-center q-gutter-sm section-actions"
                     >
                       <q-btn
-                        outline
+                        unelevated
                         dense
                         no-caps
-                        color="negative"
-                        size="sm"
                         label="Deny All"
-                        class="section-action"
+                        class="review-btn review-btn--deny review-btn--bulk"
                         :loading="bulkBusy === group.section"
                         @click="openDenyAll(group.section)"
                       />
                       <q-btn
-                        outline
+                        unelevated
                         dense
                         no-caps
-                        color="positive"
-                        size="sm"
                         label="Accept All"
-                        class="section-action"
+                        class="review-btn review-btn--accept review-btn--bulk"
                         :loading="bulkBusy === group.section"
                         @click="acceptAll(group.section)"
                       />
                     </div>
                   </div>
-                </q-card-section>
 
-                <q-table
-                  flat
-                  class="changes-table"
-                  :rows="group.rows"
-                  :columns="fieldColumns"
-                  row-key="rowKey"
-                  :pagination="{ rowsPerPage: 0 }"
-                  hide-pagination
-                  :no-data-label="'No pending changes.'"
-                >
-                  <template #body-cell-aging="props">
-                    <q-td :props="props">
-                      <span class="aging-chip">{{ agingLabel(props.row.agingDays) }}</span>
-                    </q-td>
-                  </template>
+                  <q-table
+                    flat
+                    class="changes-table"
+                    :rows="group.rows"
+                    :columns="group.columns"
+                    row-key="rowKey"
+                    :pagination="{ rowsPerPage: 5 }"
+                    :rows-per-page-options="[5, 10, 20, 0]"
+                    :no-data-label="`No pending ${group.label} requests.`"
+                  >
+                    <template #body-cell="props">
+                      <q-td :props="props" :class="{ 'text-right': props.col.name === 'actions' }">
+                        <span v-if="props.col.name === 'aging'" class="aging-text">
+                          {{ agingLabel(props.row.agingDays) }}
+                        </span>
 
-                  <template #body-cell-field="props">
-                    <q-td :props="props">
-                      <span class="field-name">{{ props.value }}</span>
-                    </q-td>
-                  </template>
+                        <span v-else-if="props.col.name === 'field'" class="field-name">
+                          {{ props.value }}
+                        </span>
 
-                  <template #body-cell-data_from="props">
-                    <q-td :props="props">
-                      <div class="ellipsis-2-lines">{{ props.value }}</div>
-                    </q-td>
-                  </template>
+                        <div
+                          v-else-if="props.col.name === 'oldValue'"
+                          class="table-value"
+                        >{{ props.value }}</div>
 
-                  <template #body-cell-to="props">
-                    <q-td :props="props">
-                      <div class="ellipsis-2-lines">{{ props.value }}</div>
-                    </q-td>
-                  </template>
+                        <div
+                          v-else-if="props.col.name === 'newValue'"
+                          class="table-value table-value--new"
+                        >{{ props.value }}</div>
 
-                  <template #body-cell-status="props">
-                    <q-td :props="props">
-                      {{ statusOf(props.row) }}
-                    </q-td>
-                  </template>
-
-                  <template #body-cell-actions="props">
-                    <q-td :props="props" class="text-right no-wrap">
-                      <template v-if="isProcessed(props.row)">
-                        <span class="text-caption text-grey-5">Reviewed</span>
-                      </template>
-                      <template v-else>
-                        <q-btn
-                          v-if="props.row.hasImg"
-                          flat
-                          round
-                          dense
-                          color="amber-8"
-                          icon="description"
-                          class="q-mr-xs"
-                          @click="openDocument(props.row)"
+                        <span
+                          v-else-if="props.col.name === 'status'"
+                          :class="['status-text', `status-text--${statusClass(props.row)}`]"
                         >
-                          <q-tooltip>View document</q-tooltip>
-                        </q-btn>
-                        <q-btn
-                          flat
-                          dense
-                          no-caps
-                          color="negative"
-                          icon="cancel"
-                          size="md"
-                          class="q-mr-xs row-action"
-                          :loading="busyKey === recordKey(props.row)"
-                          @click="openDenyDialog(props.row)"
-                        />
-                        <q-btn
-                          flat
-                          dense
-                          no-caps
-                          color="positive"
-                          icon="check_circle"
-                          size="md"
-                          class="row-action"
-                          :loading="busyKey === recordKey(props.row)"
-                          @click="acceptRecord(props.row)"
-                        />
-                      </template>
-                    </q-td>
-                  </template>
-                </q-table>
-              </q-card>
+                          {{ statusOf(props.row) }}
+                        </span>
+
+                        <div
+                          v-else-if="props.col.name === 'actions'"
+                          class="table-actions row items-center justify-end q-gutter-sm"
+                        >
+                          <template v-if="isProcessed(props.row)">
+                            <q-icon
+                              :name="rowState(props.row) === 'accepted' ? 'task_alt' : 'cancel'"
+                              :color="rowState(props.row) === 'accepted' ? 'positive' : 'negative'"
+                              size="18px"
+                            />
+                            <span class="text-caption text-grey-7">Reviewed</span>
+                            <q-btn
+                              v-if="props.row.remarks"
+                              flat
+                              dense
+                              no-caps
+                              color="grey-7"
+                              label="Reason"
+                              class="table-link-btn"
+                            >
+                              <q-popup-proxy class="q-pa-md" style="max-width: 320px">
+                                <div class="reason-text">{{ props.row.remarks }}</div>
+                              </q-popup-proxy>
+                            </q-btn>
+                          </template>
+                          <template v-else>
+                            <q-btn
+                              v-if="props.row.hasImg"
+                              flat
+                              dense
+                              no-caps
+                              color="positive"
+                              label="View Docu"
+                              class="table-link-btn"
+                              @click="openDocument(props.row)"
+                            />
+                            <q-btn
+                              v-if="canReview"
+                              flat
+                              dense
+                              no-caps
+                              color="positive"
+                              label="Accept"
+                              class="table-link-btn"
+                              :loading="busyKey === recordKey(props.row)"
+                              @click="acceptRecord(props.row)"
+                            />
+                            <q-btn
+                              v-if="canReview"
+                              flat
+                              dense
+                              no-caps
+                              color="negative"
+                              label="Deny"
+                              class="table-link-btn"
+                              :loading="busyKey === recordKey(props.row)"
+                              @click="openDenyDialog(props.row)"
+                            />
+                          </template>
+                        </div>
+
+                        <div v-else class="table-value">{{ props.value }}</div>
+                      </q-td>
+                    </template>
+                  </q-table>
+                </q-tab-panel>
+              </q-tab-panels>
             </div>
-          </div>
+          </q-card>
         </template>
 
         <q-card v-else flat bordered class="empty-card">
@@ -310,17 +346,21 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
 import pdsService from '@/services/pdsService'
 import employeeProfileService from '@/services/employeeProfileService'
 import { getInitials } from '@/utils/stringUtils'
-import { flattenUpdateFields, sectionLabel } from '@/utils/pdsUpdateRequest'
+import { flattenUpdateFields, sectionDataColumns, sectionLabel } from '@/utils/pdsUpdateRequest'
 
 const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
+const authStore = useAuthStore()
+
+const canReview = computed(() => authStore.can('employeesPDS', 'edit'))
 
 const employee = ref(route.params.employee || '')
 
@@ -340,43 +380,96 @@ const denying = ref(false)
 
 const documentDialogOpen = ref(false)
 const documentSrc = ref('')
+const activeSection = ref('')
 
-const fieldColumns = [
+const commonLeadingColumns = [
   { name: 'aging', label: 'Aging', field: 'agingDays', align: 'left' },
-  { name: 'field', label: 'Field', field: 'field', align: 'left' },
-  { name: 'data_from', label: 'Data From', field: 'oldValue', align: 'left' },
-  { name: 'to', label: 'To', field: 'newValue', align: 'left' },
+]
+
+const commonTrailingColumns = [
   { name: 'status', label: 'Status', field: 'status', align: 'center' },
   { name: 'actions', label: 'Actions', field: 'actions', align: 'right' },
 ]
 
-const totalPending = computed(() => fieldRows.value.length)
+function buildSectionColumns(section) {
+  return [
+    ...commonLeadingColumns,
+    ...sectionDataColumns(section),
+    ...commonTrailingColumns,
+  ]
+}
+
+const visibleSectionDefinitions = [
+  {
+    section: 'personal-info-family',
+    label: 'Personal Information & Family',
+    sourceSections: ['personal-info', 'personal-info-additional'],
+  },
+  { section: 'children', label: 'Children', sourceSections: ['children'] },
+  {
+    section: 'civil-service',
+    label: 'Civil Service Eligibility',
+    sourceSections: ['civil-service'],
+  },
+  { section: 'education', label: 'Educational Background', sourceSections: ['education'] },
+  {
+    section: 'non-academic',
+    label: 'Non-Academic Distinctions',
+    sourceSections: ['non-academic'],
+  },
+  { section: 'organization', label: 'Organization', sourceSections: ['organization'] },
+  { section: 'pic', label: 'Profile Picture', sourceSections: ['pic'] },
+  { section: 'reference', label: 'Reference', sourceSections: ['reference', 'references'] },
+  {
+    section: 'skills',
+    label: 'Special Skills and Hobbies',
+    sourceSections: ['skills'],
+  },
+  { section: 'training', label: 'Trainings', sourceSections: ['training'] },
+  { section: 'voluntary', label: 'Voluntary Work', sourceSections: ['voluntary'] },
+  {
+    section: 'work-experience',
+    label: 'Work Experience',
+    sourceSections: ['work-experience'],
+  },
+]
+
+const visibleSectionBySource = visibleSectionDefinitions.reduce((map, group) => {
+  group.sourceSections.forEach((section) => {
+    map.set(section, group)
+  })
+  return map
+}, new Map())
+
+const totalPending = computed(() => fieldRows.value.filter((row) => !isProcessed(row)).length)  
 
 const sections = computed(() => {
-  const map = new Map()
+  const map = new Map(
+    visibleSectionDefinitions.map((group) => [
+      group.section,
+      { section: group.section, label: group.label, rows: [] },
+    ]),
+  )
+
   for (const row of fieldRows.value) {
-    if (!map.has(row.section)) {
-      map.set(row.section, { section: row.section, label: sectionLabel(row.section), rows: [] })
+    const visibleSection = visibleSectionForRow(row)
+
+    if (!map.has(visibleSection.section)) {
+      map.set(visibleSection.section, {
+        section: visibleSection.section,
+        label: visibleSection.label,
+        rows: [],
+      })
     }
-    map.get(row.section).rows.push(row)
+    map.get(visibleSection.section).rows.push(row)
   }
+
   return Array.from(map.values()).map((group) => ({
     ...group,
+    columns: buildSectionColumns(group.section),
     pendingRows: group.rows.filter((row) => !isProcessed(row)),
     pendingCount: group.rows.filter((row) => !isProcessed(row)).length,
   }))
-})
-
-const sectionColumns = computed(() => {
-  if ($q.screen.lt.lg) return [sections.value]
-
-  return sections.value.reduce(
-    (columns, section, index) => {
-      columns[index % 2].push(section)
-      return columns
-    },
-    [[], []],
-  )
 })
 
 const rowName = computed(() => {
@@ -385,7 +478,7 @@ const rowName = computed(() => {
 })
 
 const denyCaption = computed(() => {
-  if (denyAllSection.value) return `all changes in ${sectionLabel(denyAllSection.value)}`
+  if (denyAllSection.value) return `all changes in ${displaySectionLabel(denyAllSection.value)}`
   return denyTarget.value?.sectionLabel || 'this change'
 })
 
@@ -393,13 +486,27 @@ function recordKey(row) {
   return `${row.section}:${row.id}`
 }
 
+function rowState(row) {
+  const localState = processedState.get(recordKey(row))
+  if (localState) return localState
+
+  const status = String(row.status || '').toLowerCase()
+  if (['accepted', 'accept', 'approved', 'approve'].includes(status)) return 'accepted'
+  if (['rejected', 'reject', 'denied', 'deny'].includes(status)) return 'denied'
+  return 'pending'
+}
+
 function isProcessed(row) {
-  return processedState.has(recordKey(row))
+  return rowState(row) !== 'pending'
 }
 
 function statusOf(row) {
-  const state = processedState.get(recordKey(row))
-  return state ? state.toUpperCase() : 'PENDING'
+  const state = rowState(row)
+  return state === 'pending' ? 'PENDING' : state.toUpperCase()
+}
+
+function statusClass(row) {
+  return rowState(row)
 }
 
 function agingLabel(days) {
@@ -407,11 +514,78 @@ function agingLabel(days) {
   return `${days} day${days === 1 ? '' : 's'}`
 }
 
+function visibleSectionForRow(row) {
+  return (
+    visibleSectionBySource.get(row.section) || {
+      section: row.section,
+      label: sectionLabel(row.section),
+    }
+  )
+}
+
+function displaySectionLabel(section) {
+  return sections.value.find((group) => group.section === section)?.label || sectionLabel(section)
+}
+
 function computeAging(requestDate) {
   if (!requestDate) return null
   const date = new Date(requestDate)
   if (Number.isNaN(date.getTime())) return null
   return Math.max(0, Math.floor((Date.now() - date.getTime()) / 86400000))
+}
+
+const PROCESSED_CACHE_PREFIX = 'pds-processed-updates:'
+
+function processedCacheKey() {
+  return `${PROCESSED_CACHE_PREFIX}${employee.value}`
+}
+
+function readProcessedCache() {
+  try {
+    const raw = localStorage.getItem(processedCacheKey())
+    const parsed = raw ? JSON.parse(raw) : []
+    return Array.isArray(parsed) ? parsed : []
+  } catch {
+    return []
+  }
+}
+
+function writeProcessedCache(rows) {
+  try {
+    localStorage.setItem(processedCacheKey(), JSON.stringify(rows))
+  } catch {
+    // storage unavailable or quota exceeded; ignore
+  }
+}
+
+function toCachedRow(row, state, remarks) {
+  const rest = { ...row }
+  delete rest.img
+  delete rest.rowKey
+  return {
+    ...rest,
+    hasImg: false,
+    status: state === 'accepted' ? 'ACCEPTED' : 'REJECTED',
+    remarks: remarks ?? row.remarks ?? null,
+  }
+}
+
+function rememberProcessedRow(row, state, remarks) {
+  const key = recordKey(row)
+  const cache = readProcessedCache().filter(
+    (item) => `${item.section}:${item.id}` !== key,
+  )
+  cache.push(toCachedRow(row, state, remarks))
+  writeProcessedCache(cache)
+}
+
+function buildRow(row, index, suffix = '') {
+  return {
+    ...row,
+    sectionLabel: visibleSectionForRow(row).label,
+    agingDays: computeAging(row.requestDate),
+    rowKey: `${row.section}-${row.id}${suffix}-${index}`,
+  }
 }
 
 function goBack() {
@@ -435,12 +609,17 @@ async function fetchData() {
     const grouped = requestsRes.data || {}
 
     employeeInfo.value = profile
-    fieldRows.value = flattenUpdateFields(grouped).map((row, index) => ({
-      ...row,
-      sectionLabel: sectionLabel(row.section),
-      agingDays: computeAging(row.requestDate),
-      rowKey: `${row.section}-${row.id}-${index}`,
-    }))
+
+    const serverRows = flattenUpdateFields(grouped).map((row, index) =>
+      buildRow(row, index),
+    )
+
+    const serverKeys = new Set(serverRows.map(recordKey))
+    const cachedRows = readProcessedCache()
+      .filter((row) => !serverKeys.has(`${row.section}:${row.id}`))
+      .map((row, index) => buildRow(row, index, '-cached'))
+
+    fieldRows.value = [...cachedRows, ...serverRows]
   } catch (error) {
     errorMessage.value = error.response?.data?.message || 'Failed to load PDS update requests.'
   } finally {
@@ -449,11 +628,13 @@ async function fetchData() {
 }
 
 async function acceptRecord(row) {
+  if (!canReview.value) return
   const key = recordKey(row)
   busyKey.value = key
   try {
     await pdsService.acceptUpdateRequest(row.section, row.id)
     processedState.set(key, 'accepted')
+    rememberProcessedRow(row, 'accepted')
     $q.notify({ type: 'positive', message: 'Update approved.' })
   } catch (error) {
     $q.notify({
@@ -466,18 +647,22 @@ async function acceptRecord(row) {
 }
 
 async function acceptAll(section) {
+  if (!canReview.value) return
   const group = sections.value.find((item) => item.section === section)
   if (!group || group.pendingCount === 0) return
 
-  const keys = Array.from(new Set(group.pendingRows.map(recordKey)))
   bulkBusy.value = section
   let ok = 0
   let fail = 0
-  for (const key of keys) {
-    const [sec, id] = key.split(':')
+  const seen = new Set()
+  for (const row of group.pendingRows) {
+    const key = recordKey(row)
+    if (seen.has(key)) continue
+    seen.add(key)
     try {
-      await pdsService.acceptUpdateRequest(sec, id)
+      await pdsService.acceptUpdateRequest(row.section, row.id)
       processedState.set(key, 'accepted')
+      rememberProcessedRow(row, 'accepted')
       ok += 1
     } catch {
       fail += 1
@@ -505,22 +690,27 @@ function openDenyAll(section) {
 }
 
 async function confirmDeny() {
+  if (!canReview.value) return
   const remarks = denyRemarks.value.trim()
   if (!remarks) return
 
   if (denyAllSection.value) {
     const section = denyAllSection.value
     const group = sections.value.find((item) => item.section === section)
-    const keys = Array.from(new Set((group?.pendingRows || []).map(recordKey)))
+    const rows = group?.pendingRows || []
 
     bulkBusy.value = section
     let ok = 0
     let fail = 0
-    for (const key of keys) {
-      const [sec, id] = key.split(':')
+    const seen = new Set()
+    for (const row of rows) {
+      const key = recordKey(row)
+      if (seen.has(key)) continue
+      seen.add(key)
       try {
-        await pdsService.denyUpdateRequest(sec, id, remarks)
+        await pdsService.denyUpdateRequest(row.section, row.id, remarks)
         processedState.set(key, 'denied')
+        rememberProcessedRow(row, 'denied', remarks)
         ok += 1
       } catch {
         fail += 1
@@ -545,6 +735,7 @@ async function confirmDeny() {
   try {
     await pdsService.denyUpdateRequest(row.section, row.id, remarks)
     processedState.set(key, 'denied')
+    rememberProcessedRow(row, 'denied', remarks)
     denyDialogOpen.value = false
     denyTarget.value = null
     $q.notify({ type: 'negative', message: 'Update denied.' })
@@ -565,13 +756,28 @@ function openDocument(row) {
   documentDialogOpen.value = true
 }
 
+watch(
+  sections,
+  (groups) => {
+    if (!groups.length) {
+      activeSection.value = ''
+      return
+    }
+
+    if (!groups.some((group) => group.section === activeSection.value)) {
+      activeSection.value = groups[0].section
+    }
+  },
+  { immediate: true },
+)
+
 onMounted(fetchData)
 </script>
 
 <style scoped>
-.request-detail-page {
+/* .request-detail-page {
   min-height: 100vh;
-}
+} */
 
 .request-detail-shell {
   margin: 0 auto;
@@ -647,12 +853,12 @@ onMounted(fetchData)
 }
 
 .detail-card,
-.section-card,
+.review-card,
 .empty-card {
   border-color: #dfe7f0;
   border-radius: 8px;
   background: #ffffff;
-  box-shadow: 0 12px 30px rgba(15, 23, 42, 0.06);
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
 }
 
 .detail-head {
@@ -690,124 +896,180 @@ onMounted(fetchData)
   font-weight: 700;
 }
 
-.section-masonry {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-  align-items: start;
-}
-
-.section-column {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.section-card {
+.review-card {
   overflow: hidden;
 }
 
-.section-heading {
-  border-bottom: 1px solid #e6edf5;
-  background: #fbfdff;
-  padding: 14px 16px;
+.review-layout {
+  display: flex;
+  min-height: 420px;
 }
 
-.section-heading-content,
-.section-heading-main,
-.section-title-row {
-  min-width: 0;
+.tabs-section {
+  flex: 0 0 258px;
+  width: 258px;
+  padding: 20px 12px;
+  border-right: 1px solid #e5eaf0;
+  background: #f7f9fc;
 }
 
-.section-title-row > div:last-child {
+.tabs-heading {
+  padding: 0 10px 14px;
+}
+
+.tabs-heading-title {
+  color: #26384b;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.tabs-heading-subtitle {
+  margin-top: 4px;
+  color: #788697;
+  font-size: 11px;
+}
+
+.request-tabs {
+  width: 100%;
+  color: #435367;
+}
+
+.request-tabs :deep(.q-tabs__content) {
+  gap: 4px;
+}
+
+.request-tabs :deep(.q-tab--active) {
+  border-radius: 6px;
+  background: #1976d2;
+  color: #ffffff;
+}
+
+.request-tabs :deep(.q-tab--active .q-tab__indicator) {
+  display: none;
+}
+
+.section-tab {
+  min-height: 38px;
+  border-radius: 6px;
+  padding: 0 10px;
+  transition:
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.section-tab:not(.q-tab--active):hover {
+  background: #e8eef6;
+}
+
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.tab-label span {
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.request-tabs :deep(.q-tab--active .tab-label) {
+  color: #ffffff;
+}
+
+.tab-count {
+  min-width: 21px;
+  justify-content: center;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.request-tabs :deep(.q-tab--active) .tab-count {
+  background: #ffffff !important;
+  color: #183b5b !important;
+}
+
+.section-panels {
+  flex: 1 1 auto;
+  min-width: 0;
+  background: #ffffff;
+}
+
+.section-panel {
+  padding: 18px;
+}
+
+.section-toolbar {
+  margin-bottom: 14px;
 }
 
 .section-actions {
   justify-content: flex-end;
 }
 
-.section-icon {
-  flex: 0 0 auto;
-  display: grid;
-  width: 34px;
-  height: 34px;
-  place-items: center;
-  border: 1px solid #cfe0f4;
-  border-radius: 8px;
-  background: #eef6ff;
-  color: #1565c0;
-}
-
 .section-title {
   color: #172033;
-  font-size: 15px;
+  font-size: 17px;
   font-weight: 800;
   line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
 .section-subtitle {
-  margin-top: 2px;
+  margin-top: 4px;
   color: #64748b;
   font-size: 12px;
   font-weight: 600;
 }
 
-.section-action,
-.row-action {
-  min-height: 30px;
-  padding: 0 12px;
-}
-
-.field-name {
-  color: #1f2937;
-  font-weight: 800;
-}
-
-.aging-chip {
-  display: inline-flex;
-  min-width: 64px;
-  justify-content: center;
-  border: 1px solid #dbe7f3;
-  border-radius: 999px;
-  background: #f8fafc;
-  color: #475569;
-  font-size: 12px;
-  font-weight: 700;
-  line-height: 24px;
-}
-
-.value-box {
-  min-width: 150px;
-  max-width: 260px;
-  border: 1px solid #e6edf5;
+.review-btn {
+  min-height: 34px;
   border-radius: 6px;
-  padding: 7px 9px;
-  color: #334155;
+  padding: 0 14px;
   font-size: 12px;
-  line-height: 1.35;
+  font-weight: 800;
+  letter-spacing: 0;
+  box-shadow: none;
 }
 
-.value-box--old {
-  background: #f8fafc;
+.review-btn--bulk {
+  min-height: 36px;
+  padding: 0 16px;
 }
 
-.value-box--new {
-  border-color: #cde9d3;
-  background: #f3fbf5;
-  color: #1f4d2a;
-  font-weight: 700;
+.review-btn--accept {
+  border: 1px solid #1f9d55;
+  background: #f9fffc;
+  color: #1f9d55;
+}
+
+.review-btn--accept:hover {
+  background: #187244;
+}
+
+.review-btn--deny {
+  border: 1px solid #d9a0a0;
+  background: #fff7f7;
+  color: #b42318;
+}
+
+.review-btn--deny:hover {
+  background: #fee8e7;
 }
 
 .empty-card {
   padding: 42px 20px;
   text-align: center;
-}
-
-.section-card .q-table__card {
-  box-shadow: none;
 }
 
 .changes-table {
@@ -819,17 +1081,16 @@ onMounted(fetchData)
 }
 
 .changes-table :deep(table) {
-  min-width: 720px;
+  min-width: 900px;
 }
 
 .changes-table :deep(thead tr) {
-  height: 42px;
+  height: 38px;
 }
 
 .changes-table :deep(th) {
-  border-bottom: 1px solid #e6edf5;
-  background: #ffffff;
-  color: #64748b;
+  border-bottom: 1px solid #dfe5ec;
+  color: #000000;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0;
@@ -837,18 +1098,69 @@ onMounted(fetchData)
 }
 
 .changes-table :deep(td) {
-  border-bottom: 1px solid #eef2f7;
-  padding-top: 10px;
-  padding-bottom: 10px;
+  border-bottom: 1px solid #e3e8ef;
+  color: #000000;
+  font-size: 12px;
   vertical-align: top;
-}
-
-.changes-table :deep(tbody tr:hover) {
-  background: #f8fbff;
 }
 
 .changes-table :deep(tbody tr:last-child td) {
   border-bottom: 0;
+}
+
+.aging-text,
+.field-name,
+.status-text,
+.table-link-btn {
+  font-size: 11px;
+  font-weight: 400;
+  text-transform: uppercase;
+}
+
+.field-name {
+  color: #000000;
+}
+
+.table-value {
+  max-width: 360px;
+  color: #000000;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.table-value--new {
+  font-weight: 600;
+}
+
+.status-text--accepted {
+  color: #00b050;
+}
+
+.status-text--pending {
+  color: #c47f00;
+}
+
+.status-text--denied {
+  color: #f44336;
+}
+
+.table-link-btn {
+  min-height: 22px;
+  padding: 0 4px;
+}
+
+.reason-text {
+  max-width: 300px;
+  color: #334155;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.table-actions {
+  min-width: 170px;
 }
 
 @media (max-width: 599px) {
@@ -873,8 +1185,7 @@ onMounted(fetchData)
     min-width: 0;
   }
 
-  .detail-head,
-  .section-heading {
+  .detail-head {
     padding: 12px;
   }
 
@@ -897,11 +1208,35 @@ onMounted(fetchData)
     justify-content: center;
   }
 
-  .section-heading-content {
-    gap: 10px;
+  .section-panel {
+    padding: 12px;
   }
 
-  .section-heading-main,
+  .review-layout {
+    display: block;
+  }
+
+  .tabs-section {
+    width: 100%;
+    padding: 12px;
+    border-right: 0;
+    border-bottom: 1px solid #e1e7ef;
+  }
+
+  .tabs-heading {
+    padding: 0 4px 8px;
+  }
+
+  .request-tabs :deep(.q-tabs__content) {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  .section-tab {
+    min-height: 36px;
+    padding: 0 10px;
+  }
+
   .section-actions {
     flex: 0 0 100%;
     max-width: 100%;
@@ -911,22 +1246,25 @@ onMounted(fetchData)
     justify-content: flex-start;
   }
 
-  .section-action {
-    flex: 1 1 0;
-  }
-
-  .section-action :deep(.q-btn__content) {
-    justify-content: center;
-  }
-
   .changes-table :deep(table) {
-    min-width: 680px;
+    min-width: 760px;
   }
-}
 
-@media (max-width: 1439px) {
-  .section-masonry {
-    grid-template-columns: 1fr;
+  .table-actions {
+    min-width: 150px;
+  }
+
+  .table-value {
+    max-width: 240px;
+  }
+
+  .section-panels {
+    width: 100%;
+  }
+
+  .tab-label {
+    width: auto;
+    max-width: 180px;
   }
 }
 </style>
