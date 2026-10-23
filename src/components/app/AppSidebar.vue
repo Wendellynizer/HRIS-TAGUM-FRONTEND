@@ -8,8 +8,8 @@
         </q-avatar>
 
         <div class="brand-text">
-          <div class="brand-title">HRIS</div>
-          <div class="brand-subtitle">HR Information System</div>
+          <div class="brand-title">Human Resources</div>
+          <div class="brand-subtitle">Information System</div>
         </div>
       </div>
     </div>
@@ -69,12 +69,13 @@
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { storeToRefs } from 'pinia'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 // import { useUserStore } from '@/stores/userStore.js'
 import { useAuthStore } from '@/stores/authStore'
+import { useRequestCountsStore } from '@/stores/requestCountsStore'
 
 // import ProfileDropdownMenu from '@/components/dashboard/ProfileDropdownMenu.vue'
 import AppSidebarLink from './AppSidebarLink.vue'
@@ -91,6 +92,8 @@ const emit = defineEmits(['update:modelValue'])
 
 // const userStore = useUserStore()
 const authStore = useAuthStore()
+const requestCountsStore = useRequestCountsStore()
+const route = useRoute()
 const router = useRouter()
 
 // const { photo, firstname, lastname, fullName, role } = storeToRefs(userStore)
@@ -152,7 +155,7 @@ const allMenuItems = [
       {
         label: 'PDS Update Requests',
         to: '/request-status/pds-requests',
-        module: 'pdsrequests',
+        module: 'employeesPDS',
       },
     ],
   },
@@ -278,19 +281,48 @@ function canAccess(item) {
   return authStore.can(item.module, 'view')
 }
 
+function pendingBadge(item) {
+  if (item.to === '/request-status') return requestCountsStore.servicePending
+  if (item.to === '/request-status/pds-requests') return requestCountsStore.pdsPending
+  return 0
+}
+
 const menuItems = computed(() =>
   allMenuItems
     .map((item) => {
       if (item.children?.length) {
-        return { ...item, children: item.children.filter(canAccess) }
+        const children = item.children
+          .filter(canAccess)
+          .map((child) => ({ ...child, badge: pendingBadge(child) }))
+        const badge = children.reduce((sum, child) => sum + (child.badge || 0), 0)
+        return { ...item, children, badge }
       }
-      return item
+      return { ...item, badge: pendingBadge(item) }
     })
     .filter((item) => {
       if (item.superadminOnly) return isSuperadmin.value
       if (item.children) return item.children.length > 0
       return canAccess(item)
     }),
+)
+
+onMounted(() => {
+  requestCountsStore.fetchCounts()
+})
+
+watch(
+  () => route.path,
+  () => {
+    requestCountsStore.fetchCounts({ force: true })
+  },
+)
+
+watch(
+  () => authStore.isAuthenticated,
+  (authed) => {
+    if (authed) requestCountsStore.fetchCounts({ force: true })
+    else requestCountsStore.reset()
+  },
 )
 
 async function logout() {
