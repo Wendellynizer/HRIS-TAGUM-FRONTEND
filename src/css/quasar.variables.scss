@@ -12,16 +12,16 @@
 // to match your app's branding.
 // Tip: Use the "Theme Builder" on Quasar's documentation website.
 
-$primary: #176b2c;
-$secondary: #2f855a;
-$accent: #68b984;
+$primary: #1976d2;
+$secondary: #1565c0;
+$accent: #42a5f5;
 
 $dark: #1f2933;
 $dark-page: #121212;
 
 $positive: #2e7d32;
 $negative: #c62828;
-$info: #2478a5;
+$info: #0288d1;
 $warning: #c58a24;
 
 // $primary: #1976d2;
@@ -32,3 +32,12 @@ $warning: #c58a24;
 // $negative: #c10015;
 // $info: #31ccec;
 // $warning: #f2c037;
+$font-family-mono: 'JetBrains Mono', monospace;
+$font-family-geist:
+  'Geist',
+  -apple-system,
+  BlinkMacSystemFont,
+  'Segoe UI',
+  Roboto,
+  sans-serif;
+// $typography-font-family: 'Geist', 'Inter', sans-serif;

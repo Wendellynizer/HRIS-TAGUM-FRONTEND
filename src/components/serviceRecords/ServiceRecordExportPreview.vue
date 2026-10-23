@@ -10,16 +10,20 @@
       <q-card-section class="export-modal-header row items-center justify-between">
         <div>
           <div class="text-subtitle1 text-weight-bold">Export Service Record</div>
-          <div class="text-caption text-grey-7">{{ exportRows.length }} records ready for PDF</div>
+          <div class="text-caption text-grey-7">
+            {{ exportRows.length }} records ready for PDF · {{ totalPages }}
+            {{ totalPages === 1 ? 'page' : 'pages' }}
+          </div>
         </div>
         <div class="row items-center q-gutter-sm">
-          <q-btn flat color="grey-8" icon="close" label="Close" @click="closePreview" />
+          <q-btn flat color="grey-8" label="Close" @click="closePreview" />
           <q-btn
             unelevated
             color="primary"
-            icon="print"
-            label="Export PDF"
-            @click="printExportPdf"
+            icon="download"
+            label="Download PDF"
+            :loading="exportingPdf"
+            @click="downloadExportPdf"
           />
         </div>
       </q-card-section>
@@ -27,22 +31,39 @@
       <q-card-section class="export-modal-body row no-wrap q-pa-none">
         <aside class="export-sidebar">
           <div class="settings-title">Settings</div>
-          <q-input v-model="settings.reportDate" outlined dense type="date" label="Report Date" />
-          <q-input v-model="settings.purpose" outlined dense label="Purpose" />
-          <q-input v-model="settings.orNo" outlined dense label="O.R. No." />
-          <q-input v-model="settings.amount" outlined dense label="Amount" />
-          <q-input v-model="settings.certifierName" outlined dense label="Certified By" />
-          <q-input v-model="settings.certifierTitle" outlined dense label="Position" />
-          <q-input v-model="settings.officeName" outlined dense label="Office Header" />
-          <!-- <q-input
-            v-model="settings.note"
+          <q-btn-toggle
+            v-model="settings.salaryBasis"
+            spread
+            dense
+            no-caps
+            toggle-color="primary"
+            color="white"
+            text-color="grey-8"
+            :options="[
+              { label: 'Salary:', disable: true },
+              { label: 'Daily', value: 'day' },
+              { label: 'Monthly', value: 'month' },
+              { label: 'Yearly', value: 'year' },
+            ]"
+          />
+          <q-input v-model="settings.givenName" outlined dense label="Given Name" class="q-mt-sm" />
+          <q-input v-model="settings.middleName" outlined dense label="Middle Name" />
+          <q-input v-model="settings.surname" outlined dense label="Surname" />
+          <q-input
+            v-model="settings.reportDate"
             outlined
             dense
-            type="textarea"
-            autogrow
-            label="Certification Text"
-          /> -->
-
+            type="date"
+            label="Report Date"
+            class="q-mt-sm"
+          />
+          <q-input v-model="settings.orNo" outlined dense label="O.R. No." />
+          <q-input v-model="settings.amount" outlined dense label="Amount" />
+          <q-input v-model="settings.orDate" outlined dense type="date" label="O.R. Date" />
+          <q-input v-model="settings.purpose" outlined dense label="Purpose" class="q-mt-sm" />
+          <q-input v-model="settings.certifierName" outlined dense label="Certified By" />
+          <q-input v-model="settings.certifierTitle" outlined dense label="Position" />
+          <q-input v-model="settings.certifierChrm" outlined dense label="CHRM Position" />
           <div class="settings-title q-mt-md">Visible Rows</div>
           <q-toggle v-model="settings.useFilteredRows" dense label="Use current filters" />
         </aside>
@@ -68,179 +89,182 @@
               @click="previewScale = 1"
             />
           </div>
-          <div
-            class="service-record-preview"
-            :style="{ zoom: previewScale }"
-            @dblclick="previewScale = 1"
-          >
-            <div class="preview-header">
-              <img :src="tagumLogo" alt="City of Tagum Seal" class="preview-seal" />
-              <div class="preview-heading">
-                <div class="small-green">REPUBLIC OF THE PHILIPPINES</div>
-                <div class="small-green">PROVINCE OF DAVAO DEL NORTE</div>
-                <div class="city-title">CITY OF TAGUM</div>
-              </div>
-            </div>
 
-            <div class="office-bar">{{ settings.officeName }}</div>
-            <div class="preview-title">SERVICE RECORD</div>
-            <div class="preview-subtitle">( To be accomplished by employer )</div>
-
-            <div class="bio-grid">
-              <div class="bio-label">NAME</div>
-              <div class="bio-line">{{ exportEmployee.surname }}</div>
-              <div class="bio-line">{{ exportEmployee.givenName }}</div>
-              <div class="bio-line">{{ exportEmployee.middleName }}</div>
-              <div></div>
-              <div class="bio-caption">( Surname )</div>
-              <div class="bio-caption">( Given Name )</div>
-              <div class="bio-caption">( Middle Name )</div>
-            </div>
-            <div class="bio-desc1">*If married woman give also full maiden name</div>
-
-            <div class="bio-birth">
-              <div class="bio-label">BIRTH</div>
-              <div class="bio-line">{{ shortDate(exportEmployee.BirthDate) }}</div>
-              <div class="bio-line">{{ exportEmployee.BirthPlace }}</div>
-              <div></div>
-              <div class="bio-caption">( Date )</div>
-              <div class="bio-caption">( Place )</div>
-            </div>
-            <div class="bio-desc">
-              *Data herein should be checked from birth or baptismal certificate or some other
-              reliable documents
-            </div>
-
-            <p class="cert-text">{{ settings.note }}</p>
-
-            <div class="record-content">
-              <div class="table-wrap">
-                <table class="export-table">
-                  <colgroup>
-                    <col class="col-from" />
-                    <col class="col-to" />
-                    <col class="col-designation" />
-                    <col class="col-status" />
-                    <col class="col-salary" />
-                    <col class="col-station" />
-                    <col class="col-branch" />
-                    <col class="col-divpay" />
-                    <col class="col-wopay" />
-                    <col class="col-sepdate" />
-                    <col class="col-sepcause" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th colspan="2">SERVICE<br /><span>Inclusive Dates</span></th>
-                      <th colspan="3">RECORD OF APPOINTMENT</th>
-                      <th colspan="3">OFFICE/ENTITY/DIVISION</th>
-                      <th>LV/ABS</th>
-                      <th colspan="2">SEPARATION</th>
-                    </tr>
-                    <tr>
-                      <th>From</th>
-                      <th>To</th>
-                      <th>Designation</th>
-                      <th>Status</th>
-                      <th>Salary</th>
-                      <th>Station/Place</th>
-                      <th>Branch</th>
-                      <th>Div/Pay</th>
-                      <th>W/o Pay</th>
-                      <th>Date</th>
-                      <th>Cause</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr
-                      v-for="(row, idx) in paddedRows"
-                      :key="row.__filler ? `filler-${idx}` : getServiceRowKey(row)"
-                      :class="{ 'filler-row': row.__filler }"
-                    >
-                      <td>
-                        {{
-                          row.__filler
-                            ? ''
-                            : shortDate(serviceValue(row, ['from_date', 'FromDate']))
-                        }}
-                      </td>
-                      <td>
-                        {{
-                          row.__filler ? '' : shortDate(serviceValue(row, ['to_date', 'ToDate']))
-                        }}
-                      </td>
-                      <td>
-                        {{
-                          cellValue(row, ['designation', 'Designation', 'desig_code', 'DesigCode'])
-                        }}
-                      </td>
-                      <td>
-                        {{ cellValue(row, ['status', 'Status', 'stat_code', 'StatCode']) }}
-                      </td>
-                      <td>
-                        {{
-                          row.__filler
-                            ? ''
-                            : moneyLabel(
-                                serviceValue(row, ['annual_rate', 'rate_year', 'RateYear']),
-                              )
-                        }}
-                      </td>
-                      <td>
-                        {{ cellValue(row, ['office', 'Office', 'off_code', 'OffCode']) }}
-                      </td>
-                      <td>
-                        {{ cellValue(row, ['branch', 'Branch', 'bran_code', 'BranCode']) }}
-                      </td>
-                      <td>{{ cellValue(row, ['division', 'divisions', 'Divisions']) }}</td>
-                      <td>
-                        {{
-                          cellValue(row, ['lv_remarks', 'LVRemarks'], row.__filler ? '' : 'NONE')
-                        }}
-                      </td>
-                      <td>
-                        {{
-                          row.__filler ? '' : shortDate(serviceValue(row, ['sep_date', 'SepData']))
-                        }}
-                      </td>
-                      <td>{{ cellValue(row, ['sep_cause', 'SepCause']) }}</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-
-              <div class="circular-note">
-                Issued in compliance with Executive Order No. 54 dated August 10, 1954, and in
-                accordance with Circular No. 58, dated August 10, 1954 of the System.
-              </div>
-
-              <div class="preview-footer">
-                <div class="footer-left">
-                  <div>
-                    O.R. No. <strong>{{ settings.orNo }}</strong>
-                  </div>
-                  <div>
-                    Amount: <strong>{{ settings.amount }}</strong>
-                  </div>
-                  <div>
-                    Date: <strong>{{ longDate(settings.reportDate) }}</strong>
-                  </div>
-                </div>
-                <div class="certified-heading">CERTIFIED CORRECT</div>
-                <div class="certifier-block">
-                  <strong>{{ settings.certifierName }}</strong>
-                  <span>{{ settings.certifierTitle }}</span>
-                </div>
-                <div class="purpose-row">
-                  <div>PURPOSE:</div>
-                  <span>
-                    <strong>{{ settings.purpose }}</strong>
-                    <em>{{ longDate(settings.reportDate) }}</em>
-                  </span>
+          <!-- All pages live inside one zoomed stack so zoom/pinch affects every page equally -->
+          <div class="pages-stack" :style="{ zoom: previewScale }" @dblclick="previewScale = 1">
+            <div
+              v-for="(pageRows, pageIdx) in pages"
+              :key="`page-${pageIdx}`"
+              class="service-record-preview"
+            >
+              <div class="preview-header">
+                <img :src="tagumLogo" alt="City of Tagum Seal" class="preview-seal" />
+                <div class="preview-heading">
+                  <div class="small-green">REPUBLIC OF THE PHILIPPINES</div>
+                  <div class="small-green">PROVINCE OF DAVAO DEL NORTE</div>
+                  <div class="city-title">CITY OF TAGUM</div>
                 </div>
               </div>
 
-              <div class="page-number">Page {{ pageNumber }} of {{ totalPages }}</div>
+              <div class="office-bar">CITY HUMAN RESOURCE MANAGEMENT OFFICE</div>
+              <div class="preview-title">SERVICE RECORD</div>
+              <div class="preview-subtitle">( To be accomplished by employer )</div>
+
+              <div class="bio-grid">
+                <div class="bio-label text-[11px]">NAME</div>
+                <div class="bio-line">{{ settings.surname }}</div>
+                <div class="bio-line">{{ settings.givenName }}</div>
+                <div class="bio-line">{{ settings.middleName }}</div>
+                <div></div>
+                <div class="bio-caption">( Surname )</div>
+                <div class="bio-caption">( Given Name )</div>
+                <div class="bio-caption">( Middle Name )</div>
+              </div>
+              <div class="bio-desc1">*If married woman give also full maiden name</div>
+
+              <div class="bio-birth">
+                <div class="bio-label text-[11px]">BIRTH</div>
+                <div class="bio-line">{{ exportEmployee.birthdate }}</div>
+                <div class="bio-line">{{ exportEmployee.birthplace }}</div>
+                <div></div>
+                <div class="bio-caption">( Date )</div>
+                <div class="bio-caption">( Place )</div>
+              </div>
+              <div class="bio-desc">
+                *Data herein should be checked from birth or baptismal certificate or some other
+                reliable documents
+              </div>
+
+              <p class="cert-text">{{ settings.note }}</p>
+
+              <div class="record-content">
+                <div class="table-wrap">
+                  <table class="export-table">
+                    <colgroup>
+                      <col class="col-from" />
+                      <col class="col-to" />
+                      <col class="col-designation" />
+                      <col class="col-status" />
+                      <col class="col-salary" />
+                      <col class="col-station" />
+                      <col class="col-branch" />
+                      <col class="col-wopay" />
+                      <col class="col-sepdate" />
+                      <col class="col-sepcause" />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th colspan="2">SERVICE<br /><span>Inclusive Dates</span></th>
+                        <th colspan="3">RECORD OF APPOINTMENT</th>
+                        <th colspan="2">OFFICE/ENTITY/DIVISION</th>
+                        <th>LV/ABS</th>
+                        <th colspan="2">SEPARATION</th>
+                      </tr>
+                      <tr>
+                        <th>From</th>
+                        <th>To</th>
+                        <th>Designation</th>
+                        <th>Status</th>
+                        <th>{{ salaryColumnLabel }}</th>
+                        <th>Station/Place</th>
+                        <th>Branch</th>
+                        <th>W/o Pay</th>
+                        <th>Date</th>
+                        <th>Cause</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr
+                        v-for="(row, idx) in pageRows"
+                        :key="row.__filler ? `filler-${pageIdx}-${idx}` : getServiceRowKey(row)"
+                        :class="{ 'filler-row': row.__filler }"
+                      >
+                        <td>
+                          {{
+                            row.__filler
+                              ? ''
+                              : shortDate(serviceValue(row, ['from_date', 'FromDate']))
+                          }}
+                        </td>
+                        <td>
+                          {{
+                            row.__filler ? '' : shortDate(serviceValue(row, ['to_date', 'ToDate']))
+                          }}
+                        </td>
+                        <td>
+                          {{
+                            cellValue(row, [
+                              'designation',
+                              'Designation',
+                              'desig_code',
+                              'DesigCode',
+                            ])
+                          }}
+                        </td>
+                        <td>
+                          {{ cellValue(row, ['status', 'Status', 'stat_code', 'StatCode']) }}
+                        </td>
+                        <td class="text-right text-weight-bold">
+                          {{ rowSalary(row) }}
+                        </td>
+                        <td>
+                          {{ cellValue(row, ['office', 'Office', 'off_code', 'OffCode']) }}
+                        </td>
+                        <td>
+                          {{ cellValue(row, ['branch', 'Branch', 'bran_code', 'BranCode']) }}
+                        </td>
+                        <td>
+                          {{
+                            cellValue(row, ['lv_remarks', 'LVRemarks'], row.__filler ? '' : 'NONE')
+                          }}
+                        </td>
+                        <td>
+                          {{
+                            row.__filler
+                              ? ''
+                              : shortDate(serviceValue(row, ['sep_date', 'SepDate']))
+                          }}
+                        </td>
+                        <td>{{ cellValue(row, ['sep_cause', 'SepCause']) }}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div class="circular-note">
+                  Issued in compliance with Executive Order No. 54 dated August 10, 1954, and in
+                  accordance with Circular No. 58, dated August 10, 1954 of the System.
+                </div>
+
+                <div class="preview-footer">
+                  <div class="footer-left">
+                    <div>
+                      O.R. No. <strong>{{ settings.orNo }}</strong>
+                    </div>
+                    <div>
+                      Amount: <strong>{{ settings.amount }}</strong>
+                    </div>
+                    <div>
+                      Date: <strong>{{ longDate(settings.orDate) }}</strong>
+                    </div>
+                  </div>
+                  <div class="certified-heading">CERTIFIED CORRECT</div>
+                  <div class="certifier-block">
+                    <strong>{{ settings.certifierName }}</strong>
+                    <span>{{ settings.certifierTitle }}</span>
+                    <span>{{ settings.certifierChrm }}</span>
+                  </div>
+                  <div class="purpose-row">
+                    <div>PURPOSE:</div>
+                    <span>
+                      <strong>{{ settings.purpose }}</strong>
+                      <em>{{ longDate(settings.reportDate) }}</em>
+                    </span>
+                  </div>
+                </div>
+
+                <div class="page-number">Page {{ pageIdx + 1 }} of {{ totalPages }}</div>
+              </div>
             </div>
           </div>
         </main>
@@ -282,6 +306,7 @@ const settings = reactive(createDefaultSettings())
 
 const previewWrapRef = ref(null)
 const previewScale = ref(1)
+const exportingPdf = ref(false)
 const MIN_SCALE = 0.5
 const MAX_SCALE = 2.5
 
@@ -289,12 +314,6 @@ function clampScale(value) {
   return Math.min(MAX_SCALE, Math.max(MIN_SCALE, value))
 }
 
-// Bound directly via @wheel on the wrapper in the template (not imperative
-// addEventListener). Doing it imperatively required waiting on nextTick for
-// Quasar's teleported dialog content to mount, and if that watcher ever
-// fired before the ref was ready, the listeners silently never attached —
-// with no error, no zoom. Template binding attaches exactly when the
-// element exists, every time, with no race.
 function handleWheelZoom(e) {
   if (!e.ctrlKey) return // trackpad pinch and ctrl+scroll both set ctrlKey; plain scroll passes through untouched
   e.preventDefault()
@@ -324,10 +343,6 @@ function handleTouchMove(e) {
   }
 }
 
-// Button fallback: some browsers/trackpads (notably Safari, which fires
-// gesturestart/gesturechange instead of ctrlKey-flagged wheel events on
-// pinch) never trigger handleWheelZoom at all. These buttons work
-// everywhere regardless of input device or browser quirks.
 const ZOOM_STEP = 0.1
 function zoomIn() {
   previewScale.value = clampScale(previewScale.value + ZOOM_STEP)
@@ -339,7 +354,12 @@ function zoomOut() {
 watch(
   () => props.modelValue,
   (isOpen) => {
-    if (isOpen) previewScale.value = 1
+    if (isOpen) {
+      previewScale.value = 1
+      settings.givenName = props.employee?.Firstname || props.employee?.firstname || ''
+      settings.middleName = props.employee?.Middlename || props.employee?.middlename || ''
+      settings.surname = props.employee?.Surname || props.employee?.surname || ''
+    }
   },
 )
 
@@ -348,43 +368,54 @@ const exportEmployee = computed(() => ({
   surname: props.employee?.Surname || props.employee?.surname || '',
   givenName: props.employee?.Firstname || props.employee?.firstname || '',
   middleName: props.employee?.Middlename || props.employee?.middlename || '',
-  BirthDate:
-    props.employee?.BirthDate || props.employee?.birthDate || props.employee?.birthdate || '',
-  BirthPlace:
-    props.employee?.BirthPlace || props.employee?.birthPlace || props.employee?.birth_place || '',
+  birthdate: longDate(
+    props.employee?.birthdate || props.employee?.BirthDate || props.employee?.birthDate || '',
+  ),
+  birthplace:
+    props.employee?.birth_place || props.employee?.BirthPlace || props.employee?.birthPlace || '',
 }))
 
-// --- Fixed printed-line layout -------------------------------------------
-// The form has a fixed number of ruled lines. Real records are packed at
-// the top; any remaining lines render as blank filler rows so the table
-// always looks fully laid out, whether there are 2 records or 20.
-// If real data ever exceeds this count, extra real rows are simply added
-// (no filler), and the table grows naturally past MIN_TABLE_ROWS.
-const MIN_TABLE_ROWS = 16
+// repeats the exact same header/note/footer/page-number layout.
+const ROWS_PER_PAGE = 21
 
-const paddedRows = computed(() => {
+// Splits the export rows into fixed-size pages.
+const pages = computed(() => {
   const rows = exportRows.value
-  if (rows.length >= MIN_TABLE_ROWS) return rows
-  const fillerCount = MIN_TABLE_ROWS - rows.length
-  const fillers = Array.from({ length: fillerCount }, () => ({ __filler: true }))
-  return [...rows, ...fillers]
+  const chunks = []
+
+  if (rows.length === 0) {
+    chunks.push([])
+  } else {
+    for (let i = 0; i < rows.length; i += ROWS_PER_PAGE) {
+      chunks.push(rows.slice(i, i + ROWS_PER_PAGE))
+    }
+  }
+
+  return chunks.map((chunk) => {
+    const fillerCount = ROWS_PER_PAGE - chunk.length
+    const fillers = Array.from({ length: fillerCount }, () => ({ __filler: true }))
+    return [...chunk, ...fillers]
+  })
 })
 
-// The current service-record layout is a single fixed A4 page.
-// Keep these values in one place so both preview and PDF show the same page label.
-const pageNumber = 1
-const totalPages = 1
+const totalPages = computed(() => pages.value.length)
+
 function createDefaultSettings() {
   return {
+    givenName: props.employee?.Firstname || props.employee?.firstname || '',
+    middleName: props.employee?.Middlename || props.employee?.middlename || '',
+    surname: props.employee?.Surname || props.employee?.surname || '',
     reportDate: new Date().toISOString().split('T')[0],
     purpose: 'RECORDS UPDATE',
     orNo: '',
     amount: '0.00',
+    orDate: new Date().toISOString().split('T')[0],
     certifierName: 'JANYLENE A. PALERMO, MM',
-    certifierTitle: 'Chief or Head of Office / Acting HRM Officer',
-    officeName: 'CITY HUMAN RESOURCE MANAGEMENT OFFICE',
+    certifierTitle: 'Chief or Head of Office',
+    certifierChrm: 'City Human Resource Management Officer',
     note: 'This is to certify that employee name herein above actually rendered services in this office as shown by the service record below, each line of which is supported by appointment and other papers actually issued by this office and approved by the authorities concerned:',
     useFilteredRows: true,
+    salaryBasis: 'year', // 'day' | 'month' | 'year'P
   }
 }
 
@@ -392,9 +423,25 @@ function closePreview() {
   emit('update:modelValue', false)
 }
 
-async function printExportPdf() {
-  const source = document.querySelector('.service-record-preview')
-  if (!source) {
+const SALARY_FIELD_MAP = {
+  day: ['daily_rate', 'rate_day', 'daily', 'rateDay', 'RateDay'],
+  month: ['monthly_rate', 'rate_mon', 'rate_month', 'monthly', 'salary', 'RateMon'],
+  year: ['annual_rate', 'rate_year', 'rate_annual', 'annual', 'RateYear'],
+}
+
+const salaryColumnLabel = computed(() => {
+  return { day: 'Salary/Day', month: 'Salary/Month', year: 'Salary/Year' }[settings.salaryBasis]
+})
+
+function rowSalary(row) {
+  if (row?.__filler) return ''
+  const fields = SALARY_FIELD_MAP[settings.salaryBasis] || SALARY_FIELD_MAP.year
+  return moneyLabel(serviceValue(row, fields))
+}
+
+async function downloadExportPdf() {
+  const sources = document.querySelectorAll('.pages-stack .service-record-preview')
+  if (!sources.length) {
     $q.notify({
       type: 'negative',
       icon: 'error',
@@ -406,55 +453,12 @@ async function printExportPdf() {
   }
 
   try {
+    exportingPdf.value = true
     $q.loading.show({
-      message: 'Generating Service Record PDF...',
+      message: `Generating Service Record PDF (${sources.length} page${
+        sources.length > 1 ? 's' : ''
+      })...`,
     })
-
-    // Clone the actual preview so the exported PDF uses the exact same
-    // structure, spacing, margins, typography, table widths and dimensions.
-    const clone = source.cloneNode(true)
-
-    // The preview is fixed to A4 portrait CSS dimensions.
-    clone.style.width = '794px'
-    clone.style.height = '1123px'
-    clone.style.minHeight = '1123px'
-    clone.style.margin = '0'
-    clone.style.padding = '35px 40px 22px'
-    clone.style.zoom = '1'
-    clone.style.boxShadow = 'none'
-    clone.style.position = 'absolute'
-    clone.style.left = '-100000px'
-    clone.style.top = '0'
-    clone.style.transform = 'none'
-    clone.style.overflow = 'hidden'
-
-    document.body.appendChild(clone)
-
-    // Wait for the cloned logo/images to finish loading before rendering.
-    const images = Array.from(clone.querySelectorAll('img'))
-    await Promise.all(
-      images.map((img) =>
-        img.complete
-          ? Promise.resolve()
-          : new Promise((resolve) => {
-              img.onload = resolve
-              img.onerror = resolve
-            }),
-      ),
-    )
-
-    const canvas = await html2canvas(clone, {
-      scale: 2,
-      useCORS: true,
-      backgroundColor: '#ffffff',
-      width: 794,
-      height: 1123,
-      windowWidth: 794,
-      windowHeight: 1123,
-      logging: false,
-    })
-
-    document.body.removeChild(clone)
 
     const pdf = new jsPDF({
       orientation: 'portrait',
@@ -462,9 +466,64 @@ async function printExportPdf() {
       format: 'a4',
     })
 
-    const imageData = canvas.toDataURL('image/png', 1.0)
+    // Render every page in the stack (same structure/spacing/margins as the
+    // live preview) and add each as its own page in the PDF, in order.
+    for (let i = 0; i < sources.length; i++) {
+      const source = sources[i]
+      const clone = source.cloneNode(true)
 
-    pdf.addImage(imageData, 'PNG', 0, 0, 210, 297, undefined, 'FAST')
+      // The preview is fixed to A4 portrait CSS dimensions.
+      clone.style.width = '794px'
+      clone.style.height = '1123px'
+      clone.style.minHeight = '1123px'
+      clone.style.margin = '0'
+      clone.style.padding = '35px 40px 22px'
+      clone.style.zoom = '1'
+      clone.style.boxShadow = 'none'
+      clone.style.position = 'absolute'
+      clone.style.left = '-100000px'
+      clone.style.top = '0'
+      clone.style.transform = 'none'
+      clone.style.overflow = 'hidden'
+
+      let canvas
+      try {
+        document.body.appendChild(clone)
+
+        // Wait for the cloned logo/images to finish loading before rendering.
+        const images = Array.from(clone.querySelectorAll('img'))
+        await Promise.all(
+          images.map((img) =>
+            img.complete
+              ? Promise.resolve()
+              : new Promise((resolve) => {
+                  img.onload = resolve
+                  img.onerror = resolve
+                }),
+          ),
+        )
+
+        canvas = await html2canvas(clone, {
+          scale: 2,
+          useCORS: true,
+          backgroundColor: '#ffffff',
+          width: 794,
+          height: 1123,
+          windowWidth: 794,
+          windowHeight: 1123,
+          logging: false,
+        })
+      } finally {
+        clone.remove()
+      }
+
+      const imageData = canvas.toDataURL('image/png', 1.0)
+
+      if (i > 0) {
+        pdf.addPage('a4', 'portrait')
+      }
+      pdf.addImage(imageData, 'PNG', 0, 0, 210, 297, undefined, 'FAST')
+    }
 
     const employeeName = [
       exportEmployee.value.surname,
@@ -477,7 +536,7 @@ async function printExportPdf() {
     const safeFileName =
       employeeName.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '') || 'Service_Record'
 
-    pdf.save(`${safeFileName}_Service_Record.pdf`)
+    downloadPdfBlob(pdf.output('blob'), `${safeFileName}_Service_Record.pdf`)
   } catch (error) {
     console.error('Service Record PDF export failed:', error)
 
@@ -489,8 +548,21 @@ async function printExportPdf() {
       timeout: 3000,
     })
   } finally {
+    exportingPdf.value = false
     $q.loading.hide()
   }
+}
+
+function downloadPdfBlob(blob, fileName) {
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = fileName
+  link.rel = 'noopener'
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 function getServiceRowKey(row) {
@@ -525,8 +597,9 @@ function shortDate(value) {
 
 function longDate(value) {
   if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
+  const [year, month, day] = String(value).split('-').map(Number)
+  if (!year || !month || !day) return ''
+  const date = new Date(year, month - 1, day) // local time, no UTC shift
   return date.toLocaleDateString('en-US', {
     month: 'long',
     day: 'numeric',
@@ -573,7 +646,7 @@ function moneyLabel(value) {
 }
 
 .settings-title {
-  color: #176b2c;
+  color: #1976d2;
   font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
@@ -612,10 +685,20 @@ function moneyLabel(value) {
   color: #37474f;
 }
 
+/* Holds every printed page stacked vertically. Zoom is applied here once
+   so all pages scale together instead of independently. */
+.pages-stack {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 28px;
+}
+
 .service-record-preview {
   width: 794px;
   height: 1123px;
   min-height: 1123px;
+  flex-shrink: 0;
   margin: 0 auto;
   padding: 35px 40px 22px;
   color: #000000;
@@ -697,8 +780,8 @@ function moneyLabel(value) {
   right: 0;
   align-items: end;
   font-weight: 500;
-  margin-left: 50%;
-  font-size: 8px;
+  margin-left: 43%;
+  font-size: 9px;
 }
 
 .bio-desc1 {
@@ -706,8 +789,8 @@ function moneyLabel(value) {
   right: 0;
   align-items: end;
   font-weight: 500;
-  margin-left: 76%;
-  font-size: 8px;
+  margin-left: 73%;
+  font-size: 9px;
 }
 
 .bio-grid {
@@ -730,11 +813,14 @@ function moneyLabel(value) {
   min-height: 15px;
   border-bottom: 1px solid #000000;
   text-align: center;
+  text-transform: uppercase;
+  font-size: 11px;
 }
 
 .bio-caption {
   text-align: center;
   font-weight: 400;
+  font-size: 11px;
 }
 
 .cert-text {
@@ -744,6 +830,7 @@ function moneyLabel(value) {
   font-weight: 700;
   line-height: 1.3;
   text-indent: 40px;
+  font-size: 11px;
 }
 
 .record-content {
@@ -760,16 +847,11 @@ function moneyLabel(value) {
 
 .export-table {
   width: 100%;
-  /* No height: 100% here — that's what stretched a handful of rows to
-     fill the whole page. Rows now use a fixed height (below) and any
-     leftover space is covered by blank filler rows instead. */
+  max-height: 70%;
   border-collapse: collapse;
   table-layout: fixed;
 }
 
-/* Per-column widths so long-text columns (Designation, Station/Place,
-   Cause) get enough room while date/status columns stay compact.
-   These percentages add up to 100%. */
 .col-from {
   width: 6.5%;
 }
@@ -777,28 +859,25 @@ function moneyLabel(value) {
   width: 6.5%;
 }
 .col-designation {
-  width: 12%;
+  width: 25%;
 }
 .col-status {
-  width: 8%;
+  width: 7%;
 }
 .col-salary {
-  width: 9%;
+  width: 10%;
 }
 .col-station {
-  width: 15%;
+  width: 18%;
 }
 .col-branch {
-  width: 9%;
-}
-.col-divpay {
-  width: 8%;
+  width: 12%;
 }
 .col-wopay {
-  width: 7%;
+  width: 10%;
 }
 .col-sepdate {
-  width: 7%;
+  width: 6.5%;
 }
 .col-sepcause {
   width: 12%;
@@ -813,10 +892,10 @@ function moneyLabel(value) {
 }
 
 .export-table td {
-  padding: 0px 1px;
+  padding: -4px 1px;
   text-align: center;
   vertical-align: middle;
-  line-height: 1.25;
+  line-height: 1;
   overflow-wrap: anywhere;
 }
 
@@ -843,12 +922,8 @@ function moneyLabel(value) {
   height: 30px;
 }
 
-/* Fixed row height keeps records compressed at the top instead of
-   stretching to fill the page. Tune together with MIN_TABLE_ROWS in the
-   script so MIN_TABLE_ROWS * this height ~= the table-wrap's available
-   height (~720px after the 30px header). */
 .export-table tbody tr {
-  height: 32px;
+  height: 24px;
 }
 
 .export-table th {
@@ -858,7 +933,7 @@ function moneyLabel(value) {
 
 .export-table th span,
 .export-table td {
-  font-size: 7px;
+  font-size: 8px;
 }
 
 .circular-note {
@@ -866,7 +941,7 @@ function moneyLabel(value) {
   margin-top: 8px;
   text-align: left;
   text-indent: 40px;
-  font-size: 10px;
+  font-size: 11px;
   line-height: 1.25;
   font-weight: 700;
 }

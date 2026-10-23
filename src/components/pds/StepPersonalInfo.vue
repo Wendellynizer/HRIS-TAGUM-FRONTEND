@@ -171,6 +171,7 @@
             <q-input
               v-model="modelValue.tel_no"
               label="Telephone Number"
+              mask="###############"
               outlined
               dense
               :readonly="readonly"
@@ -181,6 +182,7 @@
             <q-input
               v-model="modelValue.personal_addt.mobile_no"
               label="Cellphone Number"
+              mask="###########"
               outlined
               dense
               :readonly="readonly"
@@ -215,6 +217,7 @@
             <q-input
               v-model="modelValue.gsis_no"
               label="GSIS ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -225,6 +228,7 @@
             <q-input
               v-model="modelValue.pagibig_no"
               label="PAGIBIG ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -235,6 +239,7 @@
             <q-input
               v-model="modelValue.phealth_no"
               label="PHILHEALTH ID NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -249,6 +254,7 @@
             <q-input
               v-model="modelValue.sss_no"
               label="SSS NO."
+              mask="####################"
               outlined
               dense
               :readonly="readonly"
@@ -260,6 +266,7 @@
             <q-input
               v-model="modelValue.tin_no"
               label="TIN NO."
+              mask="###-###-###-#####"
               outlined
               dense
               :readonly="readonly"
@@ -379,11 +386,7 @@
               class="pds-field upper-field full-width"
               hide-bottom-space
               @update:model-value="onCustomReligionInput"
-              :rules="
-                selectedReligion === 'OTHER RELIGIOUS AFFILIATIONS'
-                  ? requiredRules
-                  : []
-              "
+              :rules="selectedReligion === 'OTHER RELIGIOUS AFFILIATIONS' ? requiredRules : []"
             />
           </div>
         </div>
@@ -398,15 +401,9 @@
             <q-select
               v-model="modelValue.personal_addt.rregion"
               :options="regions"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.region_name || opt?.name || opt?.region_description || ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) => (typeof opt === 'object' ? opt?.region_name || opt?.name || '' : opt || '')
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rregion)"
               emit-value
               map-options
               label="Region"
@@ -424,23 +421,12 @@
             <q-select
               v-model="modelValue.personal_addt.rprovince"
               :options="residentialProvinces"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.province_name || opt?.name || opt?.province || ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.province_name || opt?.name || opt?.province || ''
-                    : opt || ''
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rprovince)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.rregion == null || modelValue.personal_addt.rregion === ''
-              "
+              :disable="!modelValue.personal_addt.rregion"
               label="Province"
               outlined
               dense
@@ -456,32 +442,12 @@
             <q-select
               v-model="modelValue.personal_addt.rcity"
               :options="residentialCities"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.municipality_name ||
-                      opt?.city_name ||
-                      opt?.name ||
-                      opt?.municipality ||
-                      ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.municipality_name ||
-                      opt?.city_name ||
-                      opt?.name ||
-                      opt?.municipality ||
-                      ''
-                    : opt || ''
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rcity)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.rprovince == null ||
-                modelValue.personal_addt.rprovince === ''
-              "
+              :disable="!modelValue.personal_addt.rprovince"
               label="City/Municipality"
               outlined
               dense
@@ -489,7 +455,7 @@
               :readonly="readonly"
               :rules="requiredRules"
               class="pds-field"
-              @update:model-value="onResidentialCityChange"
+              @update:model-value="onResidentialMunicipalityChange"
             />
           </div>
         </div>
@@ -499,23 +465,12 @@
             <q-select
               v-model="modelValue.personal_addt.rbarangay"
               :options="residentialBarangays"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
-                    : opt || ''
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.rbarangay)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.rcity == null || modelValue.personal_addt.rcity === ''
-              "
+              :disable="!modelValue.personal_addt.rcity"
               label="Barangay"
               outlined
               dense
@@ -575,6 +530,7 @@
 
         <!-- Permanent Address -->
         <q-separator class="q-my-sm" />
+
         <div class="row items-center justify-between">
           <div class="text-subtitle2 text-weight-bold">Permanent Address:</div>
           <q-checkbox
@@ -591,15 +547,9 @@
             <q-select
               v-model="modelValue.personal_addt.pregion"
               :options="regions"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.region_name || opt?.name || opt?.region_description || ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) => (typeof opt === 'object' ? opt?.region_name || opt?.name || '' : opt || '')
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pregion)"
               emit-value
               map-options
               label="Region"
@@ -617,25 +567,12 @@
             <q-select
               v-model="modelValue.personal_addt.pprovince"
               :options="permanentProvinces"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.province_name || opt?.name || opt?.province || ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.province_name || opt?.name || opt?.province || ''
-                    : opt || ''
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pprovince)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.pregion == null ||
-                modelValue.personal_addt.pregion === '' ||
-                sameAsResidential
-              "
+              :disable="!modelValue.personal_addt.pregion || sameAsResidential"
               label="Province"
               outlined
               dense
@@ -650,33 +587,12 @@
             <q-select
               v-model="modelValue.personal_addt.pcity"
               :options="permanentCities"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.municipality_name ||
-                      opt?.city_name ||
-                      opt?.name ||
-                      opt?.municipality ||
-                      ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.municipality_name ||
-                      opt?.city_name ||
-                      opt?.name ||
-                      opt?.municipality ||
-                      ''
-                    : opt || ''
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pcity)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.pprovince == null ||
-                modelValue.personal_addt.pprovince === '' ||
-                sameAsResidential
-              "
+              :disable="!modelValue.personal_addt.pprovince || sameAsResidential"
               label="City/Municipality"
               outlined
               dense
@@ -694,25 +610,12 @@
             <q-select
               v-model="modelValue.personal_addt.pbarangay"
               :options="permanentBarangays"
-              :option-label="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
-                    : opt || ''
-              "
-              :option-value="
-                (opt) =>
-                  typeof opt === 'object'
-                    ? opt?.barangay_name || opt?.name || opt?.barangay || ''
-                    : opt || ''
-              "
+              :option-label="getAddressLabel"
+              :option-value="getAddressLabel"
+              :display-value="getAddressLabel(modelValue.personal_addt.pbarangay)"
               emit-value
               map-options
-              :disable="
-                modelValue.personal_addt.pcity == null ||
-                modelValue.personal_addt.pcity === '' ||
-                sameAsResidential
-              "
+              :disable="!modelValue.personal_addt.pcity || sameAsResidential"
               label="Barangay"
               outlined
               dense
@@ -772,6 +675,7 @@
     </q-card>
   </div>
 </template>
+https://github.com/Wendellynizer/HRIS-TAGUM-FRONTEND/pull/15/conflict?name=src%252Fcomponents%252Fpds%252FStepPersonalInfo.vue&ancestor_oid=4f48ee95ab39a5728f56f168bc24e0a9d7d7c768&base_oid=9c426fab0e9d3443d29c25bf8a62b4db71ae2cc0&head_oid=8eea81fe053df328f1fab9a350107e8e7ce8b9a6
 
 <script setup>
 import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'
@@ -784,9 +688,7 @@ import {
   RELIGION_OPTIONS,
 } from '@/constants/pdsOptions'
 import { useLookupStore } from '@/stores/lookupStore'
-import { ref, computed, watch, onMounted } from 'vue'
-
-const requiredRules = [(val) => !!val || VALIDATION_ERROR_MESSAGE]
+import { ref, computed, watch } from 'vue'
 
 const props = defineProps({
   modelValue: {
@@ -801,12 +703,18 @@ const props = defineProps({
 
 const lookupStore = useLookupStore()
 
-onMounted(async () => {
-  await lookupStore.fetchRegions()
-  if (props.modelValue?.personal_addt) {
-    lookupStore.populateAddress(props.modelValue.personal_addt)
-  }
-})
+const requiredRules = [(val) => !!val || VALIDATION_ERROR_MESSAGE]
+
+const selectedReligion = ref('')
+const customReligion = ref('')
+
+// Same as Residential logic
+const sameAsResidential = ref(false)
+
+function getAddressLabel(val) {
+  if (!val) return undefined
+  return val.region_name || val.province_name || val.municipality_name || val.barangay_name || val
+}
 
 // Address computed option lists from centralized lookup store
 const regions = computed(() => lookupStore.regions)
@@ -820,8 +728,8 @@ const residentialCities = computed(() => {
   const addt = props.modelValue?.personal_addt
   if (!addt?.rprovince) return []
   return (
-    lookupStore.citiesByProvince[`${addt.rregion}:${addt.rprovince}`] ||
-    lookupStore.citiesByProvince[addt.rprovince] ||
+    lookupStore.municipalitiesByProvince[`${addt.rregion}:${addt.rprovince}`] ||
+    lookupStore.municipalitiesByProvince[addt.rprovince] ||
     []
   )
 })
@@ -830,8 +738,8 @@ const residentialBarangays = computed(() => {
   const addt = props.modelValue?.personal_addt
   if (!addt?.rcity) return []
   return (
-    lookupStore.barangaysByCity[`${addt.rprovince}:${addt.rcity}`] ||
-    lookupStore.barangaysByCity[addt.rcity] ||
+    lookupStore.barangaysByMunicipality[`${addt.rprovince}:${addt.rcity}`] ||
+    lookupStore.barangaysByMunicipality[addt.rcity] ||
     []
   )
 })
@@ -845,8 +753,8 @@ const permanentCities = computed(() => {
   const addt = props.modelValue?.personal_addt
   if (!addt?.pprovince) return []
   return (
-    lookupStore.citiesByProvince[`${addt.pregion}:${addt.pprovince}`] ||
-    lookupStore.citiesByProvince[addt.pprovince] ||
+    lookupStore.municipalitiesByProvince[`${addt.pregion}:${addt.pprovince}`] ||
+    lookupStore.municipalitiesByProvince[addt.pprovince] ||
     []
   )
 })
@@ -855,36 +763,55 @@ const permanentBarangays = computed(() => {
   const addt = props.modelValue?.personal_addt
   if (!addt?.pcity) return []
   return (
-    lookupStore.barangaysByCity[`${addt.pprovince}:${addt.pcity}`] ||
-    lookupStore.barangaysByCity[addt.pcity] ||
+    lookupStore.barangaysByMunicipality[`${addt.pprovince}:${addt.pcity}`] ||
+    lookupStore.barangaysByMunicipality[addt.pcity] ||
     []
   )
 })
 
-// Populate address lookups when record is mounted/changed
 watch(
-  () => [
-    props.modelValue?.id,
-    props.modelValue?.personal_addt?.rregion,
-    props.modelValue?.personal_addt?.rprovince,
-    props.modelValue?.personal_addt?.pregion,
-    props.modelValue?.personal_addt?.pprovince,
-  ],
+  () => props.modelValue?.religion,
   () => {
-    if (props.modelValue?.personal_addt) {
-      lookupStore.populateAddress(props.modelValue.personal_addt)
+    syncReligionFromProp()
+  },
+  { immediate: true },
+)
+
+watch(
+  () => props.modelValue?.personal_addt,
+  (newAddt) => {
+    if (sameAsResidential.value && newAddt) {
+      newAddt.pregion = newAddt.rregion || ''
+      newAddt.pprovince = newAddt.rprovince || ''
+      newAddt.pcity = newAddt.rcity || ''
+      newAddt.pbarangay = newAddt.rbarangay || ''
+      newAddt.psubdivision = newAddt.rsubdivision || ''
+      newAddt.pstreet = newAddt.rstreet || ''
+      newAddt.phouse = newAddt.rhouse || ''
+      newAddt.pzip = newAddt.rzip || ''
+    }
+  },
+  { deep: true },
+)
+
+// populating address fields in view/edit
+watch(
+  () => props.modelValue?.control_no,
+  (controlNo) => {
+    if (controlNo) {
+      lookupStore.populateAddressFields(props.modelValue.personal_addt)
     }
   },
   { immediate: true },
 )
 
 function onResidentialRegionChange(region) {
-  const addt = props.modelValue?.personal_addt
-  if (addt) {
-    addt.rprovince = ''
-    addt.rcity = ''
-    addt.rbarangay = ''
-  }
+  const personal_addt = props.modelValue.personal_addt
+
+  personal_addt.rprovince = ''
+  personal_addt.rcity = ''
+  personal_addt.rbarangay = ''
+
   if (region) {
     lookupStore.fetchProvinces(region)
   }
@@ -892,20 +819,20 @@ function onResidentialRegionChange(region) {
 
 function onResidentialProvinceChange(province) {
   const addt = props.modelValue?.personal_addt
-  if (addt) {
-    addt.rcity = ''
-    addt.rbarangay = ''
-  }
+
+  addt.rcity = ''
+  addt.rbarangay = ''
+
   if (province) {
-    lookupStore.fetchCities(province, addt?.rregion)
+    lookupStore.fetchMunicipalities(province, addt?.rregion)
   }
 }
 
-function onResidentialCityChange(city) {
+function onResidentialMunicipalityChange(city) {
   const addt = props.modelValue?.personal_addt
-  if (addt) {
-    addt.rbarangay = ''
-  }
+
+  addt.rbarangay = ''
+
   if (city) {
     lookupStore.fetchBarangays(city, addt?.rprovince)
   }
@@ -913,11 +840,11 @@ function onResidentialCityChange(city) {
 
 function onPermRegionChange(region) {
   const addt = props.modelValue?.personal_addt
-  if (addt) {
-    addt.pprovince = ''
-    addt.pcity = ''
-    addt.pbarangay = ''
-  }
+
+  addt.pprovince = ''
+  addt.pcity = ''
+  addt.pbarangay = ''
+
   if (region) {
     lookupStore.fetchProvinces(region)
   }
@@ -925,28 +852,24 @@ function onPermRegionChange(region) {
 
 function onPermProvinceChange(province) {
   const addt = props.modelValue?.personal_addt
-  if (addt) {
-    addt.pcity = ''
-    addt.pbarangay = ''
-  }
+
+  addt.pcity = ''
+  addt.pbarangay = ''
+
   if (province) {
-    lookupStore.fetchCities(province, addt?.pregion)
+    lookupStore.fetchMunicipalities(province, addt?.pregion)
   }
 }
 
 function onPermCityChange(city) {
   const addt = props.modelValue?.personal_addt
-  if (addt) {
-    addt.pbarangay = ''
-  }
+
+  addt.pbarangay = ''
+
   if (city) {
     lookupStore.fetchBarangays(city, addt?.pprovince)
   }
 }
-
-// Religion logic
-const selectedReligion = ref('')
-const customReligion = ref('')
 
 function syncReligionFromProp() {
   const currentVal = props.modelValue?.religion || ''
@@ -965,14 +888,6 @@ function syncReligionFromProp() {
   }
 }
 
-watch(
-  () => props.modelValue?.religion,
-  () => {
-    syncReligionFromProp()
-  },
-  { immediate: true },
-)
-
 function onReligionSelect(val) {
   if (val !== 'OTHER RELIGIOUS AFFILIATIONS') {
     if (props.modelValue) props.modelValue.religion = val
@@ -990,9 +905,6 @@ function onCustomReligionInput(val) {
   }
 }
 
-// Same as Residential logic
-const sameAsResidential = ref(false)
-
 function copyResidential(val) {
   if (val && props.modelValue?.personal_addt) {
     const addt = props.modelValue.personal_addt
@@ -1006,23 +918,6 @@ function copyResidential(val) {
     addt.pzip = addt.rzip || ''
   }
 }
-
-watch(
-  () => props.modelValue?.personal_addt,
-  (newAddt) => {
-    if (sameAsResidential.value && newAddt) {
-      newAddt.pregion = newAddt.rregion || ''
-      newAddt.pprovince = newAddt.rprovince || ''
-      newAddt.pcity = newAddt.rcity || ''
-      newAddt.pbarangay = newAddt.rbarangay || ''
-      newAddt.psubdivision = newAddt.rsubdivision || ''
-      newAddt.pstreet = newAddt.rstreet || ''
-      newAddt.phouse = newAddt.rhouse || ''
-      newAddt.pzip = newAddt.rzip || ''
-    }
-  },
-  { deep: true },
-)
 </script>
 
 <style scoped>
@@ -1034,4 +929,3 @@ watch(
   background: #f8fafc;
 }
 </style>
-

@@ -1,131 +1,170 @@
 <template>
-  <div class="q-pa-md employee-profile-page">
-    <!-- Header -->
-    <div class="row items-center justify-between q-mb-md">
-      <div>
-        <div class="text-h5 text-weight-bold text-dark">Employee Profiles</div>
-        <div class="text-caption text-grey-7">
-          Manage master employee profile records, services, eligibility, and history
-        </div>
-      </div>
-    </div>
+  <div class="q-pa-md">
+    <PageTitle
+      title="Employee Profiles"
+      subtitle="Manage master employee profile records, services, eligibility, and history"
+    />
 
     <!-- Table Card -->
-    <q-card class="card">
+    <q-card flat bordered class="rounded-borders bg-white pds-card">
       <!-- Search Toolbar -->
-      <q-card-section class="q-pb-none">
+      <q-card-section class="q-pa-md border-bottom">
         <div class="row items-center justify-between q-col-gutter-md">
-          <div class="col-12 col-sm-6 col-md-4">
-            <q-input
-              v-model="searchQuery"
-              outlined
-              dense
-              clearable
-              placeholder="Search Control No. or Name..."
-              class="search-input"
-            >
-              <template #prepend>
-                <q-icon name="search" color="grey-6" />
-              </template>
-            </q-input>
+          <div class="col-12 col-md-10 row q-col-gutter-sm">
+            <div class="col-12 col-sm-4">
+              <q-input
+                v-model="searchQuery"
+                outlined
+                dense
+                clearable
+                hide-bottom-space
+                color="primary"
+                placeholder="Search Control No. or Name..."
+                class="bg-grey-1"
+                debounce="300"
+              >
+                <template #prepend>
+                  <q-icon name="search" color="grey-6" />
+                </template>
+              </q-input>
+            </div>
+
+            <div class="col-12 col-sm-4">
+              <q-select
+                v-model="officeFilter"
+                :options="filteredOfficeOptions"
+                outlined
+                dense
+                clearable
+                use-input
+                hide-bottom-space
+                color="primary"
+                label="Filter by Office"
+                class="bg-grey-1"
+                @filter="filterOffices"
+              />
+            </div>
+
+            <div class="col-12 col-sm-3">
+              <q-select
+                v-model="statusFilter"
+                :options="statusOptions"
+                outlined
+                dense
+                clearable
+                hide-bottom-space
+                color="primary"
+                label="Filter by Status"
+                class="bg-grey-1"
+              />
+            </div>
           </div>
         </div>
       </q-card-section>
 
-      <q-card-section class="q-pt-md">
-        <!-- Data Table -->
-        <q-table
-          flat
-          :rows="records.data || []"
-          :columns="EMPLOYMENT_PROFILE_COLUMNS"
-          row-key="PMID"
-          v-model:pagination="pagination"
-          :loading="loading"
-          @request="onRequest"
-          class="pds-table"
-          no-data-label="No employee profile records found"
-        >
-          <!-- Control No Slot -->
-          <template #body-cell-ControlNo="props">
-            <q-td :props="props">
-              <div class="control-badge">
-                <q-icon name="tag" size="14px" class="q-mr-xs text-primary" />
-                <span class="text-weight-bold text-dark font-mono">{{ props.row.ControlNo }}</span>
-              </div>
-            </q-td>
-          </template>
+      <!-- Data Table -->
+      <q-table
+        flat
+        :rows="records.data || []"
+        :columns="EMPLOYMENT_PROFILE_COLUMNS"
+        row-key="id"
+        v-model:pagination="pagination"
+        :loading="loading"
+        @request="onRequest"
+        class="pds-table"
+        no-data-label="No employee profile records found"
+      >
+        <!-- Control No Slot -->
+        <template #body-cell-control_no="props">
+          <q-td :props="props">
+            <div class="text-weight-medium text-blue-grey-8">{{ props.row.control_no }}</div>
+          </q-td>
+        </template>
 
-          <!-- Name Slot -->
-          <template #body-cell-name="props">
-            <q-td :props="props">
-              <div class="row items-center q-gutter-x-xs no-wrap">
-                <q-avatar
-                  size="34px"
-                  class="employee-avatar q-mr-sm flex items-center justify-center"
-                >
-                  <span>{{ getInitials(props.value) }}</span>
-                </q-avatar>
-                <div>
-                  <div class="text-weight-bold text-dark text-uppercase">{{ props.value }}</div>
+        <!-- Name Slot -->
+        <template #body-cell-name="props">
+          <q-td :props="props">
+            <div class="row items-center q-gutter-x-md no-wrap">
+              <q-avatar
+                size="36px"
+                color="blue-grey-1"
+                text-color="primary"
+                class="text-weight-bold"
+              >
+                <img
+                  v-if="props.row.profile_picture"
+                  :src="props.row.profile_picture"
+                  alt="profile"
+                />
+                <span v-else>{{ getInitials(props.value) }}</span>
+              </q-avatar>
+              <div>
+                <div class="text-weight-semibold text-blue-grey-9 text-uppercase">
+                  {{ props.value }}
+                </div>
+
+                <div v-if="props.row?.services?.designation" class="text-caption text-grey-7">
+                  {{ props.row.services.designation }}
                 </div>
               </div>
-            </q-td>
-          </template>
-
-          <!-- Actions Slot -->
-          <template #body-cell-actions="props">
-            <q-td :props="props" class="actions-cell">
-              <div class="row items-center no-wrap q-gutter-xs justify-center">
-                <q-btn
-                  flat
-                  round
-                  dense
-                  color="primary"
-                  icon="visibility"
-                  @click="openProfileModal(props.row.PMID)"
-                >
-                  <q-tooltip>View Employee Profile</q-tooltip>
-                </q-btn>
-              </div>
-            </q-td>
-          </template>
-
-          <!-- Custom Pagination Slot -->
-          <template #bottom>
-            <div class="row items-center justify-between full-width q-pt-md">
-              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
-                <span class="text-weight-medium">Records per page:</span>
-                <q-select
-                  v-model="pagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
-                  dense
-                  outlined
-                  options-dense
-                  class="rows-per-page-select"
-                  @update:model-value="onRowsPerPageChange"
-                />
-                <span class="q-ml-sm text-grey-7">
-                  {{ records.from || 0 }}-{{ records.to || 0 }} of {{ records.total || 0 }}
-                </span>
-              </div>
-
-              <q-pagination
-                v-model="pagination.page"
-                :max="records.last_page || 1"
-                :max-pages="6"
-                boundary-numbers
-                direction-links
-                color="grey-8"
-                active-color="primary"
-                active-text-color="white"
-                gutter="4px"
-                class="pds-pagination"
-                @update:model-value="fetchRecords"
-              />
             </div>
-          </template>
-        </q-table>
-      </q-card-section>
+          </q-td>
+        </template>
+
+        <!-- Actions Slot -->
+        <template #body-cell-actions="props">
+          <q-td :props="props" class="text-center">
+            <div class="row items-center no-wrap q-gutter-xs justify-center">
+              <q-btn
+                flat
+                round
+                dense
+                color="primary"
+                icon="visibility"
+                @click="openProfileModal(props.row.id)"
+              >
+                <q-tooltip class="text-white">View Employee Profile</q-tooltip>
+              </q-btn>
+            </div>
+          </q-td>
+        </template>
+
+        <!-- Custom Pagination Slot -->
+        <template #bottom>
+          <div class="row items-center justify-between full-width q-py-sm">
+            <div class="row items-center q-gutter-sm text-body2 text-blue-grey-7">
+              <span class="text-weight-medium">Rows:</span>
+              <q-select
+                v-model="pagination.rowsPerPage"
+                :options="PAGINATION_ROWS_PER_PAG_OPTION"
+                dense
+                outlined
+                options-dense
+                color="primary"
+                class="rows-select"
+                @update:model-value="onRowsPerPageChange"
+              />
+              <span class="q-ml-sm">
+                {{ records.from || 0 }}-{{ records.to || 0 }} of {{ records.total || 0 }}
+              </span>
+            </div>
+
+            <q-pagination
+              v-model="pagination.page"
+              :max="records.last_page || 1"
+              :max-pages="6"
+              boundary-numbers
+              direction-links
+              flat
+              color="blue-grey-6"
+              active-color="primary"
+              active-design="unelevated"
+              class="pds-pagination"
+              @update:model-value="fetchRecords"
+            />
+          </div>
+        </template>
+      </q-table>
     </q-card>
 
     <!-- Employee Profile Modal -->
@@ -134,128 +173,117 @@
 </template>
 
 <script setup>
-import { ref } from 'vue'
+import { ref, watch, computed, onMounted } from 'vue'
 import employeeProfileService from '@/services/employeeProfileService'
 import EmployeeProfileModal from '@/components/employee/EmployeeProfileModal.vue'
 import { EMPLOYMENT_PROFILE_COLUMNS } from '@/constants/columns/empProfileColumns'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
+import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
+import { getInitials } from '@/utils/stringUtils'
+import { useLookupStore } from '@/stores/lookupStore'
+import PageTitle from '@/components/common/PageTitle.vue'
+
+const lookupStore = useLookupStore()
+
+const statusFilter = ref(null)
+const officeFilter = ref(null)
+
+const statusOptions = computed(() =>
+  lookupStore.employmentStatus.map((s) =>
+    typeof s === 'string' ? s : s.name || s.status_name || s.description || s.id,
+  ),
+)
+
+const officeOptions = computed(() =>
+  lookupStore.offices.map((o) =>
+    typeof o === 'string' ? o : o.office_name || o.name || o.description || o.id,
+  ),
+)
+
+const filteredOfficeOptions = ref([])
+
+function filterOffices(val, update) {
+  if (val === '') {
+    update(() => {
+      filteredOfficeOptions.value = officeOptions.value
+    })
+    return
+  }
+  update(() => {
+    const needle = val.toLowerCase()
+    filteredOfficeOptions.value = officeOptions.value.filter(
+      (v) => String(v).toLowerCase().indexOf(needle) > -1,
+    )
+  })
+}
 
 const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
-  usePaginatedTable(employeeProfileService.list)
+  usePaginatedTable(employeeProfileService.list, {
+    initialPagination: {
+      sortBy: 'name',
+      descending: false,
+      rowsPerPage: 5,
+    },
+    transformParams: (params) => ({
+      ...params,
+      status: statusFilter.value || undefined,
+      office: officeFilter.value || undefined,
+    }),
+  })
+
+watch(statusFilter, () => {
+  fetchRecords()
+})
+
+watch(officeFilter, () => {
+  fetchRecords()
+})
 
 const profileModalOpen = ref(false)
 const selectedProfileId = ref(null)
 
-function getInitials(name) {
-  if (!name) return ''
-  const parts = name.split(',')[0].trim().split(' ')
-  if (parts.length === 1) return parts[0].substring(0, 2).toUpperCase()
-  return (parts[0][0] + parts[1][0]).toUpperCase()
-}
-
-function openProfileModal(pmid) {
-  selectedProfileId.value = pmid
+function openProfileModal(profileId) {
+  selectedProfileId.value = profileId
   profileModalOpen.value = true
 }
+
+onMounted(async () => {
+  await Promise.all([lookupStore.fetchEmploymentStatus(), lookupStore.fetchOffices()])
+})
 </script>
 
 <style scoped>
-.employee-profile-page {
-  min-height: 100%;
+.border-bottom {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-.search-input :deep(.q-field__control) {
-  /* border-radius: 8px; */
+.pds-card {
+  border-color: rgba(0, 0, 0, 0.08);
 }
 
-.rows-per-page-select {
-  width: 80px;
-}
-
-.rows-per-page-select :deep(.q-field__control) {
-  min-height: 36px;
-  height: 36px;
-  border-radius: 4px;
-  background: #f8fafc;
-  padding: 0 4px 0 10px;
-}
-
-.rows-per-page-select :deep(.q-field__marginal) {
-  height: 36px;
-}
-
-.rows-per-page-select :deep(.q-field__native) {
-  min-height: 36px;
-  font-weight: 600;
-  color: #334155;
-  padding: 0;
-}
-
-:deep(.pds-pagination .q-btn) {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  border-radius: 4px !important;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-  transition: all 0.2s ease;
-}
-
-:deep(.pds-pagination .q-btn:hover) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-:deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1b8a3e) !important;
-  color: #ffffff !important;
-  border-color: var(--q-primary, #1b8a3e) !important;
-  box-shadow: 0 2px 4px rgba(27, 138, 62, 0.25);
-}
-
-.control-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 8px;
+.rows-select :deep(.q-field__control) {
   border-radius: 6px;
-  background: #f0fdf4;
-  border: 1px solid #dcfce7;
+  min-height: 36px;
+  height: 36px;
 }
 
-.font-mono {
-  font-family: monospace;
-}
-
-.employee-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
-  font-weight: 700;
-  font-size: 13px;
-  border: 1px solid #d5ead9;
-}
-
-.actions-cell {
-  white-space: nowrap;
-}
-
-:deep(.pds-table .q-table__top) {
-  padding: 12px 16px;
+.rows-select :deep(.q-field__marginal) {
+  height: 36px;
 }
 
 :deep(.pds-table thead tr th) {
-  font-weight: 700;
-  color: #4b5563;
+  font-weight: 500;
+  color: #64748b;
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  background: #f9fafb;
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-:deep(.pds-table tbody tr:hover) {
-  background: #f4fbf6 !important;
+:deep(.pds-table tbody td) {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+:deep(.pds-pagination .q-btn) {
+  border-radius: 6px;
 }
 </style>

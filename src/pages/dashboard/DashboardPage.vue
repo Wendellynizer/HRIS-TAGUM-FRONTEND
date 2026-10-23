@@ -1,325 +1,531 @@
 <template>
-  <div class="dashboard-page">
-    <!-- Header -->
-    <div class="dashboard-header">
-      <div>
-        <div class="greeting">Hello there, {{ firstname }}</div>
-        <div class="greeting-sub">Here's your workforce overview</div>
+  <div class="q-pa-md dashboard-page">
+    <div class="dashboard-hero">
+      <div class="hero-copy">
+        <h1>Hello, {{ firstname || 'Guest User' }}</h1>
+        <p>Here's your workforce overview for today.</p>
       </div>
 
-      <div class="header-date">
-        <q-icon name="calendar_today" size="18px" class="q-mr-xs" />
-        {{ formattedToday }}
+      <div class="hero-meta">
+        <div class="hero-date">
+          <q-icon name="calendar_today" size="18px" />
+          {{ formattedToday }}
+        </div>
       </div>
     </div>
 
-    <!-- KPI Cards -->
     <div class="kpi-grid">
-      <div v-for="item in employeeTypes" :key="item.label">
-        <KPICard :item="item" />
-      </div>
+      <KPICard
+        v-for="item in kpiCards"
+        :key="item.label"
+        :item="item"
+        @select="openEmployeeProfiles"
+      />
     </div>
 
-    <!-- Workforce Overview (Expands to fill) -->
-    <div class="workforce-row">
-      <div class="workforce-main">
-        <q-card class="card full-height">
-          <q-card-section>
-            <div class="row items-center justify-between">
-              <div>
-                <div class="text-h6 text-weight-bold">Workforce Demographics</div>
-                <div class="text-caption text-grey-6">Employee distribution by age bracket</div>
-              </div>
-
-              <q-input
-                v-model="selectedDate"
-                outlined
-                dense
-                label="As of date"
-                readonly
-                style="min-width: 180px"
-              >
-                <template #append>
-                  <q-icon name="event" class="cursor-pointer">
-                    <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                      <q-date v-model="selectedDate" mask="YYYY-MM-DD" today-btn>
-                        <div class="row items-center justify-end">
-                          <q-btn v-close-popup label="Close" color="primary" flat />
-                        </div>
-                      </q-date>
-                    </q-popup-proxy>
-                  </q-icon>
-                </template>
-              </q-input>
+    <div class="monitoring-row">
+      <q-card class="card workforce-card shadow-2">
+        <q-card-section>
+          <div class="row items-center justify-between q-col-gutter-md">
+            <div>
+              <div class="text-h6 text-weight-bold">Workforce Demographics</div>
+              <div class="text-caption text-grey-6">Age distribution and announcements</div>
             </div>
-          </q-card-section>
 
-          <q-separator />
+            <q-input
+              v-model="selectedDate"
+              outlined
+              dense
+              label="As of date"
+              readonly
+              style="min-width: 180px"
+            >
+              <template #append>
+                <q-icon name="event" class="cursor-pointer">
+                  <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                    <q-date v-model="selectedDate" mask="YYYY-MM-DD" today-btn>
+                      <div class="row items-center justify-end">
+                        <q-btn v-close-popup label="Close" color="primary" flat />
+                      </div>
+                    </q-date>
+                  </q-popup-proxy>
+                </q-icon>
+              </template>
+            </q-input>
+          </div>
+        </q-card-section>
 
-          <q-card-section class="col" style="flex: 1">
-            <div class="row q-col-gutter-lg" style="height: 100%">
-              <!-- Demographic Stats -->
-              <div class="col-12 col-md-5">
-                <div v-for="item in ageBrackets" :key="item.label" class="age-row">
-                  <div class="row justify-between">
-                    <span>{{ item.label }}</span>
-                    <span class="text-weight-bold">{{ item.value }}</span>
-                  </div>
+        <q-separator />
 
-                  <q-linear-progress
-                    :value="item.value / totalEmployees"
-                    rounded
-                    size="7px"
-                    class="q-mt-xs"
+        <q-card-section class="relative-position">
+          <q-inner-loading :showing="loading" color="primary" />
+
+          <div class="q-pa-md">
+            <div class="col-12 col-md-7">
+              <div v-for="item in ageBrackets" :key="item.label" class="age-row">
+                <div class="row justify-between">
+                  <span>{{ item.label }}</span>
+                  <span class="text-weight-bold">{{ item.value }}</span>
+                </div>
+
+                <q-linear-progress
+                  :value="progressValue(item.value)"
+                  rounded
+                  size="7px"
+                  class="q-mt-xs"
+                />
+              </div>
+            </div>
+          </div>
+        </q-card-section>
+      </q-card>
+      <div class="col-12 col-md-5">
+        <div class="announcement-panel">
+          <div class="row items-center q-gutter-sm q-mb-sm">
+            <q-avatar size="34px" class="section-icon info">
+              <q-icon name="campaign" size="18px" />
+            </q-avatar>
+            <div class="text-subtitle1 text-weight-bold">Announcements</div>
+          </div>
+
+          <q-separator class="q-mb-md" />
+
+          <div v-if="announcements.length" class="announcement-display">
+            <div class="announcement-media">
+              <div
+                v-if="currentAnnouncement?.image || currentAnnouncement?.documentUrl"
+                class="announcement-asset"
+              >
+                <img
+                  v-if="currentAnnouncement.image"
+                  :src="currentAnnouncement.image"
+                  alt="Announcement media"
+                />
+                <div v-else class="announcement-document-card">
+                  <q-icon name="description" size="32px" />
+                  <span>{{ currentAnnouncement.documentLabel || 'Announcement document' }}</span>
+                  <q-btn
+                    v-if="currentAnnouncement.documentUrl"
+                    dense
+                    flat
+                    color="primary"
+                    icon="open_in_new"
+                    label="Open file"
+                    :href="currentAnnouncement.documentUrl"
+                    target="_blank"
                   />
                 </div>
-
-                <q-separator class="q-my-md" />
-
-                <div class="row q-col-gutter-sm">
-                  <div class="col-6">
-                    <div class="gender-card male">
-                      <div class="text-caption">Male</div>
-                      <div class="text-h5 text-weight-bold">264</div>
-                    </div>
-                  </div>
-
-                  <div class="col-6">
-                    <div class="gender-card female">
-                      <div class="text-caption">Female</div>
-                      <div class="text-h5 text-weight-bold">301</div>
-                    </div>
-                  </div>
-                </div>
               </div>
 
-              <!-- Chart Placeholder -->
-              <div class="col-12 col-md-7" style="display: flex">
-                <div class="chart-placeholder">
-                  <q-icon name="insert_chart" size="48px" color="grey-5" />
-
-                  <div class="text-h6 text-grey-7 q-mt-sm">Chart here</div>
-
-                  <div class="text-caption text-grey-5">
-                    Age and gender distribution visualization
-                  </div>
-                </div>
-              </div>
-            </div>
-          </q-card-section>
-        </q-card>
-      </div>
-
-      <!-- Total Employees -->
-      <div class="workforce-side">
-        <q-card class="card total-card full-height">
-          <q-card-section class="column full-height">
-            <div class="text-subtitle1" style="opacity: 0.85">Total Active Employees</div>
-
-            <div class="total-number q-mt-md">565</div>
-
-            <div style="opacity: 0.65">As of August 10, 2026</div>
-
-            <q-separator style="background: rgba(255, 255, 255, 0.2)" class="q-my-lg" />
-
-            <div class="row q-col-gutter-md">
-              <div class="col-6">
-                <div class="metric-box">
-                  <q-icon name="male" size="22px" class="q-mb-xs" style="opacity: 0.7" />
-                  <div class="text-caption" style="opacity: 0.7">Male</div>
-                  <div class="text-h5 text-weight-bold">264</div>
-                </div>
-              </div>
-
-              <div class="col-6">
-                <div class="metric-box">
-                  <q-icon name="female" size="22px" class="q-mb-xs" style="opacity: 0.7" />
-                  <div class="text-caption" style="opacity: 0.7">Female</div>
-                  <div class="text-h5 text-weight-bold">301</div>
-                </div>
+              <div v-else class="announcement-default-illustration">
+                <q-icon name="campaign" size="38px" />
+                <div class="text-caption text-grey-6">Latest announcement</div>
               </div>
             </div>
 
-            <q-space />
+            <div class="announcement-copy">
+              <div class="row items-start justify-between q-gutter-sm">
+                <div class="text-subtitle2 text-weight-bold text-uppercase">
+                  {{ currentAnnouncement.title }}
+                </div>
+                <div class="text-caption text-grey-6">{{ currentAnnouncement.date }}</div>
+              </div>
+              <div
+                v-if="currentAnnouncement.content"
+                class="text-body2 text-grey-7 q-mt-sm text-capitalize"
+              >
+                {{ currentAnnouncement.content }}
+              </div>
+            </div>
 
-            <div class="ratio-bar q-mt-lg">
-              <div class="ratio-segment male-segment" :style="{ width: '46.7%' }"></div>
-              <div class="ratio-segment female-segment" :style="{ width: '53.3%' }"></div>
+            <div
+              v-if="announcements.length > 1"
+              class="announcement-controls row items-center justify-center q-mt-none"
+            >
+              <div class="row items-center q-gutter-xs">
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="chevron_left"
+                  color="grey-7"
+                  @click="showPreviousAnnouncement"
+                />
+                <div class="row items-center q-gutter-xs">
+                  <q-btn
+                    v-for="(announcement, index) in announcements"
+                    :key="`${announcement.id}-dot`"
+                    round
+                    dense
+                    :size="currentAnnouncementIndex === index ? 'sm' : 'xs'"
+                    :color="currentAnnouncementIndex === index ? 'primary' : 'grey-5'"
+                    class="announcement-dot"
+                    @click="goToAnnouncement(index)"
+                  />
+                </div>
+                <q-btn
+                  flat
+                  round
+                  dense
+                  icon="chevron_right"
+                  color="grey-7"
+                  @click="showNextAnnouncement"
+                />
+              </div>
             </div>
-            <div class="row justify-between q-mt-xs" style="opacity: 0.6">
-              <span class="text-caption">46.7% Male</span>
-              <span class="text-caption">53.3% Female</span>
+          </div>
+
+          <div v-else class="announcement-display">
+            <div class="announcement-media">
+              <div class="announcement-default-illustration">
+                <q-icon name="campaign" size="38px" />
+                <div class="text-caption text-grey-6">No announcements available</div>
+              </div>
             </div>
-          </q-card-section>
-        </q-card>
+
+            <div class="announcement-copy">
+              <div class="row items-start justify-between q-gutter-sm">
+                <div class="text-subtitle2 text-weight-bold">No announcements available</div>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Employee Monitoring (Expands to fill) -->
-    <div class="monitoring-row">
-      <div class="monitoring-half">
-        <q-card class="card full-height">
-          <q-card-section>
-            <div class="row items-center q-gutter-sm">
-              <q-avatar size="36px" class="section-icon warning">
-                <q-icon name="hourglass_bottom" size="20px" />
-              </q-avatar>
-              <div>
-                <div class="text-h6 text-weight-bold">Approaching Retirement</div>
-                <div class="text-caption text-grey-6">
-                  Employees turning 65 within the next 6 months
-                </div>
-              </div>
-            </div>
-          </q-card-section>
-
-          <q-table
-            flat
-            :rows="retirementSoon"
-            :columns="retirementColumns"
-            row-key="name"
-            hide-pagination
-            class="monitoring-table"
-          />
-        </q-card>
-      </div>
-
-      <div class="monitoring-half">
-        <q-card class="card full-height">
-          <q-card-section>
-            <div class="row items-center q-gutter-sm">
-              <q-avatar size="36px" class="section-icon danger">
-                <q-icon name="elderly" size="20px" />
-              </q-avatar>
-              <div>
-                <div class="text-h6 text-weight-bold">Employees 65+</div>
-                <div class="text-caption text-grey-6">Employees currently aged 65 and above</div>
-              </div>
-            </div>
-          </q-card-section>
-
-          <q-table
-            flat
-            :rows="seniorEmployees"
-            :columns="seniorColumns"
-            row-key="name"
-            hide-pagination
-            class="monitoring-table"
-          />
-        </q-card>
-      </div>
-    </div>
-
-    <!-- Contract Monitoring -->
     <div class="contract-row">
-      <div class="contract-main">
-        <q-card class="card full-height">
-          <q-card-section>
-            <div class="row items-center justify-between">
-              <div class="row items-center q-gutter-sm">
-                <q-avatar size="36px" class="section-icon primary">
-                  <q-icon name="assignment" size="20px" />
+      <q-card class="card summary-card">
+        <section class="summary-panel contract-monitoring-panel">
+          <q-card-section class="summary-heading">
+            <q-avatar size="40px" class="section-icon primary">
+              <q-icon name="assignment" size="21px" />
+            </q-avatar>
+            <div class="col">
+              <div class="text-h6 text-weight-bold">Contract Monitoring</div>
+              <div class="text-caption text-grey-6">
+                Ending within 2 months from {{ displaySelectedDate }}
+              </div>
+            </div>
+            <q-badge rounded color="primary" class="summary-total">
+              {{ contractsEndingSoon.length }} total
+            </q-badge>
+          </q-card-section>
+
+          <q-card-section class="summary-content">
+            <div class="contract-summary-grid">
+              <div v-for="item in contractSummary" :key="item.label" class="contract-summary">
+                <q-avatar size="42px" :class="['contract-icon', item.tone]">
+                  <q-icon :name="item.icon" size="22px" />
                 </q-avatar>
                 <div>
-                  <div class="text-h6 text-weight-bold">Contract Monitoring</div>
-                  <div class="text-caption text-grey-6">
-                    Contract status and upcoming expirations
-                  </div>
+                  <div class="text-caption text-grey-6">{{ item.label }}</div>
+                  <div class="text-h5 text-weight-bold">{{ item.value }}</div>
                 </div>
               </div>
+            </div>
+          </q-card-section>
+        </section>
 
-              <q-select
-                v-model="selectedMonth"
-                :options="months"
-                dense
-                outlined
-                style="min-width: 130px"
+        <q-separator vertical class="summary-separator" />
+
+        <section class="summary-panel gender-panel">
+          <q-card-section class="summary-heading">
+            <q-avatar size="40px" class="section-icon info">
+              <q-icon name="wc" size="21px" />
+            </q-avatar>
+            <div class="col">
+              <div class="text-h6 text-weight-bold">Gender</div>
+              <div class="text-caption text-grey-6">Workforce distribution</div>
+            </div>
+            <q-badge rounded color="grey-7" class="summary-total">
+              {{ totalEmployees }} total
+            </q-badge>
+          </q-card-section>
+
+          <q-card-section class="summary-content gender-summary">
+            <div v-for="item in genderSummary" :key="item.label" class="gender-summary-row">
+              <div class="row items-center justify-between">
+                <div class="row items-center q-gutter-sm">
+                  <span :class="['gender-marker', item.tone]" />
+                  <span class="text-body2 text-weight-medium">{{ item.label }}</span>
+                </div>
+                <div class="text-body2 text-weight-bold">
+                  {{ item.value }}
+                  <span class="text-caption text-grey-6">({{ item.percent }}%)</span>
+                </div>
+              </div>
+              <q-linear-progress
+                :value="item.percent / 100"
+                rounded
+                size="7px"
+                :color="item.color"
+                track-color="grey-3"
+                class="q-mt-sm"
               />
             </div>
           </q-card-section>
+        </section>
+      </q-card>
 
-          <q-card-section>
-            <div class="row q-col-gutter-md">
-              <div class="col-12 col-sm-6">
-                <div class="contract-summary">
-                  <q-avatar size="42px" class="contract-icon incoming">
-                    <q-icon name="event_busy" size="22px" />
-                  </q-avatar>
-
-                  <div>
-                    <div class="text-caption text-grey-6">Incoming 65</div>
-                    <div class="text-h5 text-weight-bold">0</div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="col-12 col-sm-6">
-                <div class="contract-summary">
-                  <q-avatar size="42px" class="contract-icon senior">
-                    <q-icon name="elderly" size="22px" />
-                  </q-avatar>
-
-                  <div>
-                    <div class="text-caption text-grey-6">65 and Above</div>
-                    <div class="text-h5 text-weight-bold">14</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </q-card-section>
-        </q-card>
-      </div>
-
-      <div class="contract-side">
-        <q-card class="card full-height">
-          <q-card-section>
-            <div class="row items-center q-gutter-sm">
-              <q-avatar size="36px" class="section-icon accent">
-                <q-icon name="timer" size="20px" />
-              </q-avatar>
-              <div>
+      <q-card class="card">
+        <q-card-section>
+          <div class="row items-center q-gutter-sm">
+            <q-avatar size="36px" class="section-icon accent">
+              <q-icon name="timer" size="20px" />
+            </q-avatar>
+            <div class="col">
+              <div class="row items-center justify-between">
                 <div class="text-h6 text-weight-bold">Contracts Ending Soon</div>
-                <div class="text-caption text-grey-6">Within the next 2 months</div>
+                <q-chip dense color="primary" text-color="white" size="sm">
+                  {{ contractsEndingSoon.length }}
+                </q-chip>
+              </div>
+              <div class="text-caption text-grey-6">Casual & Job Order ending within 2 months</div>
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-table
+          flat
+          :rows="contractsEndingSoon"
+          :columns="contractColumns"
+          row-key="id"
+          :rows-per-page-options="[5]"
+          class="monitoring-table"
+          no-data-label="No contracts ending soon"
+        />
+      </q-card>
+    </div>
+
+    <div class="monitoring-row">
+      <q-card class="card monitoring-card shadow-1">
+        <q-card-section>
+          <div class="row items-center q-gutter-sm">
+            <q-avatar size="36px" class="section-icon warning">
+              <q-icon name="hourglass_bottom" size="20px" />
+            </q-avatar>
+            <div class="col">
+              <div class="row items-center justify-between">
+                <div class="text-h6 text-weight-bold">Approaching Retirement</div>
+                <q-chip dense color="warning" text-color="white" size="sm">
+                  {{ retirementSoon.length }}
+                </q-chip>
+              </div>
+              <div class="text-caption text-grey-6">
+                {{ retirementSoon.length }} turning 65 within 6 months
               </div>
             </div>
-          </q-card-section>
+          </div>
+        </q-card-section>
 
-          <q-card-section>
-            <div class="row q-col-gutter-md">
-              <div class="col-6">
-                <div class="contract-count">
-                  <q-icon name="schedule" size="24px" color="warning" class="q-mb-sm" />
-                  <div class="text-caption text-grey-6">Casual</div>
-                  <div class="text-h4 text-weight-bold">0</div>
-                </div>
+        <q-table
+          flat
+          :rows="retirementSoon"
+          :columns="retirementColumns"
+          row-key="id"
+          :rows-per-page-options="[5]"
+          class="monitoring-table"
+          no-data-label="No employees approaching retirement"
+        />
+      </q-card>
+
+      <q-card class="card monitoring-card">
+        <q-card-section>
+          <div class="row items-center q-gutter-sm">
+            <q-avatar size="36px" class="section-icon danger">
+              <q-icon name="elderly" size="20px" />
+            </q-avatar>
+            <div class="col">
+              <div class="row items-center justify-between">
+                <div class="text-h6 text-weight-bold">Employees 65+</div>
+                <q-chip dense color="red" text-color="white" size="sm">
+                  {{ seniorEmployees.length }}
+                </q-chip>
               </div>
-
-              <div class="col-6">
-                <div class="contract-count">
-                  <q-icon name="assignment_ind" size="24px" color="info" class="q-mb-sm" />
-                  <div class="text-caption text-grey-6">JO Program</div>
-                  <div class="text-h4 text-weight-bold">0</div>
-                </div>
+              <div class="text-caption text-grey-6">
+                {{ seniorEmployees.length }} currently aged 65 and above
               </div>
             </div>
-          </q-card-section>
-        </q-card>
-      </div>
+          </div>
+        </q-card-section>
+
+        <q-table
+          flat
+          :rows="seniorEmployees"
+          :columns="seniorColumns"
+          row-key="id"
+          :rows-per-page-options="[5]"
+          class="monitoring-table"
+          no-data-label="No employees aged 65 and above"
+        />
+      </q-card>
     </div>
   </div>
 </template>
 
-<script setup lang="ts">
-import { ref, computed } from 'vue'
+<script setup>
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { storeToRefs } from 'pinia'
+import { useRouter } from 'vue-router'
 import KPICard from '@/components/dashboard/KPICard.vue'
+import announcementService from '@/services/announcementService'
+import employeeProfileService from '@/services/employeeProfileService'
 import { useUserStore } from '@/stores/userStore.js'
 
-const { firstname } = useUserStore()
+const router = useRouter()
+const userStore = useUserStore()
+const { firstname } = storeToRefs(userStore)
 
-const totalEmployees = 565
+const employees = ref([])
+const loading = ref(false)
+const selectedDate = ref(new Date().toISOString().slice(0, 10))
+const currentAnnouncementIndex = ref(0)
+let announcementRotationTimer = null
+const announcements = ref([])
 
-const selectedDate = ref('2026-08-10')
-const selectedMonth = ref('August')
+const currentAnnouncement = computed(
+  () => announcements.value[currentAnnouncementIndex.value] || announcements.value[0] || null,
+)
+
+function formattedTodayDisplay() {
+  return new Date().toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
+
+function buildAttachmentUrl(path) {
+  if (!path) return ''
+  if (/^https?:\/\//i.test(path)) return path
+
+  const baseUrl = import.meta.env.APP_BASE_URL || ''
+  const normalizedPath = String(path).replace(/^\/+/, '')
+  if (!baseUrl) return `/${normalizedPath}`
+
+  return `${baseUrl.replace(/\/+$/, '')}/storage/${normalizedPath}`
+}
+
+function isImageAttachment(path) {
+  return /\.(apng|avif|gif|jpe?g|png|svg|webp)$/i.test(String(path || '').split('?')[0])
+}
+
+function normalizeAnnouncement(item) {
+  const text = item.Announcement ?? item.announcement ?? ''
+  const attachment = item.img || item.attachment || item.document || ''
+  const attachmentUrl = buildAttachmentUrl(attachment)
+  const firstLine = String(text)
+    .split('\n')
+    .find((line) => line.trim())
+    ?.trim()
+
+  return {
+    id: item.ID ?? item.id ?? text,
+    title: firstLine || 'Announcement',
+    date: item.created_at ? formatDate(parseDate(item.created_at)) : formattedTodayDisplay(),
+    content: text,
+    image: isImageAttachment(attachment) ? attachmentUrl : '',
+    documentUrl: !isImageAttachment(attachment) ? attachmentUrl : '',
+    documentLabel: attachment ? String(attachment).split('/').pop() : '',
+  }
+}
+
+async function fetchAnnouncements() {
+  try {
+    const response = await announcementService.list()
+    const payload = response?.data
+    const rows = Array.isArray(payload) ? payload : (payload?.data ?? [])
+    announcements.value = rows.map(normalizeAnnouncement)
+  } catch (error) {
+    console.error('Failed to load announcements:', error)
+    announcements.value = []
+  }
+}
+
+function showNextAnnouncement() {
+  if (!announcements.value.length) return
+  currentAnnouncementIndex.value = (currentAnnouncementIndex.value + 1) % announcements.value.length
+}
+
+function showPreviousAnnouncement() {
+  if (!announcements.value.length) return
+  currentAnnouncementIndex.value =
+    (currentAnnouncementIndex.value - 1 + announcements.value.length) % announcements.value.length
+}
+
+function goToAnnouncement(index) {
+  if (index < 0 || index >= announcements.value.length) return
+  currentAnnouncementIndex.value = index
+}
+
+function startAnnouncementRotation() {
+  if (announcements.value.length <= 1) {
+    if (announcementRotationTimer) {
+      clearInterval(announcementRotationTimer)
+      announcementRotationTimer = null
+    }
+    return
+  }
+
+  if (announcementRotationTimer) clearInterval(announcementRotationTimer)
+
+  announcementRotationTimer = setInterval(() => {
+    showNextAnnouncement()
+  }, 5000)
+}
+
+watch(
+  () => announcements.value.length,
+  (length) => {
+    if (length <= 0) {
+      currentAnnouncementIndex.value = 0
+      return
+    }
+
+    if (currentAnnouncementIndex.value >= length) {
+      currentAnnouncementIndex.value = 0
+    }
+
+    startAnnouncementRotation()
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  startAnnouncementRotation()
+  fetchAnnouncements()
+})
+
+onBeforeUnmount(() => {
+  if (announcementRotationTimer) {
+    clearInterval(announcementRotationTimer)
+    announcementRotationTimer = null
+  }
+})
+
+const statusOrder = [
+  'PERMANENT',
+  'REGULAR',
+  'CASUAL',
+  'CONTRACTUAL',
+  'JOB ORDER',
+  'HONORARIUM',
+  'CO-TERMINOUS',
+  'ELECTIVE',
+  'APPOINTED',
+]
+
+const statusIcons = {
+  PERMANENT: 'badge',
+  REGULAR: 'verified_user',
+  CASUAL: 'schedule',
+  CONTRACTUAL: 'description',
+  'JOB ORDER': 'assignment_ind',
+  HONORARIUM: 'payments',
+  'CO-TERMINOUS': 'handshake',
+  ELECTIVE: 'how_to_reg',
+  APPOINTED: 'person_add',
+}
 
 const formattedToday = computed(() => {
   const now = new Date()
@@ -331,101 +537,349 @@ const formattedToday = computed(() => {
   })
 })
 
-// const periods = ['2026', '2025', '2024']
-const months = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
+const asOfDate = computed(() => parseDate(selectedDate.value) || new Date())
+const displaySelectedDate = computed(() => formatDate(asOfDate.value))
 
-const employeeTypes = [
-  { label: 'Elective', value: 14, icon: 'how_to_reg' },
-  { label: 'Appointed', value: 0, icon: 'person_add' },
-  { label: 'Co-terminous', value: 70, icon: 'handshake' },
-  { label: 'Permanent', value: 479, icon: 'badge' },
-  { label: 'Casual', value: 1, icon: 'schedule' },
-  { label: 'Job Order', value: 1, icon: 'assignment_ind' },
-  { label: 'Honorarium', value: 1, icon: 'assignment_ind' },
-]
+const normalizedEmployees = computed(() =>
+  employees.value.map((employee, index) => normalizeEmployee(employee, index)),
+)
 
-const ageBrackets = [
-  { label: '18 - Below', value: 0 },
-  { label: '18 - 30', value: 52 },
-  { label: '31 - 40', value: 141 },
-  { label: '41 - 50', value: 169 },
-  { label: '51 - 60', value: 159 },
-  { label: '61 - 64', value: 26 },
-  { label: '65 - 68', value: 14 },
-  { label: '69+', value: 4 },
-]
+const totalEmployees = computed(() => normalizedEmployees.value.length)
 
-const retirementSoon = [
-  {
-    name: 'GANTUANGCO, MA. SU...',
-    birthdate: '11/3/1961',
-    status: 'REGULAR',
-  },
-  {
-    name: 'PERON, WILSON BOTER',
-    birthdate: '12/13/1961',
-    status: 'REGULAR',
-  },
-]
+const genderSummary = computed(() => {
+  const counts = normalizedEmployees.value.reduce(
+    (result, employee) => {
+      if (employee.sex === 'MALE') result.male += 1
+      else if (employee.sex === 'FEMALE') result.female += 1
+      else result.unspecified += 1
+      return result
+    },
+    { male: 0, female: 0, unspecified: 0 },
+  )
+
+  return [
+    { label: 'Male', value: counts.male, tone: 'male', color: 'blue-6' },
+    { label: 'Female', value: counts.female, tone: 'female', color: 'pink-6' },
+    { label: 'Unspecified', value: counts.unspecified, tone: 'unspecified', color: 'blue-grey-5' },
+  ].map((item) => ({
+    ...item,
+    percent: totalEmployees.value ? Math.round((item.value / totalEmployees.value) * 1000) / 10 : 0,
+  }))
+})
+
+const statusCounts = computed(() => {
+  const counts = new Map()
+
+  normalizedEmployees.value.forEach((employee) => {
+    const status = employee.status || 'UNSPECIFIED'
+    counts.set(status, (counts.get(status) || 0) + 1)
+  })
+
+  return counts
+})
+
+const kpiCards = computed(() => {
+  const statusCards = [...statusCounts.value.entries()]
+    .sort(([left], [right]) => statusRank(left) - statusRank(right) || left.localeCompare(right))
+    .map(([status, value]) => ({
+      label: titleCase(status),
+      value,
+      icon: statusIcons[status] || 'groups',
+      caption: 'Filter employee profiles',
+      status,
+    }))
+
+  return [
+    {
+      label: 'Total Active',
+      value: totalEmployees.value,
+      icon: 'groups',
+      caption: 'View all profiles',
+      status: null,
+    },
+    ...statusCards,
+  ]
+})
+
+const ageBrackets = computed(() => {
+  const brackets = [
+    { label: '18 - Below', min: 0, max: 17, value: 0 },
+    { label: '18 - 30', min: 18, max: 30, value: 0 },
+    { label: '31 - 40', min: 31, max: 40, value: 0 },
+    { label: '41 - 50', min: 41, max: 50, value: 0 },
+    { label: '51 - 60', min: 51, max: 60, value: 0 },
+    { label: '61 - 64', min: 61, max: 64, value: 0 },
+    { label: '65 - 68', min: 65, max: 68, value: 0 },
+    { label: '69+', min: 69, max: Infinity, value: 0 },
+  ]
+
+  normalizedEmployees.value.forEach((employee) => {
+    if (employee.age === null) return
+    const bracket = brackets.find((item) => employee.age >= item.min && employee.age <= item.max)
+    if (bracket) bracket.value += 1
+  })
+
+  return brackets
+})
+
+const retirementSoon = computed(() => {
+  const sixMonthsFromNow = addMonths(asOfDate.value, 6)
+
+  return normalizedEmployees.value
+    .filter((employee) => {
+      if (!employee.birthdate || employee.age === null || employee.age >= 65) return false
+      const retirementDate = addYears(employee.birthdate, 65)
+      return retirementDate >= asOfDate.value && retirementDate <= sixMonthsFromNow
+    })
+    .map((employee) => ({
+      ...employee,
+      birthdateDisplay: formatDate(employee.birthdate),
+      retirementDateDisplay: formatDate(addYears(employee.birthdate, 65)),
+    }))
+    .sort((left, right) => addYears(left.birthdate, 65) - addYears(right.birthdate, 65))
+})
+
+const seniorEmployees = computed(() =>
+  normalizedEmployees.value
+    .filter((employee) => employee.age !== null && employee.age >= 65)
+    .sort((left, right) => right.age - left.age || left.name.localeCompare(right.name)),
+)
+
+const contractsEndingSoon = computed(() => {
+  const twoMonthsFromNow = addMonths(asOfDate.value, 2)
+
+  return normalizedEmployees.value
+    .filter((employee) => {
+      if (!employee.contractEnd) return false
+      return employee.contractEnd >= asOfDate.value && employee.contractEnd <= twoMonthsFromNow
+    })
+    .map((employee) => ({
+      ...employee,
+      contractEndDisplay: formatDate(employee.contractEnd),
+    }))
+    .sort((left, right) => left.contractEnd - right.contractEnd)
+})
+
+const contractSummary = computed(() => {
+  const counts = {
+    casual: contractsEndingSoon.value.filter((e) => e.status.includes('CASUAL')).length,
+    jobOrder: contractsEndingSoon.value.filter((e) => e.status.includes('JOB ORDER')).length,
+  }
+  return [
+    {
+      label: 'Casual',
+      value: counts.casual,
+      icon: 'schedule',
+      tone: 'casual',
+    },
+    {
+      label: 'Job Order',
+      value: counts.jobOrder,
+      icon: 'assignment_ind',
+      tone: 'job-order',
+    },
+  ]
+})
 
 const retirementColumns = [
-  {
-    name: 'name',
-    label: 'Employee Name',
-    field: 'name',
-    // align: 'left' as const,
-  },
+  { name: 'name', label: 'Employee Name', field: 'name', align: 'left', sortable: true },
   {
     name: 'birthdate',
     label: 'Birthdate',
-    field: 'birthdate',
-    // align: 'left' as const,
+    field: 'birthdateDisplay',
+    align: 'left',
+    sortable: true,
   },
   {
-    name: 'status',
-    label: 'Status',
-    field: 'status',
-    // align: 'left' as const,
+    name: 'retirement',
+    label: 'Turns 65',
+    field: 'retirementDateDisplay',
+    align: 'left',
+    sortable: true,
   },
-]
-
-const seniorEmployees = [
-  { name: 'DE GUZM...', age: 73 },
-  { name: 'TULEN, MI...', age: 72 },
-  { name: 'CARIAGA,...', age: 70 },
-  { name: 'UY, REY T...', age: 70 },
-  { name: 'DEL ROSA...', age: 68 },
-  { name: 'PETALLAN...', age: 68 },
-  { name: 'BOLIPATA,...', age: 67 },
+  { name: 'status', label: 'Status', field: 'displayStatus', align: 'left', sortable: true },
 ]
 
 const seniorColumns = [
-  {
-    name: 'name',
-    label: 'Employee',
-    field: 'name',
-    // align: 'left' as const,
-  },
-  {
-    name: 'age',
-    label: 'Age',
-    field: 'age',
-    // align: 'right' as const,
-  },
+  { name: 'name', label: 'Employee', field: 'name', align: 'left', sortable: true },
+  { name: 'age', label: 'Age', field: 'age', align: 'right', sortable: true },
+  { name: 'status', label: 'Status', field: 'displayStatus', align: 'left', sortable: true },
 ]
+
+const contractColumns = [
+  { name: 'name', label: 'Employee', field: 'name', align: 'left', sortable: true },
+  { name: 'status', label: 'Status', field: 'displayStatus', align: 'left', sortable: true },
+  { name: 'end', label: 'End Date', field: 'contractEndDisplay', align: 'left', sortable: true },
+]
+
+function normalizeEmployee(employee, index) {
+  const service = primaryService(employee)
+  const birthdate = parseDate(
+    valueFor(employee, ['birthdate', 'birth_date', 'BirthDate']) ||
+      valueFor(employee?.personal_info, ['birthdate', 'birth_date', 'BirthDate']),
+  )
+  const rawStatus =
+    displayValue(
+      valueFor(service, ['status', 'employment_status', 'appointment_status', 'Status']),
+    ) || displayValue(valueFor(employee, ['appointment_status', 'employment_status', 'status']))
+  const status = normalizeText(rawStatus)
+
+  return {
+    id: employee.id ?? employee.pmid ?? employee.control_no ?? index,
+    name: employee.fullname || formatName(employee),
+    status: status || 'UNSPECIFIED',
+    displayStatus: titleCase(status || 'UNSPECIFIED'),
+    sex: normalizeText(
+      valueFor(employee, ['sex', 'gender', 'Sex']) || valueFor(employee?.personal_addt, ['gender']),
+    ),
+    birthdate,
+    age: birthdate ? calculateAge(birthdate, asOfDate.value) : null,
+    contractEnd: parseDate(valueFor(service, ['to_date', 'ToDate', 'end_date', 'contract_end'])),
+  }
+}
+
+function primaryService(employee) {
+  const service =
+    employee?.services ??
+    employee?.service ??
+    employee?.current_service ??
+    employee?.latest_service ??
+    employee?.Services
+
+  if (!Array.isArray(service)) return service || {}
+
+  return [...service].sort((left, right) => {
+    const leftCurrent = !valueFor(left, ['to_date', 'ToDate'])
+    const rightCurrent = !valueFor(right, ['to_date', 'ToDate'])
+    if (leftCurrent !== rightCurrent) return leftCurrent ? -1 : 1
+
+    const leftDate = parseDate(valueFor(left, ['to_date', 'ToDate', 'from_date', 'FromDate']))
+    const rightDate = parseDate(valueFor(right, ['to_date', 'ToDate', 'from_date', 'FromDate']))
+    return (rightDate?.getTime() || 0) - (leftDate?.getTime() || 0)
+  })[0]
+}
+
+function valueFor(source, keys) {
+  if (!source) return null
+
+  for (const key of keys) {
+    const value = source[key]
+    if (value !== null && value !== undefined && value !== '') return value
+  }
+
+  return null
+}
+
+function displayValue(value) {
+  if (!value || typeof value !== 'object') return value
+  return value.description ?? value.name ?? value.status_name ?? value.code ?? null
+}
+
+function formatName(employee) {
+  const firstMiddle = [employee.firstname, employee.middlename].filter(Boolean).join(' ')
+  return [employee.surname, firstMiddle].filter(Boolean).join(', ').toUpperCase()
+}
+
+function normalizeText(value) {
+  return String(displayValue(value) || '')
+    .trim()
+    .toUpperCase()
+}
+
+function titleCase(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}
+
+function statusRank(status) {
+  const index = statusOrder.indexOf(status)
+  return index === -1 ? statusOrder.length : index
+}
+
+function parseDate(value) {
+  if (!value) return null
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+function formatDate(value) {
+  if (!value) return '-'
+  return value.toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  })
+}
+
+function calculateAge(birthdate, referenceDate) {
+  let age = referenceDate.getFullYear() - birthdate.getFullYear()
+  const monthDiff = referenceDate.getMonth() - birthdate.getMonth()
+  if (monthDiff < 0 || (monthDiff === 0 && referenceDate.getDate() < birthdate.getDate())) age -= 1
+  return age
+}
+
+function addYears(dateValue, years) {
+  const date = new Date(dateValue)
+  date.setFullYear(date.getFullYear() + years)
+  return date
+}
+
+function addMonths(dateValue, months) {
+  const date = new Date(dateValue)
+  date.setMonth(date.getMonth() + months)
+  return date
+}
+
+// function percent(value, total) {
+//   if (!total) return 0
+//   return Math.round((value / total) * 1000) / 10
+// }
+
+function progressValue(value) {
+  if (!totalEmployees.value) return 0
+  return value / totalEmployees.value
+}
+
+function openEmployeeProfiles(item = {}) {
+  router.push({
+    path: '/employee-profiles',
+    query: item.status ? { status: item.status } : {},
+  })
+}
+
+async function fetchEmployees() {
+  loading.value = true
+  try {
+    const perPage = 100
+    let page = 1
+    let lastPage = 1
+    const rows = []
+
+    do {
+      const response = await employeeProfileService.list({
+        page,
+        perPage,
+        per_page: perPage,
+        sortBy: 'name',
+        sortByDirection: 'asc',
+      })
+      const data = response?.data || {}
+      rows.push(...(Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : []))
+      lastPage = Number(data.last_page || data.meta?.last_page || 1)
+      page += 1
+    } while (page <= lastPage && page <= 50)
+
+    employees.value = rows
+  } catch (error) {
+    console.error('Failed to load dashboard employees:', error)
+    employees.value = []
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(fetchEmployees)
 </script>
 
 <style scoped>
@@ -436,87 +890,351 @@ const seniorColumns = [
   gap: 20px;
 }
 
-/* Header */
-.dashboard-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.greeting {
-  font-size: 1.5rem;
-  font-weight: 700;
-  color: #1f2933;
-}
-
-.greeting-sub {
-  font-size: 0.875rem;
-  color: #7b8794;
-  margin-top: 2px;
-}
-
-.header-date {
-  display: flex;
-  align-items: center;
-  color: #7b8794;
-  font-size: 0.875rem;
-  background: #fff;
-  padding: 8px 16px;
+.dashboard-hero {
+  display: grid;
+  min-height: 80px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  overflow: hidden;
+  border: 1px solid rgba(112, 177, 246, 0.24);
   border-radius: 8px;
-  border: 1px solid #e5e7eb;
+  padding: 18px 28px;
+  background: linear-gradient(135deg, #eaf6ff 0%, #cbe5ff 45%, #82bdff 100%);
+  box-shadow: 0 20px 46px rgba(35, 113, 207, 0.13);
 }
 
-/* KPI Grid */
+.hero-copy h1 {
+  margin: 0;
+  color: #17324f;
+  font-size: clamp(24px, 3vw, 34px);
+  font-weight: 850;
+  line-height: 1.05;
+}
+
+.hero-copy p {
+  margin: 8px 0 0;
+  color: #5f7186;
+  font-size: 13px;
+}
+
+.hero-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #215783;
+  font-size: 13px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 999px;
+  padding: 9px 14px;
+}
+
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(7, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 14px;
 }
 
-@media (max-width: 1400px) {
-  .kpi-grid {
-    grid-template-columns: repeat(4, 1fr);
-  }
+.age-row {
+  margin-bottom: 13px;
+  font-size: 14px;
 }
 
-@media (max-width: 960px) {
-  .kpi-grid {
-    grid-template-columns: repeat(3, 1fr);
-  }
+.gender-panel {
+  border-left: 1px solid #eef0f2;
 }
 
-@media (max-width: 600px) {
-  .kpi-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-/* Workforce Row */
-.workforce-row {
-  display: grid;
-  grid-template-columns: 1fr 380px;
-  gap: 20px;
-  flex: 1;
-  min-height: 380px;
-}
-
-.workforce-main {
-  min-width: 0;
-}
-
-.workforce-main .q-card {
+.gender-summary {
   display: flex;
   flex-direction: column;
+  gap: 16px;
 }
 
-.workforce-side {
+.gender-summary-row {
   min-width: 0;
 }
 
-@media (max-width: 1200px) {
-  .workforce-row {
-    grid-template-columns: 1fr;
-  }
+.gender-marker {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.gender-marker.male {
+  background: #1976d2;
+}
+
+.gender-marker.female {
+  background: #d81b60;
+}
+
+.gender-marker.unspecified {
+  background: #607d8b;
+}
+
+.gender-card {
+  width: 100%;
+  border: 0;
+  border-radius: 8px;
+  padding: 14px;
+  color: white;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gender-card.male {
+  background: #2478a5;
+}
+
+.gender-card.female {
+  background: #c84a3a;
+}
+
+.ratio-bar {
+  display: flex;
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: #e5e7eb;
+}
+
+.ratio-segment {
+  height: 100%;
+  transition: width 0.6s ease;
+}
+
+.male-segment {
+  background: #5ab8f5;
+}
+
+.female-segment {
+  background: #f5a0a0;
+}
+
+.demographic-total {
+  border-radius: 8px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  padding: 14px;
+}
+
+.monitoring-row,
+.contract-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+
+.summary-card {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.summary-panel {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.summary-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 88px;
+}
+
+.summary-heading .col {
+  min-width: 0;
+}
+
+.summary-total {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  font-weight: 700;
+}
+
+.summary-content {
+  padding-top: 4px;
+}
+
+.contract-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.monitoring-table {
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.section-icon.warning {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.section-icon.danger {
+  background: #fce4ec;
+  color: #c62828;
+}
+
+.section-icon.primary {
+  background: #eaf6ed;
+  color: #176b2c;
+}
+
+.section-icon.accent {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.section-icon.info {
+  background: #f3e5f5;
+  color: #6a1b9a;
+}
+
+.announcement-panel {
+  height: 100%;
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #eef0f2;
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
+  padding: 16px;
+}
+
+.announcement-display {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.announcement-media {
+  min-height: 290px;
+  border: 1px solid #edf1f7;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #faf7ff 0%, #f3f8ff 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.announcement-asset {
+  width: 100%;
+  height: 100%;
+  min-height: 290px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.announcement-asset img {
+  width: 100%;
+  height: 290px;
+  object-fit: cover;
+  display: block;
+}
+
+.announcement-document-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 170px;
+  width: 100%;
+  color: #4b5563;
+  background: linear-gradient(135deg, #eef4ff 0%, #f4f0ff 100%);
+  text-align: center;
+  padding: 16px;
+}
+
+.announcement-default-illustration {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 290px;
+  color: #7c3aed;
+  background: linear-gradient(135deg, #f4edff 0%, #edf6ff 100%);
+  border-radius: 12px;
+}
+
+.announcement-copy {
+  background: #f9fafb;
+  border: 1px solid #eef2f7;
+  border-radius: 10px;
+  padding: 12px 14px;
+}
+
+.announcement-controls {
+  min-height: 25px;
+  align-items: center;
+  opacity: 0.38;
+  transition: opacity 180ms ease;
+}
+
+.announcement-controls:hover,
+.announcement-controls:focus-within {
+  opacity: 1;
+}
+
+.announcement-controls :deep(.q-btn) {
+  color: #64748b !important;
+  transition:
+    color 180ms ease,
+    background-color 180ms ease,
+    opacity 180ms ease;
+}
+
+.announcement-controls :deep(.q-btn:hover) {
+  color: var(--q-primary) !important;
+}
+
+.announcement-dot {
+  min-width: 7px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  padding: 0;
+  opacity: 0.65;
+}
+
+.announcement-dot:deep(.q-btn__content) {
+  min-width: 0;
+}
+
+.announcement-dot:deep(.q-focus-helper) {
+  display: none;
+}
+
+.contract-summary {
+  min-height: 92px;
+  border-radius: 8px;
+  padding: 16px;
+  background: #f8f9fb;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #eef0f2;
+}
+
+.contract-icon.incoming {
+  background: #fff3e0;
+  color: #e65100;
+}
+
+.contract-icon.casual {
+  background: #e3f2fd;
+  color: #1565c0;
+}
+
+.contract-icon.job-order {
+  background: #ede7f6;
+  color: #512da8;
 }
 
 /* Total Card */
@@ -550,178 +1268,42 @@ const seniorColumns = [
   background: rgba(255, 255, 255, 0.04);
 }
 
-.total-number {
-  font-size: 3rem;
-  font-weight: 800;
-  line-height: 1;
-  letter-spacing: -1px;
-}
-
-.metric-box {
-  background: rgba(255, 255, 255, 0.12);
-  border-radius: 10px;
-  padding: 14px;
-  text-align: center;
-  backdrop-filter: blur(4px);
-}
-
-.ratio-bar {
-  display: flex;
-  height: 8px;
-  border-radius: 4px;
-  overflow: hidden;
-  background: rgba(255, 255, 255, 0.1);
-}
-
-.ratio-segment {
-  height: 100%;
-  transition: width 0.6s ease;
-}
-
-.male-segment {
-  background: #5ab8f5;
-}
-
-.female-segment {
-  background: #f5a0a0;
-}
-
-/* Age brackets */
-.age-row {
-  margin-bottom: 13px;
-  font-size: 14px;
-}
-
-/* Chart placeholder */
-.chart-placeholder {
-  flex: 1;
-  min-height: 280px;
-  border: 2px dashed #d5dbe1;
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  background: #fafbfc;
-  text-align: center;
-}
-
-/* Gender cards */
-.gender-card {
-  border-radius: 10px;
-  padding: 14px;
-  color: white;
-}
-
-.gender-card.male {
-  background: #2478a5;
-}
-
-.gender-card.female {
-  background: #c84a3a;
-}
-
-/* Monitoring Row */
-.monitoring-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 20px;
-  min-height: 240px;
-}
-
-.monitoring-half {
-  min-width: 0;
-}
-
-.monitoring-table {
-  flex: 1;
-}
-
 @media (max-width: 960px) {
-  .monitoring-row {
-    grid-template-columns: 1fr;
-  }
-}
-
-/* Section icons */
-.section-icon {
-  font-size: 0;
-}
-
-.section-icon.warning {
-  background: #fff3e0;
-  color: #e65100;
-}
-
-.section-icon.danger {
-  background: #fce4ec;
-  color: #c62828;
-}
-
-.section-icon.primary {
-  background: #eaf6ed;
-  color: #176b2c;
-}
-
-.section-icon.accent {
-  background: #e3f2fd;
-  color: #1565c0;
-}
-
-/* Contract Row */
-.contract-row {
-  display: grid;
-  grid-template-columns: 1fr 420px;
-  gap: 20px;
-}
-
-.contract-main {
-  min-width: 0;
-}
-
-.contract-side {
-  min-width: 0;
-}
-
-@media (max-width: 1200px) {
+  .dashboard-hero,
+  .monitoring-row,
   .contract-row {
     grid-template-columns: 1fr;
   }
+
+  .summary-card {
+    flex-direction: column;
+  }
+
+  .summary-separator {
+    display: none;
+  }
+
+  .gender-panel {
+    border-top: 1px solid #eef0f2;
+    border-left: 0;
+  }
 }
 
-.contract-summary {
-  border-radius: 10px;
-  padding: 16px;
-  background: #f8f9fb;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  border: 1px solid #eef0f2;
-}
+@media (max-width: 560px) {
+  .summary-heading {
+    flex-wrap: wrap;
+  }
 
-.contract-icon {
-  font-size: 0;
-}
+  .summary-heading .col {
+    flex-basis: calc(100% - 56px);
+  }
 
-.contract-icon.incoming {
-  background: #fff3e0;
-  color: #e65100;
-}
+  .summary-total {
+    margin-left: 52px;
+  }
 
-.contract-icon.senior {
-  background: #fce4ec;
-  color: #c62828;
-}
-
-.contract-count {
-  border-radius: 10px;
-  padding: 16px;
-  background: #f8f9fb;
-  border: 1px solid #eef0f2;
-  text-align: center;
-}
-
-.full-height {
-  height: 100%;
+  .contract-summary-grid {
+    grid-template-columns: 1fr;
+  }
 }
 </style>

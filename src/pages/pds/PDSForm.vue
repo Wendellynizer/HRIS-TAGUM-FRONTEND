@@ -1,7 +1,7 @@
 <template>
   <q-dialog
-    v-model="pdsStore.dialogOpen"
-    :persistent="pdsStore.isCreate"
+    v-model="dialogOpen"
+    :persistent="isCreate"
     transition-show="scale"
     transition-hide="fade"
     backdrop-filter="blur(4px)"
@@ -13,14 +13,14 @@
       >
         <div class="row items-center q-gutter-sm no-wrap">
           <q-avatar size="36px" class="pds-modal-avatar">
-            <q-icon :name="pdsStore.isCreate ? 'person_add' : 'badge'" size="20px" />
+            <q-icon :name="isCreate ? 'person_add' : 'badge'" size="20px" />
           </q-avatar>
           <div>
             <div class="text-subtitle1 text-weight-bold text-white leading-tight">
               {{
-                pdsStore.isCreate
+                isCreate
                   ? 'Create Personal Data Sheet'
-                  : pdsStore.isEdit
+                  : isEdit
                     ? 'Edit Personal Data Sheet'
                     : 'Personal Data Sheet'
               }}
@@ -31,7 +31,7 @@
         <div class="row items-center q-gutter-sm">
           <!-- Switch to Edit — View only -->
           <q-btn
-            v-if="pdsStore.isView"
+            v-if="isView"
             unelevated
             outline
             color="white"
@@ -39,9 +39,9 @@
             label="Edit PDS"
             class="action-btn"
             size="sm"
-            @click="pdsStore.switchToEdit()"
+            @click="switchToEdit"
           />
-          <q-btn flat round dense icon="close" color="white" @click="pdsStore.closeDialog()" />
+          <q-btn flat round dense icon="close" color="white" @click="closeDialog" />
         </div>
       </q-card-section>
 
@@ -57,7 +57,7 @@
         />
 
         <q-stepper
-          v-model="pdsStore.step"
+          v-model="step"
           ref="stepper"
           color="primary"
           animated
@@ -66,31 +66,26 @@
           class="pds-stepper"
         >
           <!-- Step 1 -->
-          <q-step :name="1" title="Personal Info" icon="person" :done="pdsStore.step > 1">
+          <q-step :name="1" title="Personal Info" icon="person" :done="step > 1">
             <StepPersonalInfo
               v-if="pdsStore.currentPds"
               v-model="pdsStore.currentPds"
-              :readonly="!pdsStore.isEditable"
+              :readonly="!isEditable"
             />
           </q-step>
 
           <!-- Step 2 -->
-          <q-step
-            :name="2"
-            title="Family Background"
-            icon="family_restroom"
-            :done="pdsStore.step > 2"
-          >
+          <q-step :name="2" title="Family Background" icon="family_restroom" :done="step > 2">
             <StepFamilyBackground
               v-if="pdsStore.currentPds"
               v-model="pdsStore.currentPds"
-              :readonly="!pdsStore.isEditable"
+              :readonly="!isEditable"
             />
           </q-step>
 
           <!-- Step 3 -->
-          <q-step :name="3" title="Education & Work" icon="school" :done="pdsStore.step > 3">
-            <StepEducationWork v-model="pdsStore.currentPds" :readonly="!pdsStore.isEditable" />
+          <q-step :name="3" title="Education & Work" icon="school" :done="step > 3">
+            <StepEducationWork v-model="pdsStore.currentPds" :readonly="!isEditable" />
           </q-step>
 
           <!-- Step 4 -->
@@ -98,19 +93,14 @@
             :name="4"
             title="Voluntary, Training & Skills"
             icon="volunteer_activism"
-            :done="pdsStore.step > 4"
+            :done="step > 4"
           >
-            <StepVoluntaryLearning v-model="pdsStore.currentPds" :readonly="!pdsStore.isEditable" />
+            <StepVoluntaryLearning v-model="pdsStore.currentPds" :readonly="!isEditable" />
           </q-step>
 
           <!-- Step 5 -->
-          <q-step
-            :name="5"
-            title="Other Info"
-            icon="assignment_turned_in"
-            :done="pdsStore.step === 5"
-          >
-            <StepOtherInfo v-model="pdsStore.currentPds" :readonly="!pdsStore.isEditable" />
+          <q-step :name="5" title="Other Info" icon="assignment_turned_in" :done="step === 5">
+            <StepOtherInfo v-model="pdsStore.currentPds" :readonly="!isEditable" />
           </q-step>
 
           <!-- Navigation -->
@@ -118,31 +108,31 @@
             <q-stepper-navigation class="row justify-between items-center no-wrap nav-bar">
               <div>
                 <q-btn
-                  v-if="pdsStore.step > 1"
+                  v-if="step > 1"
                   push
                   flat
                   color="grey-8"
                   icon="arrow_back"
                   label="Back"
                   size="md"
-                  @click="pdsStore.prevStep()"
+                  @click="prevStep"
                 />
               </div>
 
               <div class="row items-center q-gutter-sm no-wrap">
                 <q-btn
-                  v-if="pdsStore.step < 5"
+                  v-if="step < 5"
                   push
                   unelevated
                   color="primary"
                   label="Next"
                   icon-right="arrow_forward"
                   size="md"
-                  @click="pdsStore.nextStep()"
+                  @click="nextStep"
                 />
                 <!-- Save button on Step 5 for Create Mode -->
                 <q-btn
-                  v-if="pdsStore.step === 5 && pdsStore.isCreate"
+                  v-if="step === 5 && isCreate"
                   unelevated
                   push
                   color="primary"
@@ -154,7 +144,7 @@
                 />
                 <!-- Request for Update on Step 5 for Edit Mode -->
                 <q-btn
-                  v-if="pdsStore.step === 5 && pdsStore.isEdit"
+                  v-if="step === 5 && isEdit"
                   unelevated
                   push
                   color="primary"
@@ -174,8 +164,10 @@
 </template>
 
 <script setup>
+import { ref, computed, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
+import { useLookupStore } from '@/stores/lookupStore'
 
 import StepPersonalInfo from '@/components/pds/StepPersonalInfo.vue'
 import StepFamilyBackground from '@/components/pds/StepFamilyBackground.vue'
@@ -183,16 +175,82 @@ import StepEducationWork from '@/components/pds/StepEducationWork.vue'
 import StepVoluntaryLearning from '@/components/pds/StepVoluntaryLearning.vue'
 import StepOtherInfo from '@/components/pds/StepOtherInfo.vue'
 
-const emit = defineEmits(['save'])
+const props = defineProps({
+  modelValue: {
+    type: Boolean,
+    default: false,
+  },
+  recordId: {
+    type: [Number, String],
+    default: null,
+  },
+  initialMode: {
+    type: String,
+    default: 'view', // 'view' | 'edit' | 'create'
+  },
+})
+
+const emit = defineEmits(['update:modelValue', 'save'])
 
 const $q = useQuasar()
 const pdsStore = usePdsStore()
+const lookupStore = useLookupStore()
+
+const dialogOpen = computed({
+  get: () => props.modelValue,
+  set: (val) => emit('update:modelValue', val),
+})
+
+const step = ref(1)
+const mode = ref(props.initialMode)
+
+const isCreate = computed(() => mode.value === 'create')
+const isEdit = computed(() => mode.value === 'edit')
+const isView = computed(() => mode.value === 'view')
+const isEditable = computed(() => mode.value === 'create' || mode.value === 'edit')
+
+watch(
+  () => [props.modelValue, props.recordId, props.initialMode],
+  async ([isOpen, id, initialMode]) => {
+    if (isOpen) {
+      step.value = 1
+      mode.value = initialMode || 'view'
+      if (initialMode === 'create' || !id) {
+        pdsStore.resetCurrentPds()
+      } else {
+        await pdsStore.fetchRecord(id)
+        if (pdsStore.currentPds?.personal_addt) {
+          await lookupStore.populateAddressFields(pdsStore.currentPds.personal_addt)
+        }
+      }
+    }
+  },
+  { immediate: true },
+)
+
+function nextStep() {
+  if (step.value < 5) step.value++
+}
+
+function prevStep() {
+  if (step.value > 1) step.value--
+}
+
+function switchToEdit() {
+  mode.value = 'edit'
+}
+
+function closeDialog() {
+  emit('update:modelValue', false)
+}
 
 async function handleSave() {
-  const isUpdating = pdsStore.isEdit
+  const isUpdating = isEdit.value
 
   try {
-    const saved = await pdsStore.saveRecord()
+    const saved = isCreate.value
+      ? await pdsStore.createRecord()
+      : await pdsStore.updateRecord(props.recordId)
 
     if (saved?.noChanges) {
       $q.notify({
@@ -202,20 +260,19 @@ async function handleSave() {
         position: 'top',
         timeout: 2500,
       })
-      pdsStore.switchToView()
+      mode.value = 'view'
       return
     }
 
     emit('save', saved)
 
     if (isUpdating) {
-      if (pdsStore.selectedRecordId) {
-        await pdsStore.fetchRecord(pdsStore.selectedRecordId)
+      if (props.recordId) {
+        await pdsStore.fetchRecord(props.recordId)
       }
-
-      pdsStore.switchToView()
+      mode.value = 'view'
     } else {
-      pdsStore.closeDialog()
+      closeDialog()
     }
 
     $q.notify({

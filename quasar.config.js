@@ -11,7 +11,7 @@ export default defineConfig((/* ctx */) => {
     // app boot file (/src/boot)
     // --> boot files are part of "main.js"
     // https://v2.quasar.dev/quasar-cli-vite/boot-files
-    boot: ['api'],
+    boot: ['api', 'auth'],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#css
     css: ['app.scss'],
@@ -28,6 +28,7 @@ export default defineConfig((/* ctx */) => {
 
       'roboto-font', // optional, you are not bound to it
       'material-icons', // optional, you are not bound to it
+      'material-icons-outlined',
     ],
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#build
@@ -75,6 +76,16 @@ export default defineConfig((/* ctx */) => {
       vueDevtools: false,
       // https: true,
       open: true, // opens browser window automatically
+      // proxy: {
+      //   '/api': {
+      //     target: 'http://127.0.0.1:9001',
+      //     changeOrigin: true,
+      //   },
+      //   '/sanctum': {
+      //     target: 'http://127.0.0.1:9001',
+      //     changeOrigin: true,
+      //   },
+      // },
     },
 
     // https://v2.quasar.dev/quasar-cli-vite/quasar-config-file#framework

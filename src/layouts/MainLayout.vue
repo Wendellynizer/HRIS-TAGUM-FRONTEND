@@ -4,7 +4,7 @@
     <AppSidebar v-model="leftDrawerOpen" />
 
     <q-page-container>
-      <q-page class="q-pa-md">
+      <q-page>
         <router-view />
       </q-page>
     </q-page-container>

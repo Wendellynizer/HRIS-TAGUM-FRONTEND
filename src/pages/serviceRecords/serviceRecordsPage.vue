@@ -28,6 +28,48 @@
               </template>
             </q-input>
           </div>
+          <div class="col-12 col-md-6 row items-center justify-end q-col-gutter-sm">
+            <div class="col-12 col-sm-4 col-md-4">
+              <q-select
+                v-model="filters.office"
+                :options="officeOptions"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="Filter by office"
+                class="search-input"
+              />
+            </div>
+            <div class="col-12 col-sm-4 col-md-4">
+              <q-select
+                v-model="filters.division"
+                :options="divisionOptions"
+                outlined
+                dense
+                clearable
+                emit-value
+                map-options
+                label="Filter by division"
+                :disable="!filters.office"
+                class="search-input"
+              />
+            </div>
+            <div class="col-auto">
+              <q-btn
+                flat
+                round
+                dense
+                icon="restart_alt"
+                color="grey-7"
+                :disable="!filters.office && !filters.division"
+                @click="resetFilters"
+              >
+                <q-tooltip>Reset filters</q-tooltip>
+              </q-btn>
+            </div>
+          </div>
         </div>
       </q-card-section>
 
@@ -35,11 +77,12 @@
         <!-- Data Table -->
         <q-table
           flat
-          :rows="filteredRecords"
+          :rows="records.data"
           :columns="columns"
           :row-key="getRecordRowKey"
           v-model:pagination="tablePagination"
           :loading="loading"
+          @request="onRequest"
           binary-state-sort
           class="pds-table"
           :no-data-label="error || 'No service records found'"
@@ -59,7 +102,13 @@
             <q-td :props="props">
               <div class="row items-center q-gutter-x-xs no-wrap">
                 <q-avatar size="34px" class="employee-avatar q-mr-sm">
-                  <span>{{ getInitials(props.value) }}</span>
+                  <!-- <span>{{ getInitials(props.value) }}</span> -->
+                  <img
+                    v-if="props.row.profile_picture"
+                    :src="props.row.profile_picture"
+                    alt="profile"
+                  />
+                  <span v-else>{{ getInitials(props.value) }}</span>
                 </q-avatar>
                 <span class="text-weight-bold text-dark text-uppercase">{{ props.value }}</span>
               </div>
@@ -79,16 +128,6 @@
               >
                 <q-tooltip>View Employee Service Records</q-tooltip>
               </q-btn>
-              <!-- <q-btn
-                flat
-                round
-                dense
-                color="primary"
-                icon="create"
-                @click="viewRecord(props.row.PMID || props.row.ControlNo)"
-              >
-                <q-tooltip>View Employee Profile</q-tooltip>
-              </q-btn> -->
             </q-td>
           </template>
 
@@ -98,7 +137,7 @@
               <div class="row items-center q-gutter-sm text-body2 text-grey-8">
                 <span class="text-weight-medium">Records per page:</span>
                 <q-select
-                  v-model="tablePagination.rowsPerPage"
+                  :model-value="tablePagination.rowsPerPage"
                   :options="[5, 10, 25, 50]"
                   dense
                   outlined
@@ -107,13 +146,13 @@
                   @update:model-value="handleRowsPerPageChange"
                 />
                 <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredRecords.length }}
+                  {{ records.from || 0 }}-{{ records.to || 0 }} of {{ records.total || 0 }}
                 </span>
               </div>
 
               <q-pagination
-                v-model="tablePagination.page"
-                :max="lastPage"
+                :model-value="tablePagination.page"
+                :max="records.last_page || 1"
                 :max-pages="6"
                 boundary-numbers
                 direction-links
@@ -122,6 +161,7 @@
                 active-text-color="white"
                 gutter="4px"
                 class="pds-pagination"
+                @update:model-value="handlePageChange"
               />
             </div>
           </template>
@@ -135,50 +175,96 @@
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useAuthStore } from '@/stores/authStore'
 // import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 
 const router = useRouter()
+const authStore = useAuthStore()
 // const activityLogsStore = useActivityLogsStore()
 const serviceRecordsStore = useServiceRecordsStore()
-const { columns, loading, error, searchQuery, allIndexRows } = storeToRefs(serviceRecordsStore)
-const { fetchRecords, getInitials } = serviceRecordsStore
+const {
+  columns,
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  lookups,
+  indexFilters,
+} = storeToRefs(serviceRecordsStore)
+const { getInitials, fetchLookups, fetchRecords, onRequest } = serviceRecordsStore
+const searchQuery = ref(serviceRecordsStore.searchQuery || '')
+const filters = indexFilters.value
+let searchTimeout = null
 
-const tablePagination = ref({
-  sortBy: 'ControlNo',
-  descending: false,
-  page: 1,
-  rowsPerPage: 10,
-})
-
-const filteredRecords = computed(() => {
-  const query = searchQuery.value.toLowerCase().trim()
-  if (!query) return allIndexRows.value
-
-  return allIndexRows.value.filter((row) => getSearchValue(row).includes(query))
-})
-
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredRecords.value.length / tablePagination.value.rowsPerPage)),
+const officeOptions = computed(() =>
+  lookups.value.offices.map((office) => ({
+    label: `${office.office_code} - ${office.description}`,
+    value: office.office_code,
+  })),
 )
 
-const pageFrom = computed(() => {
-  if (filteredRecords.value.length === 0) return 0
-  return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+// const lastPage = computed(() =>
+//   Math.max(1, Math.ceil(filteredRecords.value.length / tablePagination.value.rowsPerPage)),
+// )
+
+// const pageFrom = computed(() => {
+//   if (filteredRecords.value.length === 0) return 0
+//   return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+// })
+
+// const pageTo = computed(() =>
+//   Math.min(
+//     tablePagination.value.page * tablePagination.value.rowsPerPage,
+//     filteredRecords.value.length,
+//   ),
+// )
+
+const divisionOptions = computed(() => {
+  const office = lookups.value.offices.find(
+    (item) => String(item.office_code) === String(filters.office),
+  )
+
+  return (office?.divisions ?? []).map((division) => ({
+    label: `${division.division_code} - ${division.description}`,
+    value: division.division_code,
+  }))
 })
 
-const pageTo = computed(() =>
-  Math.min(
-    tablePagination.value.page * tablePagination.value.rowsPerPage,
-    filteredRecords.value.length,
-  ),
-)
+function handleRowsPerPageChange(rowsPerPage) {
+  return onRequest({
+    pagination: {
+      ...tablePagination.value,
+      page: 1,
+      rowsPerPage: Number(rowsPerPage),
+    },
+  })
+}
 
-// GET /service-record returns lowercase keys (pmid, control_no, ...) —
-// check those first, fall back to PascalCase in case a caller ever passes
-// a row shaped like the /show endpoint's response instead.
+function handlePageChange(page) {
+  return onRequest({
+    pagination: {
+      ...tablePagination.value,
+      page,
+    },
+  })
+}
+
+function resetFilters() {
+  filters.office = null
+  filters.division = null
+}
+
 function viewRecord(row) {
-  const profileId = row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo
+  const profileId =
+    row?.pmid ??
+    row?.PMID ??
+    row?.personal_info_id ??
+    row?.personalInfoId ??
+    row?.personal_info?.id ??
+    row?.personalInfo?.id ??
+    row?.control_no ??
+    row?.ControlNo
   // const employeeName = formatEmployeeName(row) || `PMID ${profileId}`
 
   // activityLogsStore.addLog('Service Records Viewed', `Viewed service records for ${employeeName}.`)
@@ -191,54 +277,49 @@ function viewRecord(row) {
 // }
 
 function getRecordRowKey(row) {
-  return row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo
+  return row?.id ?? row?.pmid ?? row?.PMID ?? row?.control_no ?? row?.ControlNo
 }
 
-function getSearchValue(row) {
-  const firstMiddle = [row?.firstname ?? row?.Firstname, row?.middlename ?? row?.Middlename]
-    .filter(Boolean)
-    .join(' ')
-  const surname = row?.surname ?? row?.Surname
-  const fullName = [surname, firstMiddle].filter(Boolean).join(', ')
+watch(searchQuery, (query) => {
+  if (searchTimeout) clearTimeout(searchTimeout)
 
-  return [
-    row?.control_no ?? row?.ControlNo,
-    row?.pmid ?? row?.PMID,
-    row?.firstname ?? row?.Firstname,
-    row?.middlename ?? row?.Middlename,
-    surname,
-    fullName,
-  ]
-    .filter((value) => value !== null && value !== undefined)
-    .join(' ')
-    .toLowerCase()
-}
-
-function handleRowsPerPageChange() {
-  tablePagination.value.page = 1
-}
-
-onMounted(() => {
-  fetchRecords()
-})
-
-let searchTimeout = null
-watch(searchQuery, () => {
-  clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
+    serviceRecordsStore.searchQuery = query || ''
     tablePagination.value.page = 1
+    fetchRecords()
   }, 400)
 })
 
-watch(filteredRecords, () => {
-  if (tablePagination.value.page > lastPage.value) {
-    tablePagination.value.page = lastPage.value
-  }
+watch(
+  () => filters.office,
+  () => {
+    filters.division = null
+  },
+)
+
+watch(
+  () => [filters.office, filters.division],
+  () => {
+    tablePagination.value.page = 1
+    fetchRecords()
+  },
+)
+
+onMounted(() => {
+  fetchLookups()
+  fetchRecords()
 })
 
 onBeforeUnmount(() => {
-  clearTimeout(searchTimeout)
+  if (searchTimeout) clearTimeout(searchTimeout)
 })
+
+watch(
+  () => authStore.isAuthenticated,
+  (loggedIn) => {
+    if (!loggedIn) router.push('/login')
+  },
+)
 </script>
 
 <style scoped>
@@ -289,9 +370,9 @@ onBeforeUnmount(() => {
 }
 
 :deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1b8a3e) !important;
+  background: var(--q-primary, #1976d2) !important;
   color: #ffffff !important;
-  border-color: var(--q-primary, #1b8a3e) !important;
+  border-color: var(--q-primary, #1976d2) !important;
   box-shadow: 0 2px 4px rgba(27, 138, 62, 0.25);
 }
 
@@ -300,8 +381,8 @@ onBeforeUnmount(() => {
   align-items: center;
   padding: 4px 8px;
   border-radius: 6px;
-  background: #f0fdf4;
-  border: 1px solid #dcfce7;
+  background: #eaeff6;
+  border: 1px solid #f2f4f8;
 }
 
 .font-mono {
@@ -309,8 +390,8 @@ onBeforeUnmount(() => {
 }
 
 .employee-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #eaeff6;
+  color: #1976d2;
   font-weight: 700;
   font-size: 13px;
   border: 1px solid #d5ead9;
@@ -330,10 +411,10 @@ onBeforeUnmount(() => {
   font-size: 13px;
   text-transform: uppercase;
   letter-spacing: 0.5px;
-  background: #f9fafb;
+  background: #eaeff6;
 }
 
 :deep(.pds-table tbody tr:hover) {
-  background: #f4fbf6 !important;
+  background: #eaeff6 !important;
 }
 </style>

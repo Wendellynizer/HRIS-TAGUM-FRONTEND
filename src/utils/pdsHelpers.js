@@ -1,4 +1,7 @@
-import { createPDS } from '@/models/pds'
+import { createBasePDS } from '@/models/pds'
+import { date } from 'quasar'
+
+const { extractDate, formatDate } = date
 
 export const EXCLUDED_UPPERCASE_KEYS = new Set([
   'email',
@@ -60,19 +63,24 @@ export function cloneRecord(data) {
  * Recursively converts string values in payload to uppercase,
  * preserving excluded keys like email and file paths.
  */
-export function uppercasePayload(data, fieldKey = '') {
+export function toUpperCasePayload(data, fieldKey = '') {
   if (typeof data === 'string') {
     return EXCLUDED_UPPERCASE_KEYS.has(fieldKey) ? data.trim() : data.trim().toUpperCase()
   }
+
   if (Array.isArray(data)) {
-    return data.map((element) => uppercasePayload(element, fieldKey))
+    return data.map((element) => toUpperCasePayload(element, fieldKey))
   }
+
   if (data !== null && typeof data === 'object') {
     return Object.fromEntries(
-      Object.entries(data).map(([propertyKey, propertyValue]) => [
-        propertyKey,
-        uppercasePayload(propertyValue, propertyKey),
-      ]),
+      Object.entries(data).map(([propertyKey, propertyValue]) => {
+        let val = propertyValue
+        if (propertyKey === 'salary' && typeof val === 'string') {
+          val = Number(val.replace(/,/g, ''))
+        }
+        return [propertyKey, toUpperCasePayload(val, propertyKey)]
+      }),
     )
   }
   return data
@@ -253,53 +261,17 @@ export function diffScalarFields(originalRecord, currentRecord) {
 export function diffProfilePicture(originalRecord, currentRecord) {
   const hadPhoto = Boolean(originalRecord.profile_pic && String(originalRecord.profile_pic).trim())
   const hasCurrentPhoto = Boolean(
-    (currentRecord.profile_pic && String(currentRecord.profile_pic).trim()) ||
-    currentRecord._photoFile,
+    currentRecord.profile_pic && String(currentRecord.profile_pic).trim(),
   )
 
   return hadPhoto && !hasCurrentPhoto ? null : undefined
-}
-
-import regionsData from '@/lookups/regions.json'
-import provincesData from '@/lookups/provinces.json'
-
-export function normalizeRegionName(val) {
-  if (!val && val !== 0) return ''
-  if (typeof val === 'object') {
-    return val.region_name || val.name || val.region_description || ''
-  }
-  const str = String(val).trim().toUpperCase()
-  const found = regionsData.find(
-    (r) =>
-      String(r.region_name).trim().toUpperCase() === str ||
-      String(r.region_description).trim().toUpperCase() === str ||
-      String(r.region_id) === str,
-  )
-  return found ? found.region_name : val
-}
-
-export function inferRegionFromProvince(provinceVal) {
-  if (!provinceVal) return ''
-  const pStr = String(
-    typeof provinceVal === 'object'
-      ? provinceVal.province_name || provinceVal.name
-      : provinceVal,
-  )
-    .trim()
-    .toUpperCase()
-  const foundProv = provincesData.find(
-    (p) => String(p.province_name).trim().toUpperCase() === pStr,
-  )
-  if (!foundProv) return ''
-  const foundReg = regionsData.find((r) => Number(r.region_id) === Number(foundProv.region_id))
-  return foundReg ? foundReg.region_name : ''
 }
 
 /**
  * Normalizes and hydrates raw PDS data received from backend.
  */
 export function normalizePdsRecord(backendData = {}) {
-  const emptyModel = createPDS()
+  const emptyModel = createBasePDS()
   const backendPersonalAddt = backendData.personal_addt || {}
 
   const mergedPersonalAddt = {
@@ -308,22 +280,6 @@ export function normalizePdsRecord(backendData = {}) {
     ip: backendPersonalAddt.ip || 'NO',
     pwd: backendPersonalAddt.pwd || 'NO',
     solo_p: backendPersonalAddt.solo_p || 'NO',
-  }
-
-  // Normalize residential region
-  if (!mergedPersonalAddt.rregion && mergedPersonalAddt.rprovince) {
-    mergedPersonalAddt.rregion = inferRegionFromProvince(mergedPersonalAddt.rprovince) || ''
-  } else if (mergedPersonalAddt.rregion) {
-    mergedPersonalAddt.rregion =
-      normalizeRegionName(mergedPersonalAddt.rregion) || mergedPersonalAddt.rregion
-  }
-
-  // Normalize permanent region
-  if (!mergedPersonalAddt.pregion && mergedPersonalAddt.pprovince) {
-    mergedPersonalAddt.pregion = inferRegionFromProvince(mergedPersonalAddt.pprovince) || ''
-  } else if (mergedPersonalAddt.pregion) {
-    mergedPersonalAddt.pregion =
-      normalizeRegionName(mergedPersonalAddt.pregion) || mergedPersonalAddt.pregion
   }
 
   const normalizedDeclarations = {}
@@ -384,5 +340,78 @@ export function generatePdsUpdateDiff(originalPdsData, currentPdsData) {
     diffPayload.profile_pic = profilePicDiff
   }
 
-  return uppercasePayload(diffPayload)
+  return toUpperCasePayload(diffPayload)
+}
+
+const monthNames = [
+  'JANUARY',
+  'FEBRUARY',
+  'MARCH',
+  'APRIL',
+  'MAY',
+  'JUNE',
+  'JULY',
+  'AUGUST',
+  'SEPTEMBER',
+  'OCTOBER',
+  'NOVEMBER',
+  'DECEMBER',
+]
+
+export function createDate(date) {
+  const isDate = date instanceof Date
+  let format
+  let isValid
+  const dateFormats = {
+    'MM/DD/YYYY': /^(0[1-9]|1[0-2])\/(0[1-9]|[12][0-9]|3[01])\/(19|20)\d{2}$/, // mm/dd/yyyy
+    'YYYY-MM-DD': /^(19|20)\d{2}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$/, // yyyy-mm-dd
+    'DD/MM/YYYY': /^(0[1-9]|[12][0-9]|3[01])\/(0[1-9]|1[0-2])\/(19|20)\d{2}$/, // dd/mm/yyyy
+  }
+
+  Object.entries(dateFormats).forEach(([key, value]) => {
+    if (value.test(date)) {
+      format = key
+      isValid = isValid || true
+    }
+  })
+
+  isValid = isValid || isDate
+  const _date = isDate ? date : extractDate(date, format)
+
+  return {
+    date: !isValid ? date : _date,
+    get values() {
+      return !isValid
+        ? { date, error: 'Invalid date' }
+        : {
+            day: _date.getDate(),
+            month: _date.getMonth() + 1, // Get month as 1-indexed
+            year: _date.getFullYear(),
+          }
+    },
+    get str() {
+      return !isValid ? date : formatDate(date, 'DD/MM/YYYY')
+    },
+    get shortStr() {
+      return !isValid ? date : formatDate(date, 'DD/MM/YYYY')
+    },
+    get longStr() {
+      return !isValid ? date : formatDate(date, 'DD/MM/YYYY')
+    },
+    get monthDayYearStr() {
+      return !isValid
+        ? date
+        : `${monthNames[_date.getMonth()]} ${_date.getDate()}, ${_date.getFullYear()}`
+    },
+  }
+}
+
+export function splitArray(arr, firstHalfLength) {
+  // Check for invalid input
+  if (firstHalfLength < 0 || firstHalfLength >= arr.length) {
+    return [arr, []]
+  }
+  const firstHalf = [...arr].slice(0, firstHalfLength)
+  const secondHalf = [...arr].slice(firstHalfLength)
+  return [firstHalf, secondHalf]
 }

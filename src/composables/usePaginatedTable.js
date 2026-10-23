@@ -3,7 +3,7 @@ import { ref, watch, onMounted, onUnmounted } from 'vue'
 /**
  * Composable for managing server-side paginated tables with Quasar components.
  *
- * @param {Function} fetchFn - Async function to fetch data. Receives query params: { page, per_page, search, sortBy, descending, ...extraParams }
+ * @param {Function} fetchData - Async function to fetch data. Receives query params: { page, perPage, search, sortBy, sortByDirection, ...extraParams }
  * @param {Object} [options={}] - Configuration options
  * @param {Object} [options.initialPagination={}] - Initial pagination state
  * @param {string} [options.initialSearch=''] - Initial search string
@@ -14,7 +14,7 @@ import { ref, watch, onMounted, onUnmounted } from 'vue'
  * @param {Function} [options.onSuccess] - Callback when fetch succeeds
  * @param {Function} [options.onError] - Callback when fetch fails
  */
-export function usePaginatedTable(fetchFn, options = {}) {
+export function usePaginatedTable(fetchData, options = {}) {
   const {
     initialPagination = {},
     initialSearch = '',
@@ -37,14 +37,14 @@ export function usePaginatedTable(fetchFn, options = {}) {
     total: 0,
     last_page: 1,
     current_page: 1,
-    per_page: initialPagination.rowsPerPage ?? 10,
+    per_page: initialPagination.rowsPerPage ?? 5,
   })
 
   const pagination = ref({
-    sortBy: initialPagination.sortBy ?? 'ControlNo',
+    sortBy: initialPagination.sortBy ?? 'name',
     descending: initialPagination.descending ?? false,
     page: initialPagination.page ?? 1,
-    rowsPerPage: initialPagination.rowsPerPage ?? 10,
+    rowsPerPage: initialPagination.rowsPerPage ?? 5,
     rowsNumber: initialPagination.rowsNumber ?? 0,
   })
 
@@ -61,10 +61,10 @@ export function usePaginatedTable(fetchFn, options = {}) {
     try {
       let params = {
         page: pagination.value.page,
-        per_page: pagination.value.rowsPerPage,
+        perPage: pagination.value.rowsPerPage,
         search: searchQuery.value?.trim() || undefined,
         sortBy: pagination.value.sortBy || undefined,
-        descending: pagination.value.descending || undefined,
+        sortByDirection: pagination.value.descending ? 'desc' : 'asc',
         ...extraParams,
       }
 
@@ -72,7 +72,8 @@ export function usePaginatedTable(fetchFn, options = {}) {
         params = transformParams(params)
       }
 
-      const response = await fetchFn(params)
+      const response = await fetchData(params)
+
       const resData =
         typeof transformResponse === 'function'
           ? transformResponse(response)
@@ -80,7 +81,9 @@ export function usePaginatedTable(fetchFn, options = {}) {
               Array.isArray(response?.data?.data) &&
               response?.data?.total !== undefined
             ? response.data
-            : response?.data || response
+            : Array.isArray(response?.data) && response?.total !== undefined
+              ? response
+              : response?.data || response
 
       const dataList = Array.isArray(resData?.data)
         ? resData.data
@@ -88,12 +91,26 @@ export function usePaginatedTable(fetchFn, options = {}) {
           ? resData
           : []
 
-      const currentPage = Number(resData?.current_page) || Number(pagination.value.page) || 1
-      const perPage = Number(resData?.per_page) || Number(pagination.value.rowsPerPage) || 10
-      const total = Number(resData?.total) || (Array.isArray(resData) ? resData.length : 0)
-      const lastPage = Number(resData?.last_page) || (total > 0 ? Math.ceil(total / perPage) : 1)
-      const from = Number(resData?.from) || (total > 0 ? (currentPage - 1) * perPage + 1 : 0)
-      const to = Number(resData?.to) || Math.min(currentPage * perPage, total)
+      const currentPage =
+        Number(resData?.current_page ?? resData?.meta?.current_page) ||
+        Number(resData?.currentPage ?? resData?.meta?.currentPage) ||
+        Number(pagination.value.page) ||
+        1
+      const perPage =
+        Number(resData?.per_page ?? resData?.meta?.per_page) ||
+        Number(resData?.perPage ?? resData?.meta?.perPage) ||
+        Number(pagination.value.rowsPerPage) ||
+        5
+      const total =
+        Number(resData?.total ?? resData?.meta?.total) ||
+        (Array.isArray(resData) ? resData.length : 0)
+      const lastPage =
+        Number(resData?.last_page ?? resData?.meta?.last_page) ||
+        (total > 0 ? Math.ceil(total / perPage) : 1)
+      const from =
+        Number(resData?.from ?? resData?.meta?.from) ||
+        (total > 0 ? (currentPage - 1) * perPage + 1 : 0)
+      const to = Number(resData?.to ?? resData?.meta?.to) || Math.min(currentPage * perPage, total)
 
       records.value = {
         ...(typeof resData === 'object' && resData !== null ? resData : {}),
@@ -167,10 +184,10 @@ export function usePaginatedTable(fetchFn, options = {}) {
   function reset() {
     searchQuery.value = initialSearch
     pagination.value = {
-      sortBy: initialPagination.sortBy ?? 'ControlNo',
+      sortBy: initialPagination.sortBy ?? 'name',
       descending: initialPagination.descending ?? false,
       page: initialPagination.page ?? 1,
-      rowsPerPage: initialPagination.rowsPerPage ?? 10,
+      rowsPerPage: initialPagination.rowsPerPage ?? 5,
       rowsNumber: 0,
     }
     return fetchRecords()

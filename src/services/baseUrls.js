@@ -5,9 +5,10 @@
 
 const BASEURL = {
   PDS: '/pds',
+  ANNOUNCEMENTS: '/announcements',
   EMPLOYEE_PROFILE: '/employee-profile',
-  SERVICE_RECORD: '/service-record',
-  SERVICE: (serviceId) => `/service-record/services/${serviceId}`,
+  SERVICE_RECORD: '/service-records',
+  SERVICE: (serviceId) => `/service-records/services/${serviceId}`,
   LOOKUP: {
     REGION: '/lookups/regions',
     PROVINCE: '/lookups/provinces',
@@ -19,6 +20,36 @@ const BASEURL = {
     BRANCH: '/lookups/branches',
     OFFICE: '/lookups/offices',
     SALARY_GRADE: '/lookups/salaries',
+    MODULES: '/lookups/modules',
+
+    ACTIVE_EMPLOYEES: '/lookups/active-employees',
+  },
+  LOOKUPS_SECTIONS: `lookups/sections`,
+  LOOKUPS_STATUS: `lookups/status`,
+  LOOKUPS_SALARY_SCHEDULES: `lookups/salary-schedules`,
+
+  SERVICE_CHANGE_REQUESTS: '/service-change-requests',
+  SERVICE_CHANGE_REQUESTS_OWNED: '/service-change-requests/owned',
+  SERVICE_CHANGE_REQUEST: (id) => `/service-change-requests/${id}`,
+  SERVICE_CHANGE_REQUEST_APPROVE: (id) => `/service-change-requests/${id}/approve`,
+  SERVICE_CHANGE_REQUEST_REJECT: (id) => `/service-change-requests/${id}/reject`,
+  SERVICE_CHANGE_REQUEST_REQUEST_ADD: (employeeId) =>
+    `/service-change-requests/request-add/${employeeId}`,
+  SERVICE_CHANGE_REQUEST_REQUEST_UPDATE: (serviceId) =>
+    `/service-change-requests/request-update/${serviceId}`,
+  SERVICE_CHANGE_REQUEST_REQUEST_DELETE: (serviceId) =>
+    `/service-change-requests/request-delete/${serviceId}`,
+
+  PDS_UPDATE_REQUESTS: (employee) => `pds/request-updates/${employee}`,
+  PDS_UPDATE_REQUESTS_EMPLOYEES: '/pds/request-updates/employees',
+  PDS_UPDATE_REQUEST_APPROVE: (section, id) => `pds/request-updates/${section}/${id}/approve`,
+  PDS_UPDATE_REQUEST_REJECT: (section, id) => `pds/request-updates/${section}/${id}/reject`,
+
+  REPORTS: {
+    SCHEMA: '/reports/schema',
+    DATA: '/reports/data',
+    TEMPLATES: '/reports/templates',
+    TEMPLATE: (id) => `/reports/templates/${id}`,
   },
 }
 
