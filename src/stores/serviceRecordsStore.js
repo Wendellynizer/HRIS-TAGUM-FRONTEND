@@ -25,6 +25,7 @@ function normalizeIndexResponse(responseData) {
   }
 }
 
+
 function getServiceRequestKey(serviceId) {
   if (serviceId === null || serviceId === undefined || serviceId === '') return null
   return String(serviceId)
