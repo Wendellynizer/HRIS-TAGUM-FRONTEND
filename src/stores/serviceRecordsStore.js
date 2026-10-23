@@ -60,6 +60,37 @@ function parseChangeRequestValues(value) {
   }
 }
 
+function changeRequestRows(responseData) {
+  if (Array.isArray(responseData)) return responseData
+  if (!responseData || typeof responseData !== 'object') return []
+
+  for (const key of ['data', 'records', 'service_change_requests', 'requests']) {
+    const value = responseData[key]
+    if (Array.isArray(value)) return value
+    if (value && typeof value === 'object') {
+      const rows = changeRequestRows(value)
+      if (rows.length) return rows
+    }
+  }
+  return []
+}
+
+function changeRequestLastPage(responseData) {
+  if (!responseData || typeof responseData !== 'object') return 1
+
+  const page =
+    responseData.last_page ??
+    responseData.meta?.last_page ??
+    responseData.pagination?.last_page
+  if (Number(page) > 0) return Number(page)
+
+  for (const key of ['data', 'records', 'service_change_requests', 'requests']) {
+    const nestedPage = changeRequestLastPage(responseData[key])
+    if (nestedPage > 1) return nestedPage
+  }
+  return 1
+}
+
 function getServiceRowId(row) {
   return row?.service_id ?? row?.ServiceID ?? row?.id ?? row?.pmid ?? row?.PMID
 }
@@ -125,10 +156,7 @@ function normalizeChangeRequest(raw) {
 }
 
 function normalizeChangeRequestList(responseData) {
-  const rows = Array.isArray(responseData)
-    ? responseData
-    : (responseData?.data ?? responseData?.records ?? responseData?.service_change_requests ?? [])
-  return rows.map(normalizeChangeRequest)
+  return changeRequestRows(responseData).map(normalizeChangeRequest)
 }
 
 export const useServiceRecordsStore = defineStore('serviceRecords', {
@@ -185,26 +213,16 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         style: 'width: 180px',
         headerStyle: 'width: 180px',
       },
-      {
-        name: 'Designation',
-        required: true,
-        label: 'Designation',
-        field: (row) => row?.designation ?? '-',
-        align: 'left',
-        sortable: true,
-        style: 'width: 180px',
-        headerStyle: 'width: 180px',
-      },
-      {
-        name: 'Division',
-        required: true,
-        label: 'Division',
-        field: (row) => row?.division ?? '-',
-        align: 'left',
-        sortable: true,
-        style: 'width: 160px',
-        headerStyle: 'width: 160px',
-      },
+      // {
+      //   name: 'Division',
+      //   required: true,
+      //   label: 'Division',
+      //   field: (row) => row?.division ?? '-',
+      //   align: 'left',
+      //   sortable: true,
+      //   style: 'width: 160px',
+      //   headerStyle: 'width: 160px',
+      // },
       {
         name: 'actions',
         required: true,
@@ -503,14 +521,13 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       const perPage = 100 // ask for a bigger page size to minimize round trips
       const firstResponse = await api.get(url, { params: { page: 1, perPage, per_page: perPage } })
       const firstData = firstResponse.data
-      const firstRows = Array.isArray(firstData) ? firstData : (firstData?.data ?? [])
-      const lastPage = Number(firstData?.last_page) || 1
+      const firstRows = changeRequestRows(firstData)
+      const lastPage = changeRequestLastPage(firstData)
 
       let allRows = [...firstRows]
       for (let page = 2; page <= lastPage; page++) {
         const response = await api.get(url, { params: { page, perPage, per_page: perPage } })
-        const data = response.data
-        const rows = Array.isArray(data) ? data : (data?.data ?? [])
+        const rows = changeRequestRows(response.data)
         if (rows.length === 0) break
         allRows = [...allRows, ...rows]
       }
@@ -529,6 +546,10 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         requested,
       )
       const created = normalizeChangeRequest(response.data)
+      created.type = 'create'
+      created.status = 'pending'
+      created.employeeProfileId = employeeProfileId
+      created.requested = requested
       this.ownedChangeRequests = [created, ...this.ownedChangeRequests]
       return created
     },
@@ -737,7 +758,6 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       this.pagination.rowsPerPage = rowsPerPage
       this.pagination.sortBy = sortBy
       this.pagination.descending = descending
-
       if (this.allServiceRows.length > 0) {
         this.paginateLocally(this.allServiceRows)
         return
@@ -790,6 +810,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
           tempId: `scr-${r.id}`,
           changeRequestId: r.id,
           employeeProfileId: r.employeeProfileId,
+          controlNo: r.controlNo,
           employee: r.employee,
           service: r.service,
           requested: r.requested,
