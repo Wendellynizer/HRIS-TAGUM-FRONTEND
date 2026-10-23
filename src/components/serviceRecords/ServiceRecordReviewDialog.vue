@@ -6,7 +6,7 @@
     backdrop-filter="blur(4px)"
     @update:model-value="$emit('update:modelValue', $event)"
   >
-    <q-card class="pds-modal-card column no-wrap">
+    <q-card class="pds-modal-card pds-modal-card--view column no-wrap">
       <q-card-section
         class="pds-modal-header row items-center justify-between no-wrap q-pa-md border-none"
       >
@@ -18,16 +18,60 @@
             <div class="text-subtitle1 text-weight-bold text-white leading-tight">
               {{ modalTitle }}
             </div>
-            <div class="text-caption text-white modal-subtitle">
-              {{ subtitle }}
-            </div>
           </div>
         </div>
 
         <q-btn flat round dense icon="close" color="white" @click="close" />
       </q-card-section>
+      <q-card flat bordered class="detail-card q-mb-none q-pa-none">
+        <q-card-section class="detail-head justify-between row">
+          <div class="employee-header justify-start">
+            <div class="employee-identity">
+              <q-avatar
+                size="64px"
+                color="blue-grey-1"
+                text-color="primary"
+                class="employee-avatar"
+              >
+                <img
+                  v-if="employeeProfilePicture"
+                  :src="employeeProfilePicture"
+                  alt="Employee profile"
+                />
+                <span v-else class="text-weight-bold text-h6">
+                  {{ getInitials(employeeDisplayName) || '—' }}
+                </span>
+              </q-avatar>
 
-      <q-card-section class="col q-pa-none service-form-container relative-position">
+              <div class="employee-copy">
+                <div class="employee-title-row">
+                  <div class="employee-name">
+                    {{ employeeDisplayName || 'Employee information unavailable' }}
+                  </div>
+                  <q-badge color="blue-1" text-color="primary" class="employee-id-badge">
+                    ID #{{ employeeControlNumber || '—' }}
+                  </q-badge>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="justify-end items-center employee-actions q-gutter-xs">
+            <template v-if="showApprovalActions">
+              <q-btn outline color="negative" label="Reject" @click="$emit('reject')" size="13px" />
+              <q-btn
+                outline
+                color="positive"
+                label="Approve"
+                :loading="approving"
+                @click="$emit('approve')"
+                size="13px"
+              />
+            </template>
+          </div>
+        </q-card-section>
+      </q-card>
+
+      <q-card-section class="col column no-wrap q-pa-none service-form-container relative-position">
         <div class="pending-status-line q-mx-xs q-mt-xs" :class="statusBarClass">
           <q-icon :name="statusBarIcon" size="16px" class="q-mr-xs" />
           <span class="text-weight-bold">{{ statusLabel }}</span>
@@ -38,308 +82,54 @@
 
         <div
           v-if="request?.status === 'rejected' && request?.remarks"
-          class="remarks-box q-mx-md q-mt-md"
+          class="remarks-box q-mx-md"
         >
           <div class="text-caption text-weight-bold text-grey-8">Rejection Remarks</div>
           <div class="text-body2">{{ request.remarks }}</div>
         </div>
 
-        <div v-else class="q-mx-md q-mt-md">
-          <div
-            class="text-subtitle2 text-weight-bold"
-            :class="{ 'text-negative': request?.type === 'delete' }"
-          >
-            {{ request?.type === 'delete' ? 'Record to be deleted' : 'Requested record details' }}
-          </div>
-        </div>
-
-        <div class="service-form q-pt-sm">
-          <div class="form-section">
-            <div class="section-title">Assignment Details</div>
-            <div class="form-grid1">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('from_date')" class="pds-field-was"
-                  >Was: {{ previousValueFor('from_date') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Date From"
-                  :class="{ 'pds-field-pending': isFieldPending('from_date') }"
-                  class="pds-field"
-                  :model-value="displayValue('from_date')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('to_date')" class="pds-field-was"
-                  >Was: {{ previousValueFor('to_date') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Date To"
-                  :class="{ 'pds-field-pending': isFieldPending('to_date') }"
-                  class="pds-field"
-                  :model-value="displayValue('to_date')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('status')" class="pds-field-was"
-                  >Was: {{ previousValueFor('status') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Status"
-                  :class="{ 'pds-field-pending': isFieldPending('status') }"
-                  class="pds-field"
-                  :model-value="displayValue('status')"
-                />
-              </div>
-              <div class="pds-field-wrap span-3">
-                <span v-if="isFieldPending('designation')" class="pds-field-was"
-                  >Was: {{ previousValueFor('designation') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Designation"
-                  :class="{ 'pds-field-pending': isFieldPending('designation') }"
-                  class="pds-field span-3"
-                  :model-value="displayValue('designation')"
-                />
-              </div>
+        <div class="service-view">
+          <div v-for="section in viewSections" :key="section.title" class="form-section">
+            <div class="section-title">
+              <q-icon :name="section.icon" size="16px" />
+              {{ section.title }}
             </div>
-            <div class="form-grid">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('branch')" class="pds-field-was"
-                  >Was: {{ previousValueFor('branch') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Branch"
-                  :class="{ 'pds-field-pending': isFieldPending('branch') }"
-                  class="pds-field"
-                  :model-value="displayValue('branch')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('office')" class="pds-field-was"
-                  >Was: {{ previousValueFor('office') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Office"
-                  :class="{ 'pds-field-pending': isFieldPending('office') }"
-                  class="pds-field"
-                  :model-value="displayValue('office')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('division')" class="pds-field-was"
-                  >Was: {{ previousValueFor('division') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Division"
-                  :class="{ 'pds-field-pending': isFieldPending('division') }"
-                  class="pds-field"
-                  :model-value="displayValue('division')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('section')" class="pds-field-was"
-                  >Was: {{ previousValueFor('section') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Section"
-                  :class="{ 'pds-field-pending': isFieldPending('section') }"
-                  class="pds-field"
-                  :model-value="displayValue('section')"
-                />
+            <div class="view-grid" :class="{ 'view-grid--salary': section.layout === 'salary' }">
+              <div
+                v-for="field in section.fields"
+                :key="field.key"
+                class="view-field"
+                :class="{
+                  'view-field-pending': isFieldPending(field.key),
+                  'view-field--salary-info':
+                    section.layout === 'salary' && ['salary_grade', 'step'].includes(field.key),
+                  'view-field--rate':
+                    section.layout === 'salary' &&
+                    ['daily_rate', 'monthly_rate', 'annual_rate'].includes(field.key),
+                }"
+              >
+                <div class="view-field-label">{{ field.label }}</div>
+                <div class="view-field-value">{{ viewFieldValue(field.key) }}</div>
+                <div v-if="isFieldPending(field.key)" class="view-field-was">
+                  Was: {{ previousValueFor(field.key) }}
+                </div>
               </div>
             </div>
           </div>
 
-          <div class="form-section">
-            <div class="section-title">Salary Details</div>
-            <div class="salary-grid">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('salary_grade')" class="pds-field-was"
-                  >Was: {{ previousValueFor('salary_grade') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="SG"
-                  :class="{ 'pds-field-pending': isFieldPending('salary_grade') }"
-                  class="pds-field"
-                  :model-value="displayValue('salary_grade')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('step')" class="pds-field-was"
-                  >Was: {{ previousValueFor('step') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Step"
-                  :class="{ 'pds-field-pending': isFieldPending('step') }"
-                  class="pds-field"
-                  :model-value="displayValue('step')"
-                />
-              </div>
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('daily_rate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('daily_rate') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Daily Rate"
-                  :class="{ 'pds-field-pending': isFieldPending('daily_rate') }"
-                  class="pds-field"
-                  :model-value="displayValue('daily_rate')"
-                />
-              </div>
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('monthly_rate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('monthly_rate') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Monthly Rate"
-                  :class="{ 'pds-field-pending': isFieldPending('monthly_rate') }"
-                  class="pds-field span-2"
-                  :model-value="displayValue('monthly_rate')"
-                />
-              </div>
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('annual_rate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('annual_rate') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Yearly Rate"
-                  :class="{ 'pds-field-pending': isFieldPending('annual_rate') }"
-                  class="pds-field span-2"
-                  :model-value="displayValue('annual_rate')"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div class="form-section">
-            <div class="section-title">Separation & Remarks</div>
-            <div class="form-grid">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('SepDate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('SepDate') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Sep. Date"
-                  :class="{ 'pds-field-pending': isFieldPending('SepDate') }"
-                  class="pds-field"
-                  :model-value="displayValue('SepDate')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('SepCause')" class="pds-field-was"
-                  >Was: {{ previousValueFor('SepCause') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Sep. Cause"
-                  :class="{ 'pds-field-pending': isFieldPending('SepCause') }"
-                  class="pds-field"
-                  :model-value="displayValue('SepCause')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('LVRemarks')" class="pds-field-was"
-                  >Was: {{ previousValueFor('LVRemarks') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="LV Remarks"
-                  :class="{ 'pds-field-pending': isFieldPending('LVRemarks') }"
-                  class="pds-field"
-                  :model-value="displayValue('LVRemarks')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('renew')" class="pds-field-was"
-                  >Was: {{ previousValueFor('renew') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Renew"
-                  :class="{ 'pds-field-pending': isFieldPending('renew') }"
-                  class="pds-field"
-                  :model-value="displayValue('renew')"
-                />
-              </div>
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('charges')" class="pds-field-was"
-                  >Was: {{ previousValueFor('charges') }}</span
-                >
-                <q-input
-                  outlined
-                  dense
-                  readonly
-                  label="Charges"
-                  :class="{ 'pds-field-pending': isFieldPending('charges') }"
-                  class="pds-field span-2"
-                  :model-value="displayValue('charges')"
-                />
-              </div>
-            </div>
-          </div>
-
-          <q-card-actions class="service-form-actions row justify-end q-pa-sm q-pb-none">
-            <!-- <q-btn flat color="grey-8" label="Close" @click="close" /> -->
+          <!-- <q-card-actions class="service-form-actions row justify-end q-pa-sm q-pr-lg q-pb-none">
             <template v-if="showApprovalActions">
-              <q-btn unelevated color="negative" label="Reject" @click="$emit('reject')" />
+              <q-btn outline color="negative" label="Reject" @click="$emit('reject')" size="13px" />
               <q-btn
-                unelevated
+                outline
                 color="positive"
-                icon="check_circle"
                 label="Approve"
                 :loading="approving"
                 @click="$emit('approve')"
+                size="13px"
               />
             </template>
-          </q-card-actions>
+          </q-card-actions> -->
         </div>
       </q-card-section>
     </q-card>
@@ -348,6 +138,7 @@
 
 <script setup>
 import { computed } from 'vue'
+import { getInitials } from '@/utils/stringUtils'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -362,6 +153,62 @@ const emit = defineEmits(['update:modelValue', 'approve', 'reject'])
 function close() {
   emit('update:modelValue', false)
 }
+
+const employee = computed(
+  () =>
+    props.request?.employee ||
+    props.request?.employeeProfile ||
+    props.request?.profile ||
+    props.request?.requested?.employee ||
+    props.request?.requested?.employeeProfile ||
+    {},
+)
+
+const employeeProfile = computed(
+  () =>
+    employee.value?.personal_info ??
+    employee.value?.personalInfo ??
+    employee.value?.employee_profile ??
+    employee.value?.employeeProfile ??
+    employee.value,
+)
+
+function employeeValue(...keys) {
+  for (const source of [employeeProfile.value, employee.value]) {
+    for (const key of keys) {
+      const value = source?.[key]
+      if (typeof value === 'string' && value.trim()) return value.trim()
+      if (typeof value === 'number') return String(value)
+    }
+  }
+  return ''
+}
+
+const employeeDisplayName = computed(() => {
+  const fullName =
+    employeeValue('employee_name', 'employeeName', 'fullname', 'full_name', 'fullName', 'name') ||
+    [
+      employeeValue('firstname', 'first_name'),
+      employeeValue('middlename', 'middle_name'),
+      employeeValue('surname', 'last_name'),
+    ]
+      .filter(Boolean)
+      .join(' ')
+
+  return fullName || props.request?.name || props.subtitle
+})
+
+const employeeControlNumber = computed(
+  () =>
+    employeeValue('control_no', 'ControlNo', 'controlNo', 'pmid', 'PMID') ||
+    props.request?.controlNo ||
+    props.request?.employeeProfileId ||
+    '',
+)
+
+const employeeProfilePicture = computed(() =>
+  employeeValue('profile_picture', 'profilePicture', 'photo', 'avatar'),
+)
 
 const fieldLabels = {
   from_date: 'Date From',
@@ -428,6 +275,48 @@ const fieldAliases = {
   charges: ['charges', 'Charges'],
 }
 
+const viewSections = [
+  {
+    title: 'Assignment Details',
+    icon: 'assignment_ind',
+    fields: [
+      { key: 'from_date', label: 'Date From' },
+      { key: 'to_date', label: 'Date To' },
+      { key: 'status', label: 'Status' },
+      { key: 'designation', label: 'Designation' },
+      { key: 'branch', label: 'Branch' },
+      { key: 'office', label: 'Office' },
+      { key: 'division', label: 'Division' },
+      { key: 'section', label: 'Section' },
+    ],
+  },
+  {
+    title: 'Salary Details',
+    icon: 'payments',
+    layout: 'salary',
+    fields: [
+      { key: 'salary_grade', label: 'Salary Grade' },
+      { key: 'step', label: 'Step' },
+      { key: 'daily_rate', label: 'Daily Rate' },
+      { key: 'monthly_rate', label: 'Monthly Rate' },
+      { key: 'annual_rate', label: 'Yearly Rate' },
+    ],
+  },
+  {
+    title: 'Separation & Remarks',
+    icon: 'description',
+    fields: [
+      { key: 'SepDate', label: 'Sep. Date' },
+      { key: 'SepCause', label: 'Sep. Cause' },
+      { key: 'LVRemarks', label: 'LV Remarks' },
+      { key: 'renew', label: 'Renew' },
+      { key: 'charges', label: 'Charges' },
+    ],
+  },
+]
+
+const RATE_KEYS = ['daily_rate', 'monthly_rate', 'annual_rate']
+
 function normalizeDate(value) {
   return value ? String(value).split('T')[0] : ''
 }
@@ -465,8 +354,15 @@ const activeSource = computed(() => {
   return req.type === 'delete' ? req.original : req.requested
 })
 
-function displayValue(key) {
-  return displayFieldValue(fieldValue(activeSource.value, key), key)
+function viewFieldValue(key) {
+  const value = fieldValue(activeSource.value, key)
+  if (RATE_KEYS.includes(key)) {
+    const num = Number(value)
+    return Number.isFinite(num) && num > 0
+      ? `₱${num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : '—'
+  }
+  return displayFieldValue(value, key)
 }
 
 function previousValueFor(key) {
@@ -550,15 +446,117 @@ function formatDate(value) {
   width: 980px;
   max-width: 95vw;
   height: auto;
-  min-height: 600px;
+  min-height: 733px;
   max-height: calc(100vh - 32px);
   overflow: hidden;
   background: #f5f7fa;
 }
 
+.pds-modal-card--view {
+  width: 900px;
+  min-height: unset;
+}
+
 .pds-modal-header {
   background: linear-gradient(135deg, #1976d2, #1565c0);
   flex-shrink: 0;
+}
+
+.pds-modal-card--view .pds-modal-header {
+  padding: 8px 12px;
+}
+
+.pds-modal-card--view .pds-modal-avatar {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  font-size: 17px;
+}
+
+.pds-modal-card--view .pds-modal-header .text-subtitle1 {
+  font-size: 15px;
+}
+
+.detail-card {
+  margin: 4px 14px 0;
+  overflow: hidden;
+  border-color: #e3e8ef;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+
+.employee-header,
+.employee-identity,
+.employee-title-row,
+.employee-meta,
+.employee-actions,
+.employee-meta-item {
+  display: flex;
+  align-items: center;
+}
+
+.employee-header {
+  gap: 20px;
+}
+
+.employee-identity {
+  min-width: 0;
+  gap: 16px;
+}
+
+.employee-avatar {
+  flex: 0 0 auto;
+  border: 1px solid #dbeafe;
+  border-radius: 50%;
+}
+
+.employee-avatar :deep(img) {
+  object-fit: cover;
+}
+
+.employee-copy {
+  min-width: 0;
+}
+
+.employee-title-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.employee-name {
+  color: #172033;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.employee-id-badge {
+  padding: 5px 8px;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+}
+
+.employee-meta {
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 8px;
+}
+
+.employee-meta-item {
+  min-width: 0;
+  gap: 6px;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.employee-meta-item .q-icon {
+  flex: 0 0 auto;
+  color: #98a2b3;
 }
 
 .pds-modal-avatar {
@@ -572,15 +570,22 @@ function formatDate(value) {
 
 .service-form-container {
   flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
-.service-form {
-  height: 100%;
+.pds-modal-card--view .pending-status-line {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  margin: 8px 16px;
+}
+
+.service-view {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding-left: 18px;
-  padding-right: 20px;
+  padding: 2px 16px 0 14px;
 }
 
 .pending-status-line {
@@ -591,6 +596,16 @@ function formatDate(value) {
   border-radius: 6px;
   font-size: 12px;
   margin: 10px 20px;
+}
+
+.detail-head {
+  padding: 8px;
+  background: linear-gradient(90deg, rgba(25, 118, 210, 0.1), rgba(255, 255, 255, 0) 52%), #ffffff;
+}
+
+.employee-avatar {
+  border: 3px solid #ffffff;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
 }
 
 .pending-status-sub {
@@ -612,18 +627,6 @@ function formatDate(value) {
   color: #b91c1c;
 }
 
-.pending-changes-panel {
-  padding: 12px 14px;
-  border: 1px solid #fcd34d;
-  border-radius: 4px;
-  background: #fffbeb;
-}
-
-.pending-change-row {
-  padding: 8px 0;
-  border-top: 1px solid #fde68a;
-}
-
 .remarks-box {
   padding: 10px 12px;
   border-radius: 6px;
@@ -632,7 +635,7 @@ function formatDate(value) {
 }
 
 .form-section {
-  margin-bottom: 16px;
+  margin-bottom: 10px;
   border: 1px solid #e5e7eb;
   background: #ffffff;
   border-radius: 8px;
@@ -640,75 +643,68 @@ function formatDate(value) {
 }
 
 .section-title {
-  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
   color: #1976d2;
   background: #eaeff6;
   border-bottom: 1px solid #f2f4f8;
-  font-size: 13px;
+  font-size: 11.5px;
   font-weight: 800;
   text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
 
-.form-grid {
+.view-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px;
+  gap: 10px 20px;
+  padding: 12px;
 }
 
-.form-grid1 {
+.view-grid--salary {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
 }
 
-.salary-grid {
-  display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
-  gap: 12px;
-  padding: 14px;
+.view-field {
+  min-width: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed #e2e6ec;
 }
 
-.span-2 {
-  grid-column: span 2;
+.view-field--salary-info,
+.view-field--rate {
+  grid-column: span 1;
 }
 
-.span-3 {
-  grid-column: span 3;
+.view-field-label {
+  color: #6b7280;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
 }
 
-.pds-field :deep(.q-field__control) {
-  min-height: 40px;
-  border-radius: 4px;
-  background: #ffffff;
-}
-
-.pds-field :deep(.q-field__native),
-.pds-field :deep(.q-field__input) {
-  font-weight: 600;
+.view-field-value {
+  margin-top: 1px;
   color: #1f2937;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+  white-space: pre-wrap;
 }
 
-.pds-field-pending :deep(.q-field__control) {
-  border: 1.5px solid #ef4444 !important;
-  background: #fff5f5;
-}
-
-.pds-field-wrap {
-  position: relative;
-}
-
-.pds-field-was {
-  position: absolute;
-  top: -6px;
-  right: 12px;
-  z-index: 1;
-  padding: 0 4px;
-  background: #ffffff;
+.view-field-was {
+  margin-top: 1px;
   color: #b45309;
-  font-size: 11px;
-  line-height: 1;
+  font-size: 10.5px;
+}
+
+.view-field-pending .view-field-value {
+  color: #b45309;
 }
 
 .service-form-actions {
@@ -720,14 +716,46 @@ function formatDate(value) {
 }
 
 @media (max-width: 700px) {
-  .form-grid,
-  .form-grid1,
-  .salary-grid {
+  .pds-modal-card {
+    min-height: calc(100vh - 32px);
+  }
+
+  .detail-card {
+    margin: 8px 8px 0;
+  }
+
+  .employee-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .employee-identity {
+    align-items: flex-start;
+  }
+
+  .employee-avatar {
+    width: 38%;
+    height: 38px;
+    min-width: 48px;
+  }
+
+  .employee-name {
+    font-size: 16px;
+  }
+
+  .employee-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+
+  .view-grid--salary {
     grid-template-columns: 1fr;
   }
 
-  .span-2,
-  .span-3 {
+  .view-field--salary-info,
+  .view-field--rate {
     grid-column: span 1;
   }
 }

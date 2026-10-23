@@ -74,6 +74,10 @@ const routes = [
         component: () => import('@/pages/userProfilePage.vue'),
       },
       {
+        path: 'notifications',
+        component: () => import('@/pages/NotificationsPage.vue'),
+      },
+      {
         path: 'request-status',
         component: () => import('@/pages/RequestStatusPage.vue'),
         meta: { module: 'servicerecords', action: 'view' },
@@ -81,12 +85,12 @@ const routes = [
       {
         path: 'request-status/pds-requests',
         component: () => import('@/pages/PdsUpdateRequestPage.vue'),
-        meta: { module: 'pdsrequests', action: 'view' },
+        meta: { module: 'employeesPDS', action: 'view' },
       },
       {
         path: 'request-status/pds-requests/:employee',
         component: () => import('@/pages/PdsUpdateRequestDetailPage.vue'),
-        meta: { module: 'pdsrequests', action: 'view' },
+        meta: { module: 'employeesPDS', action: 'view' },
       },
       // Libraries (grouped)
       {

@@ -42,7 +42,7 @@
                 class="search-input"
               />
             </div>
-            <div class="col-12 col-sm-4 col-md-4">
+            <!-- <div class="col-12 col-sm-4 col-md-4">
               <q-select
                 v-model="filters.division"
                 :options="divisionOptions"
@@ -55,7 +55,7 @@
                 :disable="!filters.office"
                 class="search-input"
               />
-            </div>
+            </div> -->
             <div class="col-auto">
               <q-btn
                 flat
@@ -91,29 +91,43 @@
           <template #body-cell-ControlNo="props">
             <q-td :props="props">
               <div class="control-badge">
-                <q-icon name="tag" size="14px" class="q-mr-xs text-primary" />
-                <span class="text-weight-bold text-dark font-mono">{{ props.value }}</span>
+                <span class="text-weight-medium text-blue-grey-8">{{ props.value }}</span>
               </div>
             </q-td>
           </template>
 
           <!-- Name Slot -->
           <template #body-cell-name="props">
-            <q-td :props="props">
-              <div class="row items-center q-gutter-x-xs no-wrap">
-                <q-avatar size="34px" class="employee-avatar q-mr-sm">
-                  <!-- <span>{{ getInitials(props.value) }}</span> -->
-                  <img
-                    v-if="props.row.profile_picture"
-                    :src="props.row.profile_picture"
-                    alt="profile"
-                  />
-                  <span v-else>{{ getInitials(props.value) }}</span>
-                </q-avatar>
-                <span class="text-weight-bold text-dark text-uppercase">{{ props.value }}</span>
+          <q-td :props="props">
+            <div class="row items-center q-gutter-x-md no-wrap">
+              <q-avatar
+                size="36px"
+                color="blue-grey-1"
+                text-color="primary"
+                class="text-weight-bold"
+              >
+                <img
+                  v-if="props.row.profile_picture"
+                  :src="props.row.profile_picture"
+                  alt="profile"
+                />
+                <span v-else>{{ getInitials(props.value) }}</span>
+              </q-avatar>
+              <div>
+                <div class="text-weight-semibold text-blue-grey-9 text-uppercase">
+                  {{ props.value }}
+                </div>
+
+                <div
+                  v-if="props.row?.designation || props.row?.services?.designation"
+                  class="text-caption text-grey-7"
+                >
+                  {{ props.row.designation || props.row.services.designation }}
+                </div>
               </div>
-            </q-td>
-          </template>
+            </div>
+          </q-td>
+        </template>
 
           <!-- Actions Slot -->
           <template #body-cell-actions="props">
@@ -204,32 +218,16 @@ const officeOptions = computed(() =>
   })),
 )
 
-// const lastPage = computed(() =>
-//   Math.max(1, Math.ceil(filteredRecords.value.length / tablePagination.value.rowsPerPage)),
-// )
+// const divisionOptions = computed(() => {
+//   const office = lookups.value.offices.find(
+//     (item) => String(item.office_code) === String(filters.office),
+//   )
 
-// const pageFrom = computed(() => {
-//   if (filteredRecords.value.length === 0) return 0
-//   return (tablePagination.value.page - 1) * tablePagination.value.rowsPerPage + 1
+//   return (office?.divisions ?? []).map((division) => ({
+//     label: `${division.division_code} - ${division.description}`,
+//     value: division.division_code,
+//   }))
 // })
-
-// const pageTo = computed(() =>
-//   Math.min(
-//     tablePagination.value.page * tablePagination.value.rowsPerPage,
-//     filteredRecords.value.length,
-//   ),
-// )
-
-const divisionOptions = computed(() => {
-  const office = lookups.value.offices.find(
-    (item) => String(item.office_code) === String(filters.office),
-  )
-
-  return (office?.divisions ?? []).map((division) => ({
-    label: `${division.division_code} - ${division.description}`,
-    value: division.division_code,
-  }))
-})
 
 function handleRowsPerPageChange(rowsPerPage) {
   return onRequest({
@@ -376,15 +374,6 @@ watch(
   box-shadow: 0 2px 4px rgba(27, 138, 62, 0.25);
 }
 
-.control-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #eaeff6;
-  border: 1px solid #f2f4f8;
-}
-
 .font-mono {
   font-family: monospace;
 }
@@ -401,7 +390,23 @@ watch(
   white-space: nowrap;
 }
 
-:deep(.pds-table .q-table__top) {
+:deep(.pds-table thead tr th) {
+  font-weight: 500;
+  color: #64748b;
+  font-size: 13px;
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+:deep(.pds-table tbody td) {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+:deep(.pds-pagination .q-btn) {
+  border-radius: 6px;
+}
+
+/* :deep(.pds-table .q-table__top) {
   padding: 12px 16px;
 }
 
@@ -416,5 +421,5 @@ watch(
 
 :deep(.pds-table tbody tr:hover) {
   background: #eaeff6 !important;
-}
+} */
 </style>

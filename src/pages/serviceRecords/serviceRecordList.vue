@@ -1,7 +1,75 @@
 <template>
   <div class="q-pa-md min-h-[100%]">
     <div class="row items-center justify-between q-mb-md">
-      <div>
+      <q-card flat bordered class="detail-card q-mb-none">
+        <q-card-section class="detail-head">
+          <div class="employee-header">
+            <div class="employee-identity">
+              <q-avatar
+                size="64px"
+                color="blue-grey-1"
+                text-color="primary"
+                class="employee-avatar"
+              >
+                <img
+                  v-if="employeeProfilePicture"
+                  :src="employeeProfilePicture"
+                  alt="Employee profile"
+                />
+                <span v-else class="text-weight-bold text-h6">
+                  {{ getInitials(employeeDisplayName) || '—' }}
+                </span>
+              </q-avatar>
+
+              <div class="employee-copy">
+                <div class="employee-title-row">
+                  <div class="employee-name">
+                    {{ employeeDisplayName || 'Employee information unavailable' }}
+                  </div>
+                </div>
+
+                <div class="employee-meta">
+                  <q-badge color="blue-1" text-color="primary" class="employee-id-badge">
+                    ID #{{ employeeControlNumber || route.params.id }}
+                  </q-badge>
+                  <span class="employee-meta-item">
+                    <q-icon name="cake" size="16px" />
+                    {{ employeeBirthdate || 'No birthdate' }}
+                  </span>
+                  <span class="employee-meta-item">
+                    <q-icon name="apartment" size="16px" />
+                    {{ employeeBirthplace || 'No birthplace' }}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div class="employee-actions">
+              <q-btn
+                v-if="canPrint"
+                outline
+                color="primary"
+                icon="picture_as_pdf"
+                class="create-btn"
+                :disable="filteredServiceRows.length === 0"
+                @click="openExportPreview"
+              >
+                <q-tooltip>Review PDF to export</q-tooltip>
+              </q-btn>
+              <q-btn
+                v-if="canAdd"
+                unelevated
+                color="primary"
+                icon="add"
+                label="New Record"
+                class="create-btn"
+                @click="openAddDialog"
+              />
+            </div>
+          </div>
+        </q-card-section>
+      </q-card>
+      <!-- <div>
         <div class="text-h5 text-weight-bold text-dark">Service Record List</div>
         <div class="text-caption text-grey-7">
           {{ employeeTitle }}
@@ -28,7 +96,7 @@
           class="create-btn"
           @click="openAddDialog"
         />
-      </div>
+      </div> -->
     </div>
 
     <q-card class="card">
@@ -282,7 +350,10 @@
     transition-hide="scale"
     backdrop-filter="blur(4px)"
   >
-    <q-card class="pds-modal-card column no-wrap">
+    <q-card
+      class="pds-modal-card column no-wrap"
+      :class="{ 'pds-modal-card--view': !isFormEditable }"
+    >
       <q-card-section
         class="pds-modal-header row items-center justify-between no-wrap q-pa-md border-none"
       >
@@ -326,9 +397,44 @@
           >
         </div>
 
-        <q-form class="service-form" @submit.prevent="saveServiceRecord">
+        <div v-if="!isFormEditable" class="service-view">
+          <div v-for="section in viewSections" :key="section.title" class="form-section">
+            <div class="section-title">
+              <q-icon :name="section.icon" size="16px" />
+              {{ section.title }}
+            </div>
+            <div class="view-grid" :class="{ 'view-grid--salary': section.layout === 'salary' }">
+              <div
+                v-for="field in section.fields"
+                :key="field.key"
+                class="view-field"
+                :class="{
+                  'view-field-pending': isFieldPending(field.key),
+                  'view-field--salary-info':
+                    section.layout === 'salary' && ['salary_grade', 'step'].includes(field.key),
+                  'view-field--rate':
+                    section.layout === 'salary' &&
+                    ['daily_rate', 'monthly_rate', 'annual_rate'].includes(field.key),
+                }"
+              >
+                <div class="view-field-label">{{ field.label }}</div>
+                <div class="view-field-value">
+                  {{ viewFieldValue(field.key) }}
+                </div>
+                <div v-if="isFieldPending(field.key)" class="view-field-was">
+                  Was: {{ previousValueFor(field.key) }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <q-form v-else class="service-form" @submit.prevent="saveServiceRecord">
           <div class="form-section">
-            <div class="section-title">Assignment Details</div>
+            <div class="section-title">
+              <q-icon :name="serviceSectionIcons.assignment" size="16px" />
+              Assignment Details
+            </div>
             <div class="form-grid1">
               <div class="pds-field-wrap">
                 <span v-if="isFieldPending('from_date')" class="pds-field-was"
@@ -516,7 +622,10 @@
           </div>
 
           <div class="form-section">
-            <div class="section-title">Salary Details</div>
+            <div class="section-title">
+              <q-icon :name="serviceSectionIcons.salary" size="16px" />
+              Salary Details
+            </div>
             <div class="salary-grid">
               <div class="pds-field-wrap">
                 <span v-if="isFieldPending('salary_grade')" class="pds-field-was"
@@ -626,7 +735,10 @@
           </div>
 
           <div class="form-section">
-            <div class="section-title">Separation & Remarks</div>
+            <div class="section-title">
+              <q-icon :name="serviceSectionIcons.separation" size="16px" />
+              Separation & Remarks
+            </div>
             <div class="form-grid">
               <div class="pds-field-wrap">
                 <span v-if="isFieldPending('SepDate')" class="pds-field-was"
@@ -813,15 +925,14 @@ import { useQuasar } from 'quasar'
 import { storeToRefs } from 'pinia'
 import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
-import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
+import { getInitials } from '@/utils/stringUtils'
 // import {usePaginatedTable} from '@/composables/usePaginatedTable'
 import ServiceRecordExportDialog from '@/components/serviceRecords/ServiceRecordExportPreview.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()
 const $q = useQuasar()
-const activityLogsStore = useActivityLogsStore()
 const serviceRecordsStore = useServiceRecordsStore()
 const { isSuperadmin } = storeToRefs(authStore)
 
@@ -841,6 +952,47 @@ const {
 } = storeToRefs(serviceRecordsStore)
 
 const { fetchServices, fetchServiceById } = serviceRecordsStore
+
+const employeeProfile = computed(
+  () =>
+    employee.value?.personal_info ??
+    employee.value?.personalInfo ??
+    employee.value?.employee_profile ??
+    employee.value?.employeeProfile ??
+    employee.value,
+)
+
+function employeeValue(...keys) {
+  for (const source of [employeeProfile.value, employee.value]) {
+    for (const key of keys) {
+      const value = source?.[key]
+      if (typeof value === 'string' && value.trim()) return value.trim()
+      if (typeof value === 'number') return String(value)
+    }
+  }
+  return ''
+}
+
+const employeeDisplayName = computed(() => {
+  const profile = employeeProfile.value
+  return (
+    formatEmployeeName(profile) ||
+    formatEmployeeName(profile?.name) ||
+    employeeValue('fullname', 'full_name', 'FullName', 'name')
+  )
+})
+const employeeControlNumber = computed(() =>
+  employeeValue('control_no', 'ControlNo', 'controlNo', 'pmid', 'PMID'),
+)
+const employeeBirthdate = computed(() =>
+  employeeValue('birthdate', 'birth_date', 'BirthDate', 'date_of_birth'),
+)
+const employeeBirthplace = computed(() =>
+  employeeValue('birthplace', 'birth_place', 'BirthPlace', 'place_of_birth'),
+)
+const employeeProfilePicture = computed(() =>
+  employeeValue('profile_picture', 'profilePicture', 'photo'),
+)
 
 const serviceModalOpen = ref(false)
 const serviceModalMode = ref('view')
@@ -907,8 +1059,54 @@ const normalizedDateRange = computed(() => {
 })
 
 const mergedServiceRows = computed(() => {
+  const profileIds = [
+    route.params.id,
+    employee.value?.id,
+    employee.value?.employee_profile_id,
+    employee.value?.employeeProfileId,
+  ]
+    .filter((value) => value !== null && value !== undefined && value !== '')
+    .map(String)
+  const controlNumbers = [
+    employee.value?.control_no,
+    employee.value?.ControlNo,
+    employee.value?.pmid,
+    employee.value?.PMID,
+  ]
+    .filter((value) => value !== null && value !== undefined && value !== '')
+    .map(String)
+
   const creates = pendingCreates.value
-    .filter((p) => String(p.employeeProfileId) === String(route.params.id))
+    .filter((request) => {
+      const requested = request.requested || {}
+      const profileIdsForRequest = [
+        request.employeeProfileId,
+        request.employee?.id,
+        request.employee?.employee_profile_id,
+        requested.employee_profile_id,
+        requested.employeeProfileId,
+        requested.employee_id,
+      ]
+        .filter((value) => value !== null && value !== undefined && value !== '')
+        .map(String)
+      const controlNumbersForRequest = [
+        request.controlNo,
+        request.employee?.control_no,
+        request.employee?.ControlNo,
+        request.employee?.pmid,
+        request.employee?.PMID,
+        requested.control_no,
+        requested.controlNo,
+        requested.ControlNo,
+      ]
+        .filter((value) => value !== null && value !== undefined && value !== '')
+        .map(String)
+
+      return (
+        profileIdsForRequest.some((id) => profileIds.includes(id)) ||
+        controlNumbersForRequest.some((controlNo) => controlNumbers.includes(controlNo))
+      )
+    })
     .map((p) => ({
       ...p.requested,
       id: p.tempId,
@@ -1058,6 +1256,52 @@ const modalTitle = computed(() => {
   if (isEdit.value) return 'Edit Service Record'
   return 'View Service Record'
 })
+
+const serviceSectionIcons = {
+  assignment: 'assignment_ind',
+  salary: 'payments',
+  separation: 'description',
+}
+
+const viewSections = [
+  {
+    title: 'Assignment Details',
+    icon: serviceSectionIcons.assignment,
+    fields: [
+      { key: 'from_date', label: 'Date From' },
+      { key: 'to_date', label: 'Date To' },
+      { key: 'status', label: 'Status' },
+      { key: 'designation', label: 'Designation' },
+      { key: 'branch', label: 'Branch' },
+      { key: 'office', label: 'Office' },
+      { key: 'division', label: 'Division' },
+      { key: 'section', label: 'Section' },
+    ],
+  },
+  {
+    title: 'Salary Details',
+    icon: serviceSectionIcons.salary,
+    layout: 'salary',
+    fields: [
+      { key: 'salary_grade', label: 'Salary Grade' },
+      { key: 'step', label: 'Step' },
+      { key: 'daily_rate', label: 'Daily Rate' },
+      { key: 'monthly_rate', label: 'Monthly Rate' },
+      { key: 'annual_rate', label: 'Yearly Rate' },
+    ],
+  },
+  {
+    title: 'Separation & Remarks',
+    icon: serviceSectionIcons.separation,
+    fields: [
+      { key: 'SepDate', label: 'Sep. Date' },
+      { key: 'SepCause', label: 'Sep. Cause' },
+      { key: 'LVRemarks', label: 'LV Remarks' },
+      { key: 'renew', label: 'Renew' },
+      { key: 'charges', label: 'Charges' },
+    ],
+  },
+]
 
 const modalIcon = computed(() => {
   if (isCreate.value) return 'add_card'
@@ -1235,6 +1479,17 @@ function previousValueFor(key) {
   return displayFieldValue(serviceFieldValue(activePendingRequest.value?.original, key), key)
 }
 
+function viewFieldValue(key) {
+  const value = serviceFieldValue(serviceForm, key)
+  if (RATE_KEYS.includes(key)) {
+    const num = Number(value)
+    return Number.isFinite(num) && num > 0
+      ? `₱${num.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+      : '—'
+  }
+  return displayFieldValue(value, key)
+}
+
 const pendingFieldKeys = computed(() => new Set(pendingDiffRows.value.map((row) => row.key)))
 
 function isFieldPending(key) {
@@ -1404,15 +1659,6 @@ function formatEmployeeName(row) {
     .filter(Boolean)
     .join(' ')
   return [row.Surname || row.surname, firstMiddle].filter(Boolean).join(', ').toUpperCase()
-}
-
-function formatServiceRecordDetails(source = serviceForm) {
-  const fromDate = source.from_date || source.FromDate || 'No start date'
-  const toDate = source.to_date || source.ToDate || 'Present'
-  const designation =
-    source.designation || source.Designation || source.desig_code || 'No designation'
-
-  return `${employeeTitle.value}: ${designation} (${fromDate} to ${toDate})`
 }
 
 function getServiceId(row) {
@@ -1782,28 +2028,17 @@ async function saveServiceRecord() {
 async function doSave(payload) {
   saving.value = true
   try {
-    const logDetails = formatServiceRecordDetails(payload)
-
-    if (isCreate.value && (isSuperadmin.value || canAdd.value)) {
+    if (isCreate.value && isSuperadmin.value) {
       await serviceRecordsStore.createService(route.params.id, payload)
-      activityLogsStore.addLog('Service Record Added', `Added service record for ${logDetails}.`)
       notify('positive', 'Service record created.', 'check_circle')
       serviceModalOpen.value = false
       await refreshServices()
     } else if (isCreate.value) {
       await serviceRecordsStore.submitCreateRequest(route.params.id, payload)
-      activityLogsStore.addLog(
-        'Service Record Add Requested',
-        `Submitted for review: ${logDetails}.`,
-      )
       notify('info', 'Add request submitted for review.', 'hourglass_top')
       serviceModalOpen.value = false
-    } else if (isSuperadmin.value || canEdit.value) {
+    } else if (isSuperadmin.value) {
       await serviceRecordsStore.updateService(selectedServiceId.value, payload)
-      activityLogsStore.addLog(
-        'Service Record Updated',
-        `Updated service record for ${logDetails}.`,
-      )
       notify('positive', 'Service record updated.', 'check_circle')
       serviceModalOpen.value = false
       await refreshServices()
@@ -1812,10 +2047,6 @@ async function doSave(payload) {
         selectedServiceId.value,
         originalSnapshot.value,
         payload,
-      )
-      activityLogsStore.addLog(
-        'Service Record Edit Requested',
-        `Submitted edit for review: ${logDetails}.`,
       )
       notify('info', 'Edit submitted for review.', 'hourglass_top')
       serviceModalOpen.value = false
@@ -1852,22 +2083,12 @@ async function executeDelete() {
 
   deleting.value = true
   try {
-    const logDetails = formatServiceRecordDetails(recordToDelete.value)
-
-    if (isSuperadmin.value || canDelete.value) {
+    if (isSuperadmin.value) {
       await serviceRecordsStore.deleteService(serviceId)
-      activityLogsStore.addLog(
-        'Service Record Deleted',
-        `Deleted service record for ${logDetails}.`,
-      )
       notify('positive', 'Service record deleted.', 'check_circle')
       await refreshServices()
     } else {
       await serviceRecordsStore.submitDeleteRequest(serviceId, recordToDelete.value)
-      activityLogsStore.addLog(
-        'Service Record Delete Requested',
-        `Submitted deletion for review: ${logDetails}.`,
-      )
       notify('info', 'Delete request submitted for review.', 'hourglass_top')
     }
     deleteDialog.value = false
@@ -1895,10 +2116,6 @@ async function approvePending() {
   approving.value = true
   try {
     await serviceRecordsStore.approveChangeRequest(id)
-    activityLogsStore.addLog(
-      'Service Record Request Approved',
-      `Approved request for ${formatServiceRecordDetails(serviceForm)}.`,
-    )
     notify('positive', 'Request approved.', 'check_circle')
     closeServiceModal()
     await refreshServices()
@@ -2019,10 +2236,143 @@ watch(filteredServiceRows, () => {
   min-height: 100%;
 }
 
+.detail-card {
+  width: 100%;
+  overflow: hidden;
+  border-color: #e3e8ef;
+  border-radius: 12px;
+  background: #ffffff;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+
+/* .detail-head {
+  padding: 18px 20px;
+} */
+
+.employee-header,
+.employee-identity,
+.employee-title-row,
+.employee-meta,
+.employee-meta-item,
+.employee-actions {
+  display: flex;
+  align-items: center;
+}
+
+.employee-header {
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.employee-identity {
+  min-width: 0;
+  gap: 16px;
+}
+
+.employee-avatar {
+  flex: 0 0 auto;
+  border: 1px solid #dbeafe;
+  border-radius: 50%;
+}
+
+.employee-avatar :deep(img) {
+  object-fit: cover;
+}
+
+.employee-copy {
+  min-width: 0;
+}
+
+.employee-title-row {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.employee-name {
+  color: #172033;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.employee-id-badge {
+  padding: 5px 8px;
+  border: 1px solid #bfdbfe;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.25px;
+}
+
+.employee-meta {
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin-top: 8px;
+}
+
+.employee-meta-item {
+  min-width: 0;
+  gap: 6px;
+  color: #667085;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.employee-meta-item .q-icon {
+  flex: 0 0 auto;
+  color: #98a2b3;
+}
+
+.employee-actions {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
 .create-btn {
   border-radius: 4px;
   font-weight: 600;
-  padding: 8px 16px;
+  padding: 4px 8px;
+}
+
+@media (max-width: 700px) {
+  .detail-head {
+    padding: 16px;
+  }
+
+  .employee-header {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .employee-identity {
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .employee-avatar {
+    width: 52px;
+    height: 52px;
+    min-width: 52px;
+    border-radius: 10px;
+  }
+
+  .employee-name {
+    font-size: 17px;
+  }
+
+  .employee-meta {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .employee-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 .rows-per-page-select {
@@ -2226,6 +2576,79 @@ watch(filteredServiceRows, () => {
   line-height: 1;
 }
 
+.service-view {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+  padding-left: 14px;
+  padding-right: 16px;
+  padding-top: 8px;
+}
+
+.service-view .form-section {
+  margin-bottom: 10px;
+}
+
+.service-view .section-title {
+  padding: 7px 12px;
+  font-size: 11.5px;
+  letter-spacing: 0.4px;
+}
+
+.view-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  padding: 12px;
+}
+
+.view-grid--salary {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+.view-field {
+  min-width: 0;
+  padding-bottom: 4px;
+  border-bottom: 1px dashed #e2e6ec;
+}
+
+.view-field--salary-info {
+  grid-column: span 1;
+}
+
+.view-field--rate {
+  grid-column: span 1;
+}
+
+.view-field-label {
+  color: #6b7280;
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.view-field-value {
+  margin-top: 1px;
+  color: #1f2937;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  word-break: break-word;
+  white-space: pre-wrap;
+}
+
+.view-field-was {
+  margin-top: 1px;
+  color: #b45309;
+  font-size: 10.5px;
+}
+
+.view-field-pending .view-field-value {
+  color: #b45309;
+}
+
 .bio-grid {
   display: grid;
   grid-template-columns: 40px 1fr 1fr 1fr;
@@ -2295,6 +2718,25 @@ watch(filteredServiceRows, () => {
   font-weight: 900;
 }
 
+.detail-card,
+.review-card,
+.empty-card {
+  border-color: #dfe7f0;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 10px 24px rgba(15, 23, 42, 0.05);
+}
+
+.detail-head {
+  padding: 12px;
+  background: linear-gradient(90deg, rgba(25, 118, 210, 0.1), rgba(255, 255, 255, 0) 52%), #ffffff;
+}
+
+.employee-avatar {
+  border: 3px solid #ffffff;
+  box-shadow: 0 8px 18px rgba(15, 23, 42, 0.12);
+}
+
 .purpose-row span {
   display: block;
   border-bottom: 1px solid #000000;
@@ -2333,6 +2775,32 @@ watch(filteredServiceRows, () => {
   max-height: calc(100vh - 32px);
   overflow: hidden;
   background: #f5f7fa;
+}
+
+.pds-modal-card--view {
+  width: 900px;
+  min-height: unset;
+}
+
+.pds-modal-card--view .pds-modal-header {
+  padding: 8px 12px;
+}
+
+.pds-modal-card--view .pds-modal-avatar {
+  width: 30px;
+  height: 30px;
+  min-width: 30px;
+  font-size: 17px;
+}
+
+.pds-modal-card--view .pds-modal-header .text-subtitle1 {
+  font-size: 15px;
+}
+
+.pds-modal-card--view .pending-status-line {
+  padding: 6px 10px;
+  font-size: 11.5px;
+  margin: 8px 16px;
 }
 
 .pds-modal-header {
@@ -2406,6 +2874,9 @@ watch(filteredServiceRows, () => {
 }
 
 .section-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
   padding: 10px 14px;
   color: #1976d2;
   background: #eaeff6;
@@ -2495,8 +2966,14 @@ watch(filteredServiceRows, () => {
   .form-grid,
   .salary-grid,
   .sg-step-row,
-  .rate-row {
+  .rate-row,
+  .view-grid--salary {
     grid-template-columns: 1fr;
+  }
+
+  .view-field--salary-info,
+  .view-field--rate {
+    grid-column: span 1;
   }
 
   .span-2 {
