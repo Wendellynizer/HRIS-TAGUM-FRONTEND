@@ -227,6 +227,47 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <q-dialog v-model="attachmentDialogOpen">
+    <q-card class="attachment-dialog-card">
+      <q-card-section class="row items-center justify-between q-py-sm">
+        <div class="text-subtitle1 text-weight-bold">Announcement attachment</div>
+        <q-btn flat round dense icon="close" aria-label="Close attachment" v-close-popup />
+      </q-card-section>
+      <q-separator />
+
+      <q-card-section class="attachment-dialog-content">
+        <q-img
+          v-if="attachmentPreviewType === 'image'"
+          :src="selectedAttachmentUrl"
+          fit="contain"
+          class="attachment-dialog-image"
+        />
+        <iframe
+          v-else-if="attachmentPreviewType === 'pdf'"
+          :src="selectedAttachmentUrl"
+          title="Announcement attachment PDF"
+          class="attachment-dialog-pdf"
+        />
+        <div v-else class="attachment-unavailable">
+          <q-icon name="description" size="48px" color="blue-grey-5" />
+          <div class="text-body1 text-weight-medium q-mt-sm">
+            This file type cannot be previewed here.
+          </div>
+          <q-btn
+            tag="a"
+            :href="selectedAttachmentUrl"
+            :download="attachmentFileName"
+            unelevated
+            color="primary"
+            icon="download"
+            label="Download file"
+            class="q-mt-md"
+          />
+        </div>
+      </q-card-section>
+    </q-card>
+  </q-dialog>
 </template>
 
 <script setup>
@@ -237,6 +278,8 @@ import announcementService from '@/services/announcementService'
 const $q = useQuasar()
 
 const formDialogOpen = ref(false)
+const attachmentDialogOpen = ref(false)
+const selectedAttachmentUrl = ref('')
 const loading = ref(false)
 const submitting = ref(false)
 const announcements = ref([])
@@ -290,6 +333,16 @@ const attachmentPreview = computed(() => {
     url: previewUrl.value,
     isImage: form.attachment.type?.startsWith('image/'),
   }
+})
+const attachmentPreviewType = computed(() => {
+  const path = selectedAttachmentUrl.value.split(/[?#]/, 1)[0].toLowerCase()
+  if (/\.(png|jpe?g|gif|webp|bmp|svg)$/.test(path)) return 'image'
+  if (/\.pdf$/.test(path)) return 'pdf'
+  return 'other'
+})
+const attachmentFileName = computed(() => {
+  const path = selectedAttachmentUrl.value.split(/[?#]/, 1)[0]
+  return path.split('/').pop() || 'announcement-attachment'
 })
 
 function resetErrors() {
@@ -367,7 +420,8 @@ function notify(type, message, icon) {
 }
 
 function openAttachment(url) {
-  window.open(url, '_blank', 'noopener,noreferrer')
+  selectedAttachmentUrl.value = url
+  attachmentDialogOpen.value = true
 }
 
 async function fetchAnnouncements() {
@@ -487,6 +541,40 @@ onBeforeUnmount(() => {
 .form-card {
   width: 560px;
   max-width: 92vw;
+}
+
+.attachment-dialog-card {
+  width: 900px;
+  max-width: 94vw;
+}
+
+.attachment-dialog-content {
+  min-height: 240px;
+  padding: 16px;
+  background: #f8fafc;
+}
+
+.attachment-dialog-image {
+  height: min(72vh, 680px);
+  background: #ffffff;
+}
+
+.attachment-dialog-pdf {
+  display: block;
+  width: 100%;
+  height: min(72vh, 680px);
+  border: 0;
+  background: #ffffff;
+}
+
+.attachment-unavailable {
+  display: flex;
+  min-height: 240px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #475569;
+  text-align: center;
 }
 
 .list-card {
