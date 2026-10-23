@@ -23,13 +23,21 @@
       />
     </div>
 
-    <div class="monitoring-row">
+    <div class="demographics-stack">
       <q-card class="card workforce-card shadow-2">
-        <q-card-section>
+        <q-card-section class="demographics-header">
           <div class="row items-center justify-between q-col-gutter-md">
-            <div>
-              <div class="text-h6 text-weight-bold">Workforce Demographics</div>
-              <div class="text-caption text-grey-6">Age distribution and announcements</div>
+            <div class="row items-center justify-between q-mb-none q-col-gutter-sm">
+              <div class="row items-center q-gutter-sm">
+                <q-avatar size="38px" class="section-icon info">
+                  <q-icon name="people" size="20px" />
+                </q-avatar>
+
+                <div class="col q-gutter-none">
+                  <div class="text-h6 text-weight-bold">Workforce Demographics</div>
+                  <div class="text-caption text-grey-6">Age and gender distribution</div>
+                </div>
+              </div>
             </div>
 
             <q-input
@@ -57,11 +65,13 @@
 
         <q-separator />
 
-        <q-card-section class="relative-position">
+        <q-card-section class="relative-position demographics-body">
           <q-inner-loading :showing="loading" color="primary" />
 
-          <div class="q-pa-md">
-            <div class="col-12 col-md-7">
+          <div class="demographics-grid">
+            <section class="age-distribution-panel">
+              <div class="section-kicker q-mb-sm">Age Distribution</div>
+
               <div v-for="item in ageBrackets" :key="item.label" class="age-row">
                 <div class="row justify-between">
                   <span>{{ item.label }}</span>
@@ -71,16 +81,152 @@
                 <q-linear-progress
                   :value="progressValue(item.value)"
                   rounded
-                  size="7px"
+                  size="7p  x"
                   class="q-mt-xs"
                 />
+              </div>
+            </section>
+            
+            <section class="gender-distribution-panel">
+              <div class="row items-center justify-between q-mb-md">
+                <div class="section-kicker">Gender Distribution</div>
+                <div class="text-caption text-grey-6">{{ totalEmployees }} total employees</div>
+              </div>
+
+              <div class="gender-summary compact">
+                <div v-for="item in genderSummary" :key="item.label" class="gender-summary-row">
+                  <div class="row items-center justify-between">
+                    <div class="row items-center q-gutter-sm">
+                      <span :class="['gender-marker', item.tone]" />
+                      <span class="text-body2 text-weight-medium">{{ item.label }}</span>
+                    </div>
+                    <div class="text-body2 text-weight-bold">
+                      {{ item.value }}
+                      <span class="text-caption text-grey-6">({{ item.percent }}%)</span>
+                    </div>
+                  </div>
+                  <q-linear-progress
+                    :value="item.percent / 100"
+                    rounded
+                    size="7px"
+                    :color="item.color"
+                    track-color="grey-3"
+                    class="q-mt-sm"
+                  />
+                </div>
+              </div>
+            </section>
+          </div>
+        </q-card-section>
+      </q-card>
+    </div>
+
+    <div class="monitoring-row">
+      <q-card class="card monitoring-card shadow-1">
+        <q-card-section class="monitoring-section">
+          <div class="row items-center q-gutter-sm">
+            <q-avatar size="36px" class="section-icon warning">
+              <q-icon name="hourglass_bottom" size="20px" />
+            </q-avatar>
+            <div class="col">
+              <div class="row items-center justify-between">
+                <div class="text-h6 text-weight-bold">Approaching Retirement</div>
+                <q-chip dense color="warning" text-color="white" size="sm">
+                  {{ retirementSoon.length }}
+                </q-chip>
+              </div>
+              <div class="text-caption text-grey-6">
+                {{ retirementSoon.length }} turning 65 within 6 months
               </div>
             </div>
           </div>
         </q-card-section>
+
+        <q-table
+          flat
+          :rows="retirementSoon"
+          :columns="retirementColumns"
+          row-key="id"
+          :rows-per-page-options="[5]"
+          class="monitoring-table"
+          no-data-label="No employees approaching retirement"
+        />
       </q-card>
-      <div class="col-12 col-md-5">
-        <div class="announcement-panel">
+
+      <q-card class="card monitoring-card">
+        <q-card-section class="monitoring-section">
+          <div class="row items-center q-gutter-sm">
+            <q-avatar size="36px" class="section-icon danger">
+              <q-icon name="elderly" size="20px" />
+            </q-avatar>
+            <div class="col">
+              <div class="row items-center justify-between">
+                <div class="text-h6 text-weight-bold">Employees 65+</div>
+                <q-chip dense color="red" text-color="white" size="sm">
+                  {{ seniorEmployees.length }}
+                </q-chip>
+              </div>
+              <div class="text-caption text-grey-6">
+                {{ seniorEmployees.length }} currently aged 65 and above
+              </div>
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-table
+          flat
+          :rows="seniorEmployees"
+          :columns="seniorColumns"
+          row-key="id"
+          :rows-per-page-options="[5]"
+          class="monitoring-table"
+          no-data-label="No employees aged 65 and above"
+        />
+      </q-card>
+    </div>
+    <div class="contract-row">
+      <q-card class="card contracts-ending-card">
+        <q-card-section class="contracts-section">
+          <div class="contracts-heading">
+            <q-avatar size="36px" class="section-icon accent">
+              <q-icon name="timer" size="20px" />
+            </q-avatar>
+            <div class="col">
+              <div class="text-h6 text-weight-bold">Contracts Ending Soon</div>
+              <div class="text-caption text-grey-6">
+                Casual & Job Order ending within 2 months from {{ displaySelectedDate }}
+              </div>
+            </div>
+            <div class="contract-counts">
+              <div v-for="item in contractSummary" :key="item.label" class="contract-count-card">
+                <!-- <q-avatar size="32px" :class="['contract-icon', item.tone]">
+                  <q-icon :name="item.icon" size="17px" />
+                </q-avatar> -->
+                <div>
+                  <div class="count-label">{{ item.label }}</div>
+                  <div class="count-value">{{ item.value }}</div>
+                </div>
+              </div>
+              <!-- <q-chip dense color="primary" text-color="white" size="sm">
+                {{ contractsEndingSoon.length }} total
+              </q-chip> -->
+            </div>
+          </div>
+        </q-card-section>
+
+        <q-table
+          flat
+          :rows="contractsEndingSoon"
+          :columns="contractColumns"
+          row-key="id"
+          :rows-per-page-options="[5]"
+          class="monitoring-table"
+          no-data-label="No contracts ending soon"
+        />
+      </q-card>
+
+      <q-card class="card announcement-card shadow-1">
+        <q-card-section class="announcement-section">
           <div class="row items-center q-gutter-sm q-mb-sm">
             <q-avatar size="34px" class="section-icon info">
               <q-icon name="campaign" size="18px" />
@@ -189,175 +335,7 @@
               </div>
             </div>
           </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="contract-row">
-      <q-card class="card summary-card">
-        <section class="summary-panel contract-monitoring-panel">
-          <q-card-section class="summary-heading">
-            <q-avatar size="40px" class="section-icon primary">
-              <q-icon name="assignment" size="21px" />
-            </q-avatar>
-            <div class="col">
-              <div class="text-h6 text-weight-bold">Contract Monitoring</div>
-              <div class="text-caption text-grey-6">
-                Ending within 2 months from {{ displaySelectedDate }}
-              </div>
-            </div>
-            <q-badge rounded color="primary" class="summary-total">
-              {{ contractsEndingSoon.length }} total
-            </q-badge>
-          </q-card-section>
-
-          <q-card-section class="summary-content">
-            <div class="contract-summary-grid">
-              <div v-for="item in contractSummary" :key="item.label" class="contract-summary">
-                <q-avatar size="42px" :class="['contract-icon', item.tone]">
-                  <q-icon :name="item.icon" size="22px" />
-                </q-avatar>
-                <div>
-                  <div class="text-caption text-grey-6">{{ item.label }}</div>
-                  <div class="text-h5 text-weight-bold">{{ item.value }}</div>
-                </div>
-              </div>
-            </div>
-          </q-card-section>
-        </section>
-
-        <q-separator vertical class="summary-separator" />
-
-        <section class="summary-panel gender-panel">
-          <q-card-section class="summary-heading">
-            <q-avatar size="40px" class="section-icon info">
-              <q-icon name="wc" size="21px" />
-            </q-avatar>
-            <div class="col">
-              <div class="text-h6 text-weight-bold">Gender</div>
-              <div class="text-caption text-grey-6">Workforce distribution</div>
-            </div>
-            <q-badge rounded color="grey-7" class="summary-total">
-              {{ totalEmployees }} total
-            </q-badge>
-          </q-card-section>
-
-          <q-card-section class="summary-content gender-summary">
-            <div v-for="item in genderSummary" :key="item.label" class="gender-summary-row">
-              <div class="row items-center justify-between">
-                <div class="row items-center q-gutter-sm">
-                  <span :class="['gender-marker', item.tone]" />
-                  <span class="text-body2 text-weight-medium">{{ item.label }}</span>
-                </div>
-                <div class="text-body2 text-weight-bold">
-                  {{ item.value }}
-                  <span class="text-caption text-grey-6">({{ item.percent }}%)</span>
-                </div>
-              </div>
-              <q-linear-progress
-                :value="item.percent / 100"
-                rounded
-                size="7px"
-                :color="item.color"
-                track-color="grey-3"
-                class="q-mt-sm"
-              />
-            </div>
-          </q-card-section>
-        </section>
-      </q-card>
-
-      <q-card class="card">
-        <q-card-section>
-          <div class="row items-center q-gutter-sm">
-            <q-avatar size="36px" class="section-icon accent">
-              <q-icon name="timer" size="20px" />
-            </q-avatar>
-            <div class="col">
-              <div class="row items-center justify-between">
-                <div class="text-h6 text-weight-bold">Contracts Ending Soon</div>
-                <q-chip dense color="primary" text-color="white" size="sm">
-                  {{ contractsEndingSoon.length }}
-                </q-chip>
-              </div>
-              <div class="text-caption text-grey-6">Casual & Job Order ending within 2 months</div>
-            </div>
-          </div>
         </q-card-section>
-
-        <q-table
-          flat
-          :rows="contractsEndingSoon"
-          :columns="contractColumns"
-          row-key="id"
-          :rows-per-page-options="[5]"
-          class="monitoring-table"
-          no-data-label="No contracts ending soon"
-        />
-      </q-card>
-    </div>
-
-    <div class="monitoring-row">
-      <q-card class="card monitoring-card shadow-1">
-        <q-card-section>
-          <div class="row items-center q-gutter-sm">
-            <q-avatar size="36px" class="section-icon warning">
-              <q-icon name="hourglass_bottom" size="20px" />
-            </q-avatar>
-            <div class="col">
-              <div class="row items-center justify-between">
-                <div class="text-h6 text-weight-bold">Approaching Retirement</div>
-                <q-chip dense color="warning" text-color="white" size="sm">
-                  {{ retirementSoon.length }}
-                </q-chip>
-              </div>
-              <div class="text-caption text-grey-6">
-                {{ retirementSoon.length }} turning 65 within 6 months
-              </div>
-            </div>
-          </div>
-        </q-card-section>
-
-        <q-table
-          flat
-          :rows="retirementSoon"
-          :columns="retirementColumns"
-          row-key="id"
-          :rows-per-page-options="[5]"
-          class="monitoring-table"
-          no-data-label="No employees approaching retirement"
-        />
-      </q-card>
-
-      <q-card class="card monitoring-card">
-        <q-card-section>
-          <div class="row items-center q-gutter-sm">
-            <q-avatar size="36px" class="section-icon danger">
-              <q-icon name="elderly" size="20px" />
-            </q-avatar>
-            <div class="col">
-              <div class="row items-center justify-between">
-                <div class="text-h6 text-weight-bold">Employees 65+</div>
-                <q-chip dense color="red" text-color="white" size="sm">
-                  {{ seniorEmployees.length }}
-                </q-chip>
-              </div>
-              <div class="text-caption text-grey-6">
-                {{ seniorEmployees.length }} currently aged 65 and above
-              </div>
-            </div>
-          </div>
-        </q-card-section>
-
-        <q-table
-          flat
-          :rows="seniorEmployees"
-          :columns="seniorColumns"
-          row-key="id"
-          :rows-per-page-options="[5]"
-          class="monitoring-table"
-          no-data-label="No employees aged 65 and above"
-        />
       </q-card>
     </div>
   </div>
@@ -585,7 +563,7 @@ const kpiCards = computed(() => {
       label: titleCase(status),
       value,
       icon: statusIcons[status] || 'groups',
-      caption: 'Filter employee profiles',
+      // caption: 'Filter employee profiles',
       status,
     }))
 
@@ -887,7 +865,7 @@ onMounted(fetchEmployees)
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 100px);
-  gap: 20px;
+  gap: 16px;
 }
 
 .dashboard-hero {
@@ -933,12 +911,61 @@ onMounted(fetchEmployees)
 .kpi-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 14px;
+  gap: 12px;
 }
 
 .age-row {
-  margin-bottom: 13px;
+  margin-bottom: 8px;
   font-size: 14px;
+}
+
+.age-row:last-child {
+  margin-bottom: 0;
+}
+
+.demographics-stack {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 16px;
+}
+
+.demographics-header,
+.demographics-body,
+.announcement-section,
+.contracts-section,
+.monitoring-section {
+  padding: 14px;
+}
+
+.demographics-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.55fr);
+  align-items: start;
+  gap: 12px;
+}
+
+.age-distribution-panel,
+.gender-distribution-panel {
+  min-width: 0;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+  background: #ffffff;
+  padding: 12px;
+}
+
+.age-distribution-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+
+.gender-distribution-panel {
+  background: linear-gradient(180deg, #ffffff 0%, #fbf7ff 100%);
+}
+
+.section-kicker {
+  color: #334155;
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .gender-panel {
@@ -949,6 +976,10 @@ onMounted(fetchEmployees)
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+
+.gender-summary.compact {
+  gap: 14px;
 }
 
 .gender-summary-row {
@@ -1022,8 +1053,15 @@ onMounted(fetchEmployees)
 .monitoring-row,
 .contract-row {
   display: grid;
+  gap: 16px;
+}
+
+.monitoring-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 20px;
+}
+
+.contract-row {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .summary-card {
@@ -1094,25 +1132,21 @@ onMounted(fetchEmployees)
   color: #6a1b9a;
 }
 
-.announcement-panel {
-  height: 100%;
-  border-radius: 10px;
-  background: #ffffff;
-  border: 1px solid #eef0f2;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
-  padding: 16px;
+.announcement-card {
+  overflow: hidden;
 }
 
 .announcement-display {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+  display: grid;
+  grid-template-columns: minmax(280px, 0.7fr) minmax(0, 1.3fr);
+  align-items: stretch;
+  gap: 12px;
 }
 
 .announcement-media {
-  min-height: 290px;
+  min-height: 208px;
   border: 1px solid #edf1f7;
-  border-radius: 12px;
+  border-radius: 8px;
   background: linear-gradient(135deg, #faf7ff 0%, #f3f8ff 100%);
   display: flex;
   align-items: center;
@@ -1123,7 +1157,7 @@ onMounted(fetchEmployees)
 .announcement-asset {
   width: 100%;
   height: 100%;
-  min-height: 290px;
+  min-height: 208px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1131,7 +1165,7 @@ onMounted(fetchEmployees)
 
 .announcement-asset img {
   width: 100%;
-  height: 290px;
+  height: 208px;
   object-fit: cover;
   display: block;
 }
@@ -1142,7 +1176,7 @@ onMounted(fetchEmployees)
   align-items: center;
   justify-content: center;
   gap: 8px;
-  height: 170px;
+  height: 208px;
   width: 100%;
   color: #4b5563;
   background: linear-gradient(135deg, #eef4ff 0%, #f4f0ff 100%);
@@ -1157,22 +1191,25 @@ onMounted(fetchEmployees)
   justify-content: center;
   gap: 8px;
   width: 100%;
-  min-height: 290px;
+  min-height: 168px;
   color: #7c3aed;
   background: linear-gradient(135deg, #f4edff 0%, #edf6ff 100%);
-  border-radius: 12px;
+  border-radius: 8px;
 }
 
 .announcement-copy {
+  min-height: 168px;
   background: #f9fafb;
   border: 1px solid #eef2f7;
-  border-radius: 10px;
-  padding: 12px 14px;
+  border-radius: 8px;
+  padding: 14px 16px;
 }
 
 .announcement-controls {
-  min-height: 25px;
+  grid-column: 1 / -1;
+  min-height: 20px;
   align-items: center;
+  margin-top: -2px;
   opacity: 0.38;
   transition: opacity 180ms ease;
 }
@@ -1220,6 +1257,54 @@ onMounted(fetchEmployees)
   align-items: center;
   gap: 14px;
   border: 1px solid #eef0f2;
+}
+
+.contracts-ending-card {
+  overflow: hidden;
+}
+
+.contracts-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.contracts-heading .col {
+  min-width: 0;
+}
+
+.contract-counts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.contract-count-card {
+  min-width: 116px;
+  border: 1px solid #e8edf4;
+  border-radius: 8px;
+  background: #f8fafc;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.count-label {
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.1;
+}
+
+.count-value {
+  color: #172033;
+  font-size: 20px;
+  font-weight: 850;
+  line-height: 1;
 }
 
 .contract-icon.incoming {
@@ -1271,8 +1356,20 @@ onMounted(fetchEmployees)
 @media (max-width: 960px) {
   .dashboard-hero,
   .monitoring-row,
-  .contract-row {
+  .contract-row,
+  .demographics-grid,
+  .announcement-display {
     grid-template-columns: 1fr;
+  }
+
+  .contracts-heading {
+    flex-wrap: wrap;
+  }
+
+  .contract-counts {
+    width: 100%;
+    justify-content: flex-start;
+    margin-left: 48px;
   }
 
   .summary-card {
@@ -1290,6 +1387,24 @@ onMounted(fetchEmployees)
 }
 
 @media (max-width: 560px) {
+  .demographics-grid {
+    padding: 0;
+  }
+
+  .age-distribution-panel,
+  .gender-distribution-panel {
+    padding: 14px;
+  }
+
+  .contract-counts {
+    margin-left: 0;
+  }
+
+  .contract-count-card {
+    min-width: 0;
+    flex: 1 1 140px;
+  }
+
   .summary-heading {
     flex-wrap: wrap;
   }

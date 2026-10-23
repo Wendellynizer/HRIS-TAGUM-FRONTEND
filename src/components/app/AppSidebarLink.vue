@@ -9,12 +9,17 @@
     :class="{ 'sidebar-item-parent-active': isChildActive }"
   >
     <template #header>
-      <q-item-section avatar>
-        <q-icon :name="item.icon" size="21px" />
+      <q-item-section side>
+        <q-icon
+          :name="item.icon"
+          size="21px"
+          color="inherit"
+          :class="!isChildActive || 'text-primary'"
+        />
       </q-item-section>
 
       <q-item-section>
-        <q-item-label>{{ item.label }}</q-item-label>
+        <q-item-label class="sidebar-item-label text-weight-medium">{{ item.label }}</q-item-label>
       </q-item-section>
     </template>
 
@@ -29,7 +34,18 @@
       class="sidebar-item sidebar-subitem"
     >
       <q-item-section>
-        <q-item-label>{{ child.label }}</q-item-label>
+        <q-item-label class="sidebar-item-label">{{ child.label }}</q-item-label>
+      </q-item-section>
+
+      <q-item-section v-if="child.badge > 0" side>
+        <q-badge
+          rounded
+          color="grey-2"
+          text-color="grey-8"
+          class="sidebar-badge sidebar-badge--muted"
+        >
+          {{ child.badge }}
+        </q-badge>
       </q-item-section>
     </q-item>
   </q-expansion-item>
@@ -50,6 +66,10 @@
 
     <q-item-section>
       <q-item-label class="text-weight-medium">{{ item.label }}</q-item-label>
+    </q-item-section>
+
+    <q-item-section v-if="item.badge > 0" side>
+      <q-badge rounded color="negative" class="sidebar-badge">{{ item.badge }}</q-badge>
     </q-item-section>
   </q-item>
 </template>
@@ -117,6 +137,10 @@ watch(isChildActive, (active) => {
     background-color 0.18s ease,
     color 0.18s ease,
     transform 0.18s ease;
+}
+
+.sidebar-item-label {
+  white-space: nowrap;
 }
 
 .sidebar-item:hover {
@@ -218,5 +242,18 @@ watch(isChildActive, (active) => {
 :deep(.q-expansion-item__container > .q-item:hover) {
   background: #f6f8fb;
   color: #1976d2;
+}
+
+.sidebar-badge {
+  min-width: 10px;
+  padding: 2px 6px;
+
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.sidebar-badge--muted {
+  border: 1px solid #e5e7eb;
 }
 </style>
