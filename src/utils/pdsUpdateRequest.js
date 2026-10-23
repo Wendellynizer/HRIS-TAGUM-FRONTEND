@@ -386,12 +386,181 @@ export function sectionLabel(section) {
   return pdsSectionLabels[section] || titleize(section)
 }
 
+// Labels for the record-based PDS update tables (children, civil service,
+// education, ...). Keys mirror the normalized columns returned by the backend.
+const recordFieldLabels = {
+  child_name: 'Child Name',
+  birthdate: 'Date of Birth',
+  civil_serve: 'Career Service',
+  codes: 'Code',
+  dates: 'Date of Examination',
+  rates: 'Rating',
+  place: 'Place of Examination',
+  lnumber: 'License No.',
+  ldate: 'Date of Validity',
+  education: 'Level',
+  school: 'Name of School',
+  degree: 'Degree / Course',
+  from: 'From',
+  to: 'To',
+  graduated: 'Graduated',
+  honors: 'Scholarship / Academic Honors',
+  num_units: 'Highest Level / Units Earned',
+  orders: 'Orders',
+  year_level: 'Year Level',
+  year_graduated: 'Year Graduated',
+  date_attend: 'Date Attended',
+  non_academic: 'Non-Academic Distinction',
+  organization: 'Membership in Organization',
+  name: 'Name',
+  address: 'Address',
+  telno: 'Contact No.',
+  skill: 'Skills and Hobbies',
+  training: 'Title',
+  num_hours: 'Number of Hours',
+  conductor: 'Conducted / Sponsored By',
+  date_from: 'From',
+  date_to: 'To',
+  type: 'Type',
+  org_name: 'Organization',
+  no_hours: 'Number of Hours',
+  org_position: 'Position',
+  position: 'Position Title',
+  company: 'Company / Agency',
+  salary: 'Monthly Salary',
+  grade: 'Salary Grade',
+  gov: 'Government Service',
+}
+
+// The column used to identify/label a record-based update row.
+const recordPrimaryFields = {
+  children: 'child_name',
+  'civil-service': 'civil_serve',
+  education: 'education',
+  'non-academic': 'non_academic',
+  organization: 'organization',
+  reference: 'name',
+  skills: 'skill',
+  training: 'training',
+  voluntary: 'org_name',
+  'work-experience': 'position',
+}
+
+function recordFieldLabel(key) {
+  return recordFieldLabels[key] || titleize(key)
+}
+
+function isRecordDataKey(key) {
+  return !PDS_META_KEYS.includes(key)
+}
+
+// Columns for the Personal Information & Family tab (tblPDSUpdates), which
+// stores a label plus the data-from / data-to values.
+export const personalInfoRequestColumns = [
+  { name: 'field', label: 'Request Field', field: 'field', align: 'left' },
+  { name: 'oldValue', label: 'Data From', field: 'oldValue', align: 'left' },
+  { name: 'newValue', label: 'Data To', field: 'newValue', align: 'left' },
+]
+
+// Columns for each record-based tab. Field names mirror the normalized keys
+// returned by the backend, with labels matching the PDS sections.
+export const recordTableColumns = {
+  children: [
+    { name: 'child_name', label: 'Child Name', field: 'child_name', align: 'left' },
+    { name: 'birthdate', label: 'Date of Birth', field: 'birthdate', align: 'left' },
+  ],
+  'civil-service': [
+    { name: 'civil_serve', label: 'Career Service', field: 'civil_serve', align: 'left' },
+    { name: 'rates', label: 'Rating', field: 'rates', align: 'left' },
+    { name: 'dates', label: 'Date of Examination', field: 'dates', align: 'left' },
+    { name: 'place', label: 'Place of Examination', field: 'place', align: 'left' },
+    { name: 'lnumber', label: 'License No.', field: 'lnumber', align: 'left' },
+    { name: 'ldate', label: 'Date of Validity', field: 'ldate', align: 'left' },
+  ],
+  education: [
+    { name: 'education', label: 'Level', field: 'education', align: 'left' },
+    { name: 'school', label: 'Name of School', field: 'school', align: 'left' },
+    { name: 'degree', label: 'Degree / Course', field: 'degree', align: 'left' },
+    { name: 'from', label: 'From', field: 'from', align: 'left' },
+    { name: 'to', label: 'To', field: 'to', align: 'left' },
+    {
+      name: 'num_units',
+      label: 'Highest Level / Units Earned',
+      field: 'num_units',
+      align: 'left',
+    },
+    { name: 'year_graduated', label: 'Year Graduated', field: 'year_graduated', align: 'left' },
+    {
+      name: 'honors',
+      label: 'Scholarship / Academic Honors',
+      field: 'honors',
+      align: 'left',
+    },
+  ],
+  'non-academic': [
+    {
+      name: 'non_academic',
+      label: 'Non-Academic Distinction',
+      field: 'non_academic',
+      align: 'left',
+    },
+  ],
+  organization: [
+    {
+      name: 'organization',
+      label: 'Membership in Organization',
+      field: 'organization',
+      align: 'left',
+    },
+  ],
+  reference: [
+    { name: 'name', label: 'Name', field: 'name', align: 'left' },
+    { name: 'address', label: 'Address', field: 'address', align: 'left' },
+    { name: 'telno', label: 'Contact No.', field: 'telno', align: 'left' },
+  ],
+  skills: [{ name: 'skill', label: 'Skills and Hobbies', field: 'skill', align: 'left' }],
+  training: [
+    { name: 'training', label: 'Title', field: 'training', align: 'left' },
+    { name: 'date_from', label: 'From', field: 'date_from', align: 'left' },
+    { name: 'date_to', label: 'To', field: 'date_to', align: 'left' },
+    { name: 'num_hours', label: 'Number of Hours', field: 'num_hours', align: 'left' },
+    { name: 'type', label: 'Type', field: 'type', align: 'left' },
+    { name: 'conductor', label: 'Conducted / Sponsored By', field: 'conductor', align: 'left' },
+  ],
+  voluntary: [
+    { name: 'org_name', label: 'Organization', field: 'org_name', align: 'left' },
+    { name: 'date_from', label: 'From', field: 'date_from', align: 'left' },
+    { name: 'date_to', label: 'To', field: 'date_to', align: 'left' },
+    { name: 'no_hours', label: 'Number of Hours', field: 'no_hours', align: 'left' },
+    { name: 'org_position', label: 'Position', field: 'org_position', align: 'left' },
+  ],
+  'work-experience': [
+    { name: 'position', label: 'Position Title', field: 'position', align: 'left' },
+    { name: 'from', label: 'From', field: 'from', align: 'left' },
+    { name: 'to', label: 'To', field: 'to', align: 'left' },
+    { name: 'company', label: 'Company / Agency', field: 'company', align: 'left' },
+    { name: 'salary', label: 'Monthly Salary', field: 'salary', align: 'left' },
+    { name: 'grade', label: 'Salary Grade', field: 'grade', align: 'left' },
+    { name: 'gov', label: "Gov't Service", field: 'gov', align: 'left' },
+  ],
+  pic: [{ name: 'image', label: 'Profile Picture', field: 'newValue', align: 'left' }],
+}
+
+export function sectionDataColumns(section) {
+  if (section === 'personal-info-family' || String(section || '').startsWith('personal-info')) {
+    return personalInfoRequestColumns
+  }
+  return recordTableColumns[section] || personalInfoRequestColumns
+}
+
 const PDS_META_KEYS = [
   'ID',
   'id',
+  'i_d',
   'controlNo',
   'Controlno',
   'ControlNo',
+  'controlno',
   'control_no',
   'type',
   'status',
@@ -402,11 +571,15 @@ const PDS_META_KEYS = [
   'col',
   'label',
   'Dfrom',
+  'dfrom',
   'Dto',
+  'dto',
   'target',
+  'session_id',
   'img',
   'section',
   'sectionLabel',
+  'sourceSection',
   'created_at',
   'updated_at',
   'deleted_at',
@@ -416,14 +589,18 @@ export function flattenUpdateRequests(grouped) {
   if (!grouped || typeof grouped !== 'object' || Array.isArray(grouped)) return []
 
   return Object.entries(grouped).flatMap(([section, records]) =>
-    (Array.isArray(records) ? records : []).map((record) => ({
-      ...record,
-      id: record.ID ?? record.id,
-      controlNo:
-        record.control_no ?? record.ControlNo ?? record.controlno ?? record.Controlno ?? '',
-      section,
-      sectionLabel: sectionLabel(section),
-    })),
+    (Array.isArray(records) ? records : []).map((record) => {
+      const targetSection = record.target || section
+      return {
+        ...record,
+        id: record.ID ?? record.i_d ?? record.id,
+        controlNo:
+          record.control_no ?? record.ControlNo ?? record.controlno ?? record.Controlno ?? '',
+        sourceSection: section,
+        section: targetSection,
+        sectionLabel: sectionLabel(targetSection),
+      }
+    }),
   )
 }
 
@@ -432,6 +609,12 @@ export function expandRecordFields(record) {
     id: record.id,
     controlNo: record.controlNo,
     section: record.section,
+    sourceSection: record.sourceSection || record.section,
+    col: record.col || null,
+    label: record.label || null,
+    target: record.target || null,
+    status: record.status ?? null,
+    remarks: record.remarks ?? null,
     requestDate: record.RequestDate || record.request_date || null,
     img: record.img || null,
     hasImg: Boolean(record.img),
@@ -445,30 +628,46 @@ export function expandRecordFields(record) {
 
   const isFieldUpdate =
     Object.prototype.hasOwnProperty.call(record, 'Dto') ||
-    Object.prototype.hasOwnProperty.call(record, 'Dfrom')
+    Object.prototype.hasOwnProperty.call(record, 'dto') ||
+    Object.prototype.hasOwnProperty.call(record, 'Dfrom') ||
+    Object.prototype.hasOwnProperty.call(record, 'dfrom')
 
   if (isFieldUpdate) {
+    const dataFrom = record.Dfrom ?? record.dfrom
+    const dataTo = record.Dto ?? record.dto
+
     return [
       {
         ...base,
         field: record.label || record.col || 'Field',
-        oldValue: summarizeValue(record.Dfrom),
-        newValue: summarizeValue(record.Dto),
+        oldValue: summarizeValue(dataFrom),
+        newValue: summarizeValue(dataTo),
       },
     ]
   }
 
-  return Object.entries(record)
+  const primaryKey = recordPrimaryFields[record.section]
+  const primaryValue = primaryKey ? record[primaryKey] : null
+  const details = Object.entries(record)
     .filter(
       ([key, value]) =>
-        !PDS_META_KEYS.includes(key) && value !== null && value !== undefined && value !== '',
+        isRecordDataKey(key) &&
+        key !== primaryKey &&
+        value !== null &&
+        value !== undefined &&
+        value !== '',
     )
-    .map(([key, value]) => ({
+    .map(([key, value]) => `${recordFieldLabel(key)}: ${summarizeValue(value)}`)
+
+  return [
+    {
+      ...record,
       ...base,
-      field: titleize(key),
+      field: primaryValue || sectionLabel(record.section),
       oldValue: '—',
-      newValue: summarizeValue(value),
-    }))
+      newValue: details.length ? details.join('\n') : '—',
+    },
+  ]
 }
 
 export function flattenUpdateFields(grouped) {
@@ -490,6 +689,7 @@ export function summarizeRecord(record) {
 }
 
 function summarizeValue(value) {
+  if (value === null || value === undefined || value === '') return '—'
   if (isPlainObject(value)) {
     return Object.entries(value)
       .map(([key, val]) => `${titleize(key)}: ${summarizeValue(val)}`)
@@ -506,7 +706,12 @@ export function normalizeUpdateRecord(record) {
 
   const isFieldUpdate =
     Object.prototype.hasOwnProperty.call(record, 'Dto') ||
-    Object.prototype.hasOwnProperty.call(record, 'Dfrom')
+    Object.prototype.hasOwnProperty.call(record, 'dto') ||
+    Object.prototype.hasOwnProperty.call(record, 'Dfrom') ||
+    Object.prototype.hasOwnProperty.call(record, 'dfrom')
+
+  const dataFrom = record.Dfrom ?? record.dfrom
+  const dataTo = record.Dto ?? record.dto
 
   return {
     ...record,
@@ -514,8 +719,8 @@ export function normalizeUpdateRecord(record) {
       record.label ||
       record.col ||
       (isFieldUpdate ? record.col : `New ${titleize(record.section)}`),
-    oldValue: isFieldUpdate ? summarizeValue(record.Dfrom) : null,
-    newValue: isFieldUpdate ? summarizeValue(record.Dto) : summarizeRecord(record),
+    oldValue: isFieldUpdate ? summarizeValue(dataFrom) : null,
+    newValue: isFieldUpdate ? summarizeValue(dataTo) : summarizeRecord(record),
   }
 }
 

@@ -655,6 +655,7 @@ function makeRequestRow(request, type, id) {
   return {
     ...request,
     requestKey: `${type}-${id}`,
+    employee,
     name: employeeName,
     requestor: formatRequestor(request.requestedBy),
     subject,
