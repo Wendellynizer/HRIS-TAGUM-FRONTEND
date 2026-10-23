@@ -1074,7 +1074,7 @@ const dateRangeLabel = computed({
 
 // Export Options Modal state
 const exportOptions = ref({
-  title: 'Personnel Records & Service History',
+  title: '',
   fileName: '',
   includeBanner: true,
   includeFilters: true,
@@ -1422,11 +1422,11 @@ function getColumnDisplayLabel(col) {
 
 function getColumnHint(col) {
   if (!col || !col.key) return ''
-  const k = col.key.toLowerCase()
-  if (k === 'name1') return 'Last, First Middle'
-  if (k === 'name2') return 'First Middle Last'
-  if (k === 'name3') return 'Last, First M.'
-  if (k === 'name4') return 'First M. Last'
+  const key = col.key.toLowerCase()
+  if (key === 'name1') return 'Last, First Middle'
+  if (key === 'name2') return 'First Middle Last'
+  if (key === 'name3') return 'Last, First M.'
+  if (key === 'name4') return 'First M. Last'
   return ''
 }
 
@@ -2081,11 +2081,12 @@ onMounted(async () => {
   border-radius: 8px;
   cursor: grab;
   cursor: -webkit-grab;
-  transition: transform 0.18s cubic-bezier(0.2, 0, 0, 1),
-              box-shadow 0.18s cubic-bezier(0.2, 0, 0, 1),
-              background-color 0.15s ease,
-              border-color 0.15s ease,
-              opacity 0.15s ease;
+  transition:
+    transform 0.18s cubic-bezier(0.2, 0, 0, 1),
+    box-shadow 0.18s cubic-bezier(0.2, 0, 0, 1),
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    opacity 0.15s ease;
   user-select: none;
 }
 
@@ -2153,7 +2154,9 @@ onMounted(async () => {
 .column-order-row.drag-over-row {
   border-color: var(--q-primary, #1976d2) !important;
   background-color: rgba(25, 118, 210, 0.05) !important;
-  box-shadow: 0 0 0 1px var(--q-primary, #1976d2), 0 4px 12px rgba(25, 118, 210, 0.08) !important;
+  box-shadow:
+    0 0 0 1px var(--q-primary, #1976d2),
+    0 4px 12px rgba(25, 118, 210, 0.08) !important;
   transform: translateY(-2px);
 }
 
