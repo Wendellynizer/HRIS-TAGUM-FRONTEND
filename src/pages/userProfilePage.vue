@@ -243,14 +243,12 @@
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { Notify } from 'quasar'
-import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useAuthStore } from '@/stores/authStore'
 import { useUserStore } from '@/stores/userStore.js'
 import employeeProfileService from '@/services/employeeProfileService'
 
 const userStore = useUserStore()
 const authStore = useAuthStore()
-const activityLogsStore = useActivityLogsStore()
 const { fullName, role, username } = storeToRefs(userStore)
 const isEditing = ref(false)
 const saving = ref(false)
@@ -386,7 +384,6 @@ async function saveProfile() {
       }
     }
 
-    activityLogsStore.addLog('Profile Updated', `${userStore.fullName} updated their profile.`)
     isEditing.value = false
     resetForm()
     Notify.create({ type: 'positive', message: 'Profile saved.' })
@@ -413,7 +410,6 @@ async function savePassword() {
     })
 
     resetPasswordForm()
-    activityLogsStore.addLog('Password Updated', `${userStore.fullName} changed their password.`)
     Notify.create({ type: 'positive', message: 'Password updated.' })
   } catch (err) {
     if (err.response?.status === 401) {
