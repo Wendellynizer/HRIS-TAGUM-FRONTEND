@@ -24,9 +24,9 @@ const BASEURL = {
 
     ACTIVE_EMPLOYEES: '/lookups/active-employees',
   },
-  LOOKUPS_SECTIONS: `lookups/sections`,
-  LOOKUPS_STATUS: `lookups/status`,
-  LOOKUPS_SALARY_SCHEDULES: `lookups/salary-schedules`,
+  LOOKUPS_SECTIONS: '/lookups/sections',
+  LOOKUPS_STATUS: '/lookups/statuses',
+  LOOKUPS_SALARY_SCHEDULES: '/lookups/salary-schedules',
 
   SERVICE_CHANGE_REQUESTS: '/service-change-requests',
   SERVICE_CHANGE_REQUESTS_OWNED: '/service-change-requests/owned',
@@ -44,6 +44,15 @@ const BASEURL = {
   PDS_UPDATE_REQUESTS_EMPLOYEES: '/pds/request-updates/employees',
   PDS_UPDATE_REQUEST_APPROVE: (section, id) => `pds/request-updates/${section}/${id}/approve`,
   PDS_UPDATE_REQUEST_REJECT: (section, id) => `pds/request-updates/${section}/${id}/reject`,
+
+  NOTIFICATIONS: '/notifications',
+  NOTIFICATIONS_PREVIEW: '/notifications/preview',
+  NOTIFICATION_READ_ALL: '/notifications/read-all',
+  NOTIFICATION_READ: (id) => `/notifications/${id}/read`,
+  NOTIFICATION_DELETE: (id) => `/notifications/${id}/delete`,
+
+  ACTIVITY_LOGS: '/activity-logs',
+  ACTIVITY_LOG: (id) => `/activity-logs/${id}`,
 
   REPORTS: {
     SCHEMA: '/reports/schema',
