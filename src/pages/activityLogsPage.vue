@@ -5,7 +5,15 @@
         <div class="text-h5 text-weight-bold text-dark">Activity Logs</div>
         <div class="text-caption text-grey-7">Track recent user activity and system changes.</div>
       </div>
-      <q-btn flat round dense icon="refresh" color="grey-7" @click="resetFilters">
+      <q-btn
+        flat
+        round
+        dense
+        icon="refresh"
+        color="grey-7"
+        :loading="loading"
+        @click="resetFilters"
+      >
         <q-tooltip>Refresh List</q-tooltip>
       </q-btn>
     </div>
@@ -33,22 +41,35 @@
       <q-card-section class="q-pt-md">
         <q-table
           flat
-          :rows="filteredRows"
+          :rows="rows"
           :columns="columns"
           row-key="id"
           v-model:pagination="pagination"
+          :loading="loading"
           class="pds-table"
           no-data-label="No activity logs found"
         >
-          <template #body-cell-action="props">
-            <q-td :props="props">
-              <q-badge color="primary" :label="props.value || 'Activity'" rounded />
-            </q-td>
-          </template>
-
           <template #body-cell-created_at="props">
             <q-td :props="props">
               {{ formatDateTime(props.value) }}
+            </q-td>
+          </template>
+
+          <template #body-cell-user="props">
+            <q-td :props="props">
+              {{ props.value || 'System' }}
+            </q-td>
+          </template>
+
+          <template #body-cell-event="props">
+            <q-td :props="props">
+              <q-badge
+                v-if="props.value"
+                color="primary"
+                :label="formatLabel(props.value)"
+                rounded
+              />
+              <span v-else class="text-grey-6">—</span>
             </q-td>
           </template>
 
@@ -65,9 +86,7 @@
                   class="rows-per-page-select"
                   @update:model-value="pagination.page = 1"
                 />
-                <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ filteredRows.length }}
-                </span>
+                <span class="q-ml-sm text-grey-7"> {{ pageFrom }}-{{ pageTo }} of {{ total }} </span>
               </div>
 
               <q-pagination
@@ -91,21 +110,19 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
 
-const searchQuery = ref('')
 const activityLogsStore = useActivityLogsStore()
-const { logs: rows } = storeToRefs(activityLogsStore)
-const { refreshLogs } = activityLogsStore
+const { logs: rows, loading, meta } = storeToRefs(activityLogsStore)
+
+const searchQuery = ref('')
 
 const pagination = ref({
   page: 1,
   rowsPerPage: 10,
   rowsNumber: 0,
-  sortBy: 'created_at',
-  descending: true,
 })
 
 const columns = [
@@ -114,79 +131,129 @@ const columns = [
     label: 'Date & Time',
     field: 'created_at',
     align: 'left',
-    sortable: true,
+    sortable: false,
   },
   {
     name: 'user',
     label: 'User',
-    field: 'user',
+    field: (row) => causerName(row),
     align: 'left',
-    sortable: true,
+    sortable: false,
   },
   {
-    name: 'action',
-    label: 'Action',
-    field: 'action',
+    name: 'log_name',
+    label: 'Module',
+    field: 'log_name',
+    align: 'left',
+    sortable: false,
+  },
+  {
+    name: 'event',
+    label: 'Event',
+    field: 'event',
     align: 'center',
-    sortable: true,
+    sortable: false,
   },
   {
-    name: 'details',
-    label: 'Details',
-    field: 'details',
+    name: 'description',
+    label: 'Description',
+    field: (row) => formatDescription(row),
     align: 'left',
-    sortable: true,
+    sortable: false,
   },
 ]
 
-const filteredRows = computed(() => {
-  const query = searchQuery.value.toLowerCase().trim()
-  if (!query) return rows.value
-
-  return rows.value.filter((row) =>
-    [row.created_at, row.user, row.action, row.details]
-      .filter((value) => value !== null && value !== undefined)
-      .some((value) => String(value).toLowerCase().includes(query)),
-  )
-})
-
-const lastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredRows.value.length / pagination.value.rowsPerPage)),
-)
+const total = computed(() => Number(meta.value.total) || 0)
+const lastPage = computed(() => Math.max(1, Number(meta.value.last_page) || 1))
 
 const pageFrom = computed(() => {
-  if (filteredRows.value.length === 0) return 0
+  if (total.value === 0) return 0
   return (pagination.value.page - 1) * pagination.value.rowsPerPage + 1
 })
 
 const pageTo = computed(() =>
-  Math.min(pagination.value.page * pagination.value.rowsPerPage, filteredRows.value.length),
+  Math.min(pagination.value.page * pagination.value.rowsPerPage, total.value),
 )
 
-watch(filteredRows, () => {
-  pagination.value.rowsNumber = filteredRows.value.length
-  if (pagination.value.page > lastPage.value) {
-    pagination.value.page = lastPage.value
-  }
-})
+function causerName(row) {
+  const causer = row?.causer
+  if (!causer) return 'System'
+  return causer.name || causer.username || 'System'
+}
 
-watch(searchQuery, () => {
-  pagination.value.page = 1
-})
+function formatDescription(row) {
+  const description = String(row?.description || '')
+  const ipPrefix = description.match(/^\(([^)]*)\)\s*/)
+  const message = description.replace(/^\([^)]*\)\s*/, '')
+  const ip = row?.ip || ipPrefix?.[1]
+
+  if (!ip) return message
+  if (!message) return `(${ip})`
+  return `${message} (${ip})`
+}
+
+function formatLabel(value) {
+  if (!value) return ''
+  return String(value)
+    .replace(/[_-]+/g, ' ')
+    .replace(/\b\w/g, (char) => char.toUpperCase())
+}
 
 function formatDateTime(value) {
   if (!value) return ''
   return new Date(value).toLocaleString()
 }
 
+let searchTimer = null
+let suppressWatchers = false
+
+async function load() {
+  await activityLogsStore.fetchLogs({
+    page: pagination.value.page,
+    perPage: pagination.value.rowsPerPage,
+    search: searchQuery.value.trim() || undefined,
+  })
+
+  suppressWatchers = true
+  pagination.value.rowsNumber = meta.value.total
+  pagination.value.page = meta.value.current_page
+  pagination.value.rowsPerPage = meta.value.per_page
+  await nextTick()
+  suppressWatchers = false
+}
+
+watch(
+  () => [pagination.value.page, pagination.value.rowsPerPage],
+  () => {
+    if (!suppressWatchers) load()
+  },
+)
+
+watch(searchQuery, () => {
+  if (suppressWatchers) return
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => {
+    if (pagination.value.page === 1) {
+      load()
+    } else {
+      pagination.value.page = 1
+    }
+  }, 300)
+})
+
 function resetFilters() {
-  refreshLogs()
+  clearTimeout(searchTimer)
+  suppressWatchers = true
   searchQuery.value = ''
   pagination.value.page = 1
+  nextTick(() => {
+    suppressWatchers = false
+    load()
+  })
 }
 
 onMounted(() => {
-  refreshLogs()
+  load()
 })
 </script>
 

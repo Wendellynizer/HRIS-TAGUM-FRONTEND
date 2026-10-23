@@ -1,56 +1,48 @@
 import { defineStore } from 'pinia'
-import { useUserStore } from '@/stores/userStore.js'
-
-const STORAGE_KEY = 'hris_activity_logs'
-const MAX_LOGS = 200
-
-function readStoredLogs() {
-  if (typeof localStorage === 'undefined') return []
-
-  try {
-    const parsedLogs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
-    return Array.isArray(parsedLogs) ? parsedLogs : []
-  } catch {
-    return []
-  }
-}
-
-function persistLogs(logs) {
-  if (typeof localStorage === 'undefined') return
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(logs.slice(0, MAX_LOGS)))
-}
+import activityLogService from '@/services/activityLogService'
 
 export const useActivityLogsStore = defineStore('activityLogs', {
   state: () => ({
-    logs: readStoredLogs(),
+    logs: [],
+    meta: {
+      current_page: 1,
+      last_page: 1,
+      per_page: 10,
+      total: 0,
+    },
+    loading: false,
+    error: null,
   }),
 
   actions: {
-    addLog(action, details, user) {
-      const userStore = useUserStore()
-      const activeUser = user || userStore.fullName || userStore.email || 'System User'
-      const nextId =
-        this.logs.length > 0 ? Math.max(...this.logs.map((log) => Number(log.id) || 0)) + 1 : 1
+    // GET /activity-logs  -> paginated, filterable list of activity logs.
+    // Params: page, perPage, search, log_name, event, causer_id, date_from, date_to.
+    async fetchLogs(params = {}) {
+      this.loading = true
+      this.error = null
 
-      this.logs.unshift({
-        id: nextId,
-        created_at: new Date().toISOString(),
-        user: activeUser,
-        action,
-        details,
-      })
+      try {
+        const response = await activityLogService.list(params)
+        const payload = response.data || {}
 
-      this.logs = this.logs.slice(0, MAX_LOGS)
-      persistLogs(this.logs)
-    },
+        this.logs = Array.isArray(payload.data) ? payload.data : []
+        this.meta = {
+          current_page: Number(payload.meta?.current_page) || 1,
+          last_page: Math.max(1, Number(payload.meta?.last_page) || 1),
+          per_page: Number(payload.meta?.per_page) || Number(params.perPage) || 10,
+          total: Number(payload.meta?.total) || 0,
+        }
 
-    refreshLogs() {
-      this.logs = readStoredLogs()
-    },
-
-    clearLogs() {
-      this.logs = []
-      persistLogs(this.logs)
+        return this.logs
+      } catch (error) {
+        this.error =
+          error.response?.data?.message || error.message || 'Unable to load activity logs.'
+        this.logs = []
+        console.error('Failed to fetch activity logs:', error)
+        return []
+      } finally {
+        this.loading = false
+      }
     },
   },
 })
