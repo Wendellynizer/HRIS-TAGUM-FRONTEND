@@ -25,7 +25,6 @@ function normalizeIndexResponse(responseData) {
   }
 }
 
-
 function getServiceRequestKey(serviceId) {
   if (serviceId === null || serviceId === undefined || serviceId === '') return null
   return String(serviceId)
@@ -80,9 +79,7 @@ function changeRequestLastPage(responseData) {
   if (!responseData || typeof responseData !== 'object') return 1
 
   const page =
-    responseData.last_page ??
-    responseData.meta?.last_page ??
-    responseData.pagination?.last_page
+    responseData.last_page ?? responseData.meta?.last_page ?? responseData.pagination?.last_page
   if (Number(page) > 0) return Number(page)
 
   for (const key of ['data', 'records', 'service_change_requests', 'requests']) {

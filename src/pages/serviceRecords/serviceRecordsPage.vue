@@ -98,36 +98,36 @@
 
           <!-- Name Slot -->
           <template #body-cell-name="props">
-          <q-td :props="props">
-            <div class="row items-center q-gutter-x-md no-wrap">
-              <q-avatar
-                size="36px"
-                color="blue-grey-1"
-                text-color="primary"
-                class="text-weight-bold"
-              >
-                <img
-                  v-if="props.row.profile_picture"
-                  :src="props.row.profile_picture"
-                  alt="profile"
-                />
-                <span v-else>{{ getInitials(props.value) }}</span>
-              </q-avatar>
-              <div>
-                <div class="text-weight-semibold text-blue-grey-9 text-uppercase">
-                  {{ props.value }}
-                </div>
-
-                <div
-                  v-if="props.row?.designation || props.row?.services?.designation"
-                  class="text-caption text-grey-7"
+            <q-td :props="props">
+              <div class="row items-center q-gutter-x-md no-wrap">
+                <q-avatar
+                  size="36px"
+                  color="blue-grey-1"
+                  text-color="primary"
+                  class="text-weight-bold"
                 >
-                  {{ props.row.designation || props.row.services.designation }}
+                  <img
+                    v-if="props.row.profile_picture"
+                    :src="props.row.profile_picture"
+                    alt="profile"
+                  />
+                  <span v-else>{{ getInitials(props.value) }}</span>
+                </q-avatar>
+                <div>
+                  <div class="text-weight-semibold text-blue-grey-9 text-uppercase">
+                    {{ props.value }}
+                  </div>
+
+                  <div
+                    v-if="props.row?.designation || props.row?.services?.designation"
+                    class="text-caption text-grey-7"
+                  >
+                    {{ props.row.designation || props.row.services.designation }}
+                  </div>
                 </div>
               </div>
-            </div>
-          </q-td>
-        </template>
+            </q-td>
+          </template>
 
           <!-- Actions Slot -->
           <template #body-cell-actions="props">

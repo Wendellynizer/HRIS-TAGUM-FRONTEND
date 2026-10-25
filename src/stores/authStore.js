@@ -143,7 +143,9 @@ export const useAuthStore = defineStore('auth', () => {
         }
 
         // Prefetch report schema when session restored
-        useReportsStore().fetchSchema().catch(() => {})
+        useReportsStore()
+          .fetchSchema()
+          .catch(() => {})
 
         return loggedInUser
       } catch {
@@ -233,7 +235,9 @@ export const useAuthStore = defineStore('auth', () => {
     broadcastAuthChange('login')
 
     // Prefetch report schema in background
-    useReportsStore().fetchSchema().catch(() => {})
+    useReportsStore()
+      .fetchSchema()
+      .catch(() => {})
 
     return user.value
   }

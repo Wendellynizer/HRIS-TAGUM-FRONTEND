@@ -212,8 +212,115 @@
                 dense
                 hide-bottom-space
                 class="pds-field upper-field"
-                :rules="requiredRules"
-              />
+              >
+                <template v-slot:append>
+                  <q-btn flat round dense icon="straighten" color="primary" class="q-pa-none">
+                    <q-tooltip anchor="top middle" self="bottom middle"> Converter </q-tooltip>
+
+                    <q-menu
+                      ref="heightMenuRef"
+                      anchor="top middle"
+                      self="bottom middle"
+                      :offset="[0, 8]"
+                      class="height-converter-menu shadow-8 rounded-borders"
+                      @before-show="onMenuBeforeShow"
+                    >
+                      <div class="q-pa-sm" style="min-width: 290px; max-width: 330px">
+                        <!-- Header -->
+                        <div
+                          class="row items-center justify-between q-pb-xs q-mb-xs border-bottom-subtle"
+                        >
+                          <div class="row items-center q-gutter-x-xs">
+                            <q-icon name="straighten" color="primary" size="18px" />
+                            <span class="text-subtitle2 text-weight-bold text-grey-9">
+                              Converter
+                            </span>
+                          </div>
+                          <q-btn
+                            icon="close"
+                            flat
+                            round
+                            dense
+                            v-close-popup
+                            size="xs"
+                            color="grey-6"
+                          />
+                        </div>
+
+                        <!-- Toggle ft vs cm -->
+                        <q-btn-toggle
+                          v-model="converterUnit"
+                          spread
+                          dense
+                          no-caps
+                          rounded
+                          unelevated
+                          toggle-color="primary"
+                          color="grey-2"
+                          text-color="grey-8"
+                          :options="[
+                            { label: 'Feet (ft)', value: 'ft' },
+                            { label: 'Centimeters (cm)', value: 'cm' },
+                          ]"
+                          class="q-my-sm"
+                        />
+
+                        <!-- Feet only input -->
+                        <div v-if="converterUnit === 'ft'" class="row q-col-gutter-xs q-my-xs">
+                          <div class="col-12">
+                            <q-input
+                              v-model.number="heightFt"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              label="Height in Feet (ft)"
+                              outlined
+                              dense
+                              hide-bottom-space
+                              placeholder="e.g. 5.6"
+                            >
+                              <template v-slot:append>
+                                <span class="text-caption text-grey-6">ft</span>
+                              </template>
+                            </q-input>
+                          </div>
+                        </div>
+
+                        <!-- Centimeters input -->
+                        <div v-else class="row q-col-gutter-xs q-my-xs">
+                          <div class="col-12">
+                            <q-input
+                              v-model.number="heightCm"
+                              type="number"
+                              min="0"
+                              step="0.5"
+                              label="Centimeters (cm)"
+                              outlined
+                              dense
+                              hide-bottom-space
+                              placeholder="e.g. 170"
+                            >
+                              <template v-slot:append>
+                                <span class="text-caption text-grey-6">cm</span>
+                              </template>
+                            </q-input>
+                          </div>
+                        </div>
+
+                        <!-- Result Preview Box -->
+                        <div class="converter-result-box q-pa-xs q-mt-sm rounded-borders">
+                          <div class="row items-center justify-between q-px-xs">
+                            <span class="text-caption text-grey-7">Meters:</span>
+                            <span class="text-subtitle1 text-weight-semibold text-primary">
+                              {{ calculatedMeters !== null ? `${calculatedMeters} m` : '-' }}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </q-menu>
+                  </q-btn>
+                </template>
+              </q-input>
             </div>
 
             <div class="col-12 col-md-4">
@@ -226,7 +333,6 @@
                 dense
                 hide-bottom-space
                 class="pds-field upper-field"
-                :rules="requiredRules"
               />
             </div>
 
@@ -448,7 +554,7 @@
 </template>
 
 <script setup>
-import { ref, watch } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { Notify } from 'quasar'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import { VALIDATION_ERROR_MESSAGE } from '@/constants/constants'
@@ -473,6 +579,79 @@ const requiredRules = [(val) => !!val || VALIDATION_ERROR_MESSAGE]
 const photoInput = ref(null)
 const selectedReligion = ref('')
 const customReligion = ref('')
+
+// Height Converter State (via q-menu)
+const heightMenuRef = ref(null)
+const converterUnit = ref('ft') // 'ft' or 'cm'
+const heightFt = ref(null)
+const heightCm = ref(null)
+
+const calculatedMeters = computed(() => {
+  if (converterUnit.value === 'ft') {
+    const ft = parseFloat(heightFt.value) || 0
+    if (ft <= 0) return null
+    // 1 foot = 0.3048 meters
+    const meters = ft * 0.3048
+    return Math.round(meters * 100) / 100
+  } else {
+    const cm = parseFloat(heightCm.value) || 0
+    if (cm <= 0) return null
+    const meters = cm / 100
+    return Math.round(meters * 100) / 100
+  }
+})
+
+function onMenuBeforeShow() {
+  const currentVal = parseFloat(props.modelValue?.heights)
+  if (!isNaN(currentVal) && currentVal > 0) {
+    // Populate cm & ft from current value in meters
+    const totalCm = currentVal * 100
+    heightCm.value = Math.round(totalCm * 10) / 10
+    const totalFt = currentVal / 0.3048
+    heightFt.value = Math.round(totalFt * 100) / 100
+  } else {
+    heightFt.value = null
+    heightCm.value = null
+  }
+}
+
+// Automatically sync calculated value directly into the height field
+watch(calculatedMeters, (newVal) => {
+  if (newVal !== null && newVal > 0) {
+    props.modelValue.heights = newVal
+  }
+})
+
+// Ensure defaults: sex = MALE, gender = MAN, civil status = SINGLE
+watch(
+  () => props.modelValue,
+  (val) => {
+    if (!val) return
+    if (!val.sex) {
+      val.sex = 'MALE'
+    }
+    if (!val.civil_status) {
+      val.civil_status = 'SINGLE'
+    }
+    if (val.personal_addt && !val.personal_addt.gender) {
+      val.personal_addt.gender = val.sex === 'FEMALE' ? 'WOMAN' : 'MAN'
+    }
+  },
+  { immediate: true },
+)
+
+// When sex changes: if MALE -> MAN, if FEMALE -> WOMAN
+watch(
+  () => props.modelValue?.sex,
+  (newSex) => {
+    if (!props.modelValue?.personal_addt) return
+    if (newSex === 'MALE') {
+      props.modelValue.personal_addt.gender = 'MAN'
+    } else if (newSex === 'FEMALE') {
+      props.modelValue.personal_addt.gender = 'WOMAN'
+    }
+  },
+)
 
 watch(
   () => props.modelValue?.religion,
@@ -628,5 +807,27 @@ function onCustomReligionInput(val) {
   opacity: 1;
   transform: scale(1) translate(0, 0);
   pointer-events: auto;
+}
+
+.height-converter-card {
+  border-radius: 12px;
+  box-shadow:
+    0 10px 25px -5px rgba(0, 0, 0, 0.1),
+    0 8px 10px -6px rgba(0, 0, 0, 0.1);
+}
+
+.height-converter-menu {
+  border-radius: 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+}
+
+.border-bottom-subtle {
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.converter-result-box {
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
 }
 </style>

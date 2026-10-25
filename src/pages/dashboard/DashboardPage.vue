@@ -86,7 +86,7 @@
                 />
               </div>
             </section>
-            
+
             <section class="gender-distribution-panel">
               <div class="row items-center justify-between q-mb-md">
                 <div class="section-kicker">Gender Distribution</div>

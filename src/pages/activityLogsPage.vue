@@ -86,7 +86,9 @@
                   class="rows-per-page-select"
                   @update:model-value="pagination.page = 1"
                 />
-                <span class="q-ml-sm text-grey-7"> {{ pageFrom }}-{{ pageTo }} of {{ total }} </span>
+                <span class="q-ml-sm text-grey-7">
+                  {{ pageFrom }}-{{ pageTo }} of {{ total }}
+                </span>
               </div>
 
               <q-pagination

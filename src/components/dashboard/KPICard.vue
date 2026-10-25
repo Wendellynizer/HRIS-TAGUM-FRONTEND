@@ -24,7 +24,7 @@
       </div>
 
       <!-- <div class="text-caption text-grey-6 q-mt-xs">{{ item.caption || 'Active employees' }}</div> -->
-        <div class="text-caption text-grey-6 q-mt-xs">{{ item.caption || 'Active employees' }}</div>
+      <div class="text-caption text-grey-6 q-mt-xs">{{ item.caption || 'Active employees' }}</div>
     </q-card-section>
   </q-card>
 </template>
