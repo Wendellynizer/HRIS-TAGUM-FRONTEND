@@ -72,42 +72,36 @@
               <q-item-section side top>
                 <div class="row items-center q-gutter-xs">
                   <div class="notification-actions">
-                  <q-btn
-                    v-if="isUnread(notification)"
-                    flat
-                    dense
-                    round
-                    icon="done"
-                    color="primary"
-                    size="sm"
-                    class="notification-action-btn q-mt-xs"
-                    aria-label="Mark as read"
-                    @click.stop="markOneRead(notification)"
-                  >
-                    <q-tooltip>Mark as read</q-tooltip>
-                  </q-btn>
-                  <q-btn
-                    flat
-                    dense
-                    round
-                    icon="delete_outline"
-                    color="grey-7"
-                    size="sm"
-                    class="notification-action-btn q-mt-xs"
-                    aria-label="Delete notification"
-                    @click.stop="confirmDelete(notification)"
-                  >
-                    <q-tooltip>Delete notification</q-tooltip>
-                  </q-btn>
+                    <q-btn
+                      v-if="isUnread(notification)"
+                      flat
+                      dense
+                      round
+                      icon="done"
+                      color="primary"
+                      size="sm"
+                      class="notification-action-btn q-mt-xs"
+                      aria-label="Mark as read"
+                      @click.stop="markOneRead(notification)"
+                    >
+                      <q-tooltip>Mark as read</q-tooltip>
+                    </q-btn>
+                    <q-btn
+                      flat
+                      dense
+                      round
+                      icon="delete_outline"
+                      color="grey-7"
+                      size="sm"
+                      class="notification-action-btn q-mt-xs"
+                      aria-label="Delete notification"
+                      @click.stop="confirmDelete(notification)"
+                    >
+                      <q-tooltip>Delete notification</q-tooltip>
+                    </q-btn>
+                  </div>
+                  <q-icon v-if="isUnread(notification)" name="circle" color="primary" size="9px" />
                 </div>
-                <q-icon
-                  v-if="isUnread(notification)"
-                  name="circle"
-                  color="primary"
-                  size="9px"
-                 
-                />
-              </div>
               </q-item-section>
             </q-item>
 

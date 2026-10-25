@@ -192,15 +192,16 @@
                           {{ props.value }}
                         </span>
 
-                        <div
-                          v-else-if="props.col.name === 'oldValue'"
-                          class="table-value"
-                        >{{ props.value }}</div>
+                        <div v-else-if="props.col.name === 'oldValue'" class="table-value">
+                          {{ props.value }}
+                        </div>
 
                         <div
                           v-else-if="props.col.name === 'newValue'"
                           class="table-value table-value--new"
-                        >{{ props.value }}</div>
+                        >
+                          {{ props.value }}
+                        </div>
 
                         <span
                           v-else-if="props.col.name === 'status'"
@@ -382,9 +383,7 @@ const documentDialogOpen = ref(false)
 const documentSrc = ref('')
 const activeSection = ref('')
 
-const commonLeadingColumns = [
-  { name: 'aging', label: 'Aging', field: 'agingDays', align: 'left' },
-]
+const commonLeadingColumns = [{ name: 'aging', label: 'Aging', field: 'agingDays', align: 'left' }]
 
 const commonTrailingColumns = [
   { name: 'status', label: 'Status', field: 'status', align: 'center' },
@@ -392,11 +391,7 @@ const commonTrailingColumns = [
 ]
 
 function buildSectionColumns(section) {
-  return [
-    ...commonLeadingColumns,
-    ...sectionDataColumns(section),
-    ...commonTrailingColumns,
-  ]
+  return [...commonLeadingColumns, ...sectionDataColumns(section), ...commonTrailingColumns]
 }
 
 const visibleSectionDefinitions = [
@@ -441,7 +436,7 @@ const visibleSectionBySource = visibleSectionDefinitions.reduce((map, group) => 
   return map
 }, new Map())
 
-const totalPending = computed(() => fieldRows.value.filter((row) => !isProcessed(row)).length)  
+const totalPending = computed(() => fieldRows.value.filter((row) => !isProcessed(row)).length)
 
 const sections = computed(() => {
   const map = new Map(
@@ -572,9 +567,7 @@ function toCachedRow(row, state, remarks) {
 
 function rememberProcessedRow(row, state, remarks) {
   const key = recordKey(row)
-  const cache = readProcessedCache().filter(
-    (item) => `${item.section}:${item.id}` !== key,
-  )
+  const cache = readProcessedCache().filter((item) => `${item.section}:${item.id}` !== key)
   cache.push(toCachedRow(row, state, remarks))
   writeProcessedCache(cache)
 }
@@ -610,9 +603,7 @@ async function fetchData() {
 
     employeeInfo.value = profile
 
-    const serverRows = flattenUpdateFields(grouped).map((row, index) =>
-      buildRow(row, index),
-    )
+    const serverRows = flattenUpdateFields(grouped).map((row, index) => buildRow(row, index))
 
     const serverKeys = new Set(serverRows.map(recordKey))
     const cachedRows = readProcessedCache()

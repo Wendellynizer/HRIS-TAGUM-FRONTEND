@@ -9,12 +9,7 @@ import * as XLSX from 'xlsx'
  * @param {string} options.title - Report Title
  * @param {string} [options.datasetName] - 'employees' | 'services' | 'plantilla'
  */
-export function exportToExcel({
-  rows = [],
-  columns = [],
-  title = '',
-  datasetName = 'report',
-}) {
+export function exportToExcel({ rows = [], columns = [], title = '', datasetName = 'report' }) {
   if (!rows || rows.length === 0) {
     throw new Error('No records available for export.')
   }

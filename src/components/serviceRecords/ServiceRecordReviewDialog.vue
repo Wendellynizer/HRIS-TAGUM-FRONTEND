@@ -80,10 +80,7 @@
           </span>
         </div>
 
-        <div
-          v-if="request?.status === 'rejected' && request?.remarks"
-          class="remarks-box q-mx-md"
-        >
+        <div v-if="request?.status === 'rejected' && request?.remarks" class="remarks-box q-mx-md">
           <div class="text-caption text-weight-bold text-grey-8">Rejection Remarks</div>
           <div class="text-body2">{{ request.remarks }}</div>
         </div>
