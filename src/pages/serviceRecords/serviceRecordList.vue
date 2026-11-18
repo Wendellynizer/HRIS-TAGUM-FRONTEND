@@ -1139,11 +1139,35 @@ const designationOptions = computed(() => {
   )
   return (selectedStatus?.designations ?? []).map((d) => d.description)
 })
+const serviceRowsMatchingOtherFilters = computed(() => {
+  const query = (serviceSearchQuery.value || '').toLowerCase().trim()
+  const { from: filterFromDate, to: filterToDate } = normalizedDateRange.value
+
+  return mergedServiceRows.value.filter((row) => {
+    const serviceRow = row || {}
+    const rowFromDate = normalizeDate(serviceValue(serviceRow, ['from_date', 'FromDate']))
+    const rowToDate = normalizeDate(serviceValue(serviceRow, ['to_date', 'ToDate'])) || rowFromDate
+    const matchesSearch =
+      !query ||
+      searchableValues(serviceRow)
+        .filter((value) => value !== null && value !== undefined)
+        .some((value) => String(value).toLowerCase().includes(query))
+    const matchesFromDate = !filterFromDate || !rowToDate || rowToDate >= filterFromDate
+    const matchesToDate = !filterToDate || !rowFromDate || rowFromDate <= filterToDate
+    const matchesPendingStatus =
+      !filters.pendingStatus || getPendingType(serviceRow) === filters.pendingStatus
+
+    return matchesSearch && matchesFromDate && matchesToDate && matchesPendingStatus
+  })
+})
+
 const statusFilterOptions = computed(() =>
-  statusOptions.value.map((status) => ({
-    label: status,
-    value: status,
-  })),
+  [...new Set(serviceRowsMatchingOtherFilters.value.map(getEmployeeStatus).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right))
+    .map((status) => ({
+      label: status,
+      value: status,
+    })),
 )
 const salaryGradeOptions = computed(() => [
   ...new Set(
@@ -1175,29 +1199,9 @@ const sectionOptions = computed(() =>
 )
 
 const filteredServiceRows = computed(() => {
-  const query = (serviceSearchQuery.value || '').toLowerCase().trim()
-
-  return mergedServiceRows.value.filter((row) => {
-    const serviceRow = row || {}
-    const rowFromDate = normalizeDate(serviceValue(serviceRow, ['from_date', 'FromDate']))
-    const rowToDate = normalizeDate(serviceValue(serviceRow, ['to_date', 'ToDate'])) || rowFromDate
-    const rowStatus = serviceValue(serviceRow, ['status', 'Status', 'stat_code', 'StatCode']) || ''
-    const matchesSearch =
-      !query ||
-      searchableValues(serviceRow)
-        .filter((value) => value !== null && value !== undefined)
-        .some((value) => String(value).toLowerCase().includes(query))
-    const { from: filterFromDate, to: filterToDate } = normalizedDateRange.value
-    const matchesFromDate = !filterFromDate || !rowToDate || rowToDate >= filterFromDate
-    const matchesToDate = !filterToDate || !rowFromDate || rowFromDate <= filterToDate
-    const matchesStatus = !filters.status || rowStatus === filters.status
-    const matchesPendingStatus =
-      !filters.pendingStatus || getPendingType(serviceRow) === filters.pendingStatus
-
-    return (
-      matchesSearch && matchesFromDate && matchesToDate && matchesStatus && matchesPendingStatus
-    )
-  })
+  return serviceRowsMatchingOtherFilters.value.filter(
+    (row) => !filters.status || getEmployeeStatus(row) === filters.status,
+  )
 })
 
 function resetFilters() {
@@ -1217,6 +1221,16 @@ function serviceValue(row, fields) {
   return fieldList
     .map((field) => row?.[field])
     .find((value) => value !== null && value !== undefined)
+}
+
+function getEmployeeStatus(row) {
+  const status = serviceValue(row, ['status', 'Status', 'stat_code', 'StatCode'])
+  if (status && typeof status === 'object') {
+    return String(
+      status.description ?? status.name ?? status.status_name ?? status.code ?? '',
+    ).trim()
+  }
+  return String(status ?? '').trim()
 }
 
 function searchableValues(serviceRow) {
@@ -2473,12 +2487,11 @@ watch(filteredServiceRows, () => {
 }
 
 :deep(.pds-table thead tr th) {
-  font-weight: 700;
-  color: #4b5563;
+  font-weight: 500;
+  color: #64748b;
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  background: #eaeff6;
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 :deep(.pds-table tbody tr:hover) {
@@ -2513,7 +2526,7 @@ watch(filteredServiceRows, () => {
 }
 
 .settings-title {
-  color: #176b2c;
+  color: #00572a;
   font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
