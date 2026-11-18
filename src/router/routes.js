@@ -12,7 +12,7 @@ const routes = [
       { path: 'dashboard', component: () => import('@/pages/dashboard/DashboardPage.vue') },
       {
         path: 'pds',
-        component: () => import('@/pages/pds/PDSPage.vue'),
+        component: () => import('@/pages/employee/EmployeeProfileWorkspace.vue'),
         meta: { module: 'employeesPDS', action: 'view' },
       },
       {
@@ -32,7 +32,7 @@ const routes = [
       },
       {
         path: 'employee-profiles',
-        component: () => import('@/pages/employee/EmployeeProfilePage.vue'),
+        component: () => import('@/pages/employee/EmployeeProfileWorkspace.vue'),
         meta: { module: 'employeesprofile', action: 'view' },
       },
       {
@@ -44,13 +44,33 @@ const routes = [
         component: () => import('@/pages/reports/ReportsPage.vue'),
         meta: { requiresAuth: true },
       },
+      {
+        path: 'notices-of-salary-adjustment',
+        component: () => import('@/pages/NoticesOfSalaryAdjustmentPage.vue'),
+        meta: { module: 'employeesPDS', action: 'view' },
+      },
+      {
+        path: 'notices-of-salary-increment',
+        component: () => import('@/pages/NoticesOfSalaryIncrementPage.vue'),
+        meta: { module: 'employeesPDS', action: 'view' },
+      },
+      {
+        path: 'appointments',
+        component: () => import('@/pages/AppointmentsPage.vue'),
+        meta: { module: 'servicerecords', action: 'view' },
+      },
+      {
+        path: 'renewals',
+        component: () => import('@/pages/RenewalPage.vue'),
+        meta: { module: 'servicerecords', action: 'view' },
+      },
       // {
       //   path: 'test-page',
       //   component: () => import('@/pages/TestPage.vue'),
       // },
       {
         path: 'service-records',
-        component: () => import('@/pages/serviceRecords/serviceRecordsPage.vue'),
+        component: () => import('@/pages/employee/EmployeeProfileWorkspace.vue'),
         meta: { module: 'servicerecords', action: 'view' },
       },
       {
