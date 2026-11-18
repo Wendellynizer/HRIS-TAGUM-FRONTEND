@@ -2,7 +2,7 @@
   <div class="q-pa-md min-h-[100%]">
     <div class="row items-center justify-between q-mb-md">
       <div>
-        <div class="text-h5 text-weight-bold text-dark">List of Sections</div>
+        <div class="text-h6 text-weight-semibold text-dark">List of Sections</div>
         <div class="text-caption text-grey-7">Manage sections under each office and division</div>
       </div>
 
@@ -875,12 +875,11 @@ watch(
 }
 
 :deep(.pds-table thead tr th) {
-  font-weight: 700;
-  color: #4b5563;
+  font-weight: 500;
+  color: #64748b;
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  background: #eaeff6;
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 :deep(.pds-table tbody tr:hover) {

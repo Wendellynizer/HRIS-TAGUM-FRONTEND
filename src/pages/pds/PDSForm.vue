@@ -306,7 +306,7 @@ async function handleSave() {
 }
 
 .pds-modal-header {
-  background: linear-gradient(135deg, #176b2c, #0e5420);
+  background: linear-gradient(135deg, #00572a, #003d1e);
   flex-shrink: 0;
 }
 

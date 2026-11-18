@@ -42,7 +42,7 @@ export const EMPLOYMENT_PROFILE_COLUMNS = [
     label: 'Actions',
     align: 'center',
     field: 'actions',
-    style: 'width: 120px',
-    headerStyle: 'width: 120px',
+    style: 'width: 160px',
+    headerStyle: 'width: 160px',
   },
 ]

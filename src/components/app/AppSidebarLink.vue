@@ -2,7 +2,8 @@
   <!-- Item with children -->
   <q-expansion-item
     v-if="item.children?.length"
-    v-model="isOpen"
+    :model-value="modelValue"
+    @update:model-value="handleToggle"
     dense
     expand-separator
     header-class="sidebar-item"
@@ -75,7 +76,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch } from 'vue'
+import { computed, watch } from 'vue'
 import { useRoute } from 'vue-router'
 
 const props = defineProps({
@@ -84,21 +85,32 @@ const props = defineProps({
     label: String,
     to: String,
   },
+  modelValue: {
+    type: Boolean,
+    default: false,
+  },
 })
 
+const emit = defineEmits(['update:modelValue'])
 const route = useRoute()
 
 const isActive = computed(() => Boolean(props.item.to && route.path === props.item.to))
 
 const isChildActive = computed(() => props.item.children?.some((child) => route.path === child.to))
 
-const isOpen = ref(isChildActive.value)
+function handleToggle(value) {
+  emit('update:modelValue', value)
+}
 
-watch(isChildActive, (active) => {
-  if (active) {
-    isOpen.value = true
-  }
-})
+watch(
+  isChildActive,
+  (active) => {
+    if (active) {
+      emit('update:modelValue', true)
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <style lang="scss" scoped>
@@ -122,8 +134,8 @@ watch(isChildActive, (active) => {
 // }
 
 .sidebar-item {
-  min-height: 40px;
-  margin: 3px 10px;
+  min-height: 36px;
+  margin: 1px 10px;
   padding: 0 12px;
 
   border-radius: 9px;
@@ -140,32 +152,33 @@ watch(isChildActive, (active) => {
 }
 
 .sidebar-item-label {
+  font-size: 13.5px;
   white-space: nowrap;
 }
 
 .sidebar-item:hover {
   background: #f6f8fb;
-  color: #1976d2;
+  color: #006430;
 }
 
 .sidebar-item-active {
-  background: #eaf2fc;
-  color: #1976d2;
+  background: #e6f3eb;
+  color: #006430;
   font-weight: 600;
 }
 
 .sidebar-item-active:hover {
-  background: #eaf2fc;
+  background: #e6f3eb;
 }
 
 /* Parent item when one of its children is active */
 .sidebar-item-parent-active {
-  color: #1976d2;
+  color: #006430;
 }
 
 .sidebar-item-parent-active :deep(.q-expansion-item__container > .q-item) {
   background: #f4f7fb;
-  color: #1976d2;
+  color: #006430;
   font-weight: 600;
 }
 
@@ -176,21 +189,21 @@ watch(isChildActive, (active) => {
 }
 
 .sidebar-item-parent-active :deep(.q-expansion-item__toggle-icon) {
-  color: #1976d2;
+  color: #1b7f3a;
 }
 
 /* Child menu */
 .sidebar-subitem {
   position: relative;
 
-  min-height: 34px;
-  margin: 2px 10px 2px 38px;
+  min-height: 30px;
+  margin: 1px 10px 1px 38px;
   padding: 0 12px 0 18px;
 
   border-radius: 7px;
 
   color: #667085;
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 400;
 
   display: flex;
@@ -214,25 +227,26 @@ watch(isChildActive, (active) => {
 }
 
 .sidebar-subitem:hover::before {
-  background: #1976d2;
+  background: #006430;
 }
 
 .sidebar-subitem.sidebar-item-active::before {
-  background: #1976d2;
+  background: #d5a600;
 }
 
 :deep(.q-expansion-item__content) {
-  padding-bottom: 3px;
+  padding-bottom: 1px;
 }
 
 :deep(.q-expansion-item__container > .q-item) {
-  min-height: 40px;
-  margin: 3px 10px;
+  min-height: 36px;
+  margin: 1px 10px;
   padding: 0 12px;
 
   border-radius: 9px;
 
   color: #667085;
+  font-size: 13.5px;
 
   transition:
     background-color 0.18s ease,
@@ -241,7 +255,7 @@ watch(isChildActive, (active) => {
 
 :deep(.q-expansion-item__container > .q-item:hover) {
   background: #f6f8fb;
-  color: #1976d2;
+  color: #006430;
 }
 
 .sidebar-badge {

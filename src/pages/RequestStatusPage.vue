@@ -2,7 +2,7 @@
   <div class="q-pa-md min-h-[100%]">
     <div class="row items-center justify-between q-mb-md">
       <div>
-        <div class="text-h5 text-weight-bold text-dark">Request Status</div>
+        <div class="text-h6 text-weight-semibold text-dark">Request Status</div>
         <div class="text-caption text-grey-7">
           Track service record requests and their decisions
         </div>
@@ -879,11 +879,11 @@ watch(
 
 <style scoped>
 .request-table :deep(thead tr th) {
-  background: #eaeff6;
-  color: #4b5563;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .request-table :deep(tbody tr:hover) {

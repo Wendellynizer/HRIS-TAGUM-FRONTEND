@@ -24,7 +24,6 @@
       </div>
 
       <!-- <div class="text-caption text-grey-6 q-mt-xs">{{ item.caption || 'Active employees' }}</div> -->
-        <div class="text-caption text-grey-6 q-mt-xs">{{ item.caption || 'Active employees' }}</div>
     </q-card-section>
   </q-card>
 </template>
@@ -50,8 +49,8 @@ defineEmits(['select'])
 
 <style scoped>
 .kpi-card {
-  height: 120px;
-  min-height: 120px;
+  height: 105px;
+  min-height: 105px;
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease;
@@ -82,8 +81,8 @@ defineEmits(['select'])
 }
 
 .kpi-icon {
-  background: #ddeaff;
-  color: #3188f5;
+  background: #e6f3eb;
+  color: #006430;
   width: 60px;
   height: 60px;
   min-width: 60px;

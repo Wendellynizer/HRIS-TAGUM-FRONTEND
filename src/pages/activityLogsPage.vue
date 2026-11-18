@@ -2,7 +2,7 @@
   <div class="q-pa-md min-h-[100%]">
     <div class="row items-center justify-between q-mb-md">
       <div>
-        <div class="text-h5 text-weight-bold text-dark">Activity Logs</div>
+        <div class="text-h6 text-weight-semibold text-dark">Activity Logs</div>
         <div class="text-caption text-grey-7">Track recent user activity and system changes.</div>
       </div>
       <q-btn
@@ -86,7 +86,9 @@
                   class="rows-per-page-select"
                   @update:model-value="pagination.page = 1"
                 />
-                <span class="q-ml-sm text-grey-7"> {{ pageFrom }}-{{ pageTo }} of {{ total }} </span>
+                <span class="q-ml-sm text-grey-7">
+                  {{ pageFrom }}-{{ pageTo }} of {{ total }}
+                </span>
               </div>
 
               <q-pagination
@@ -306,11 +308,10 @@ onMounted(() => {
 }
 
 :deep(.pds-table thead tr th) {
-  font-weight: 700;
-  color: #4b5563;
+  font-weight: 500;
+  color: #64748b;
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  background: #f9fafb;
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 </style>

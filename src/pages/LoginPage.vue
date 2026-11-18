@@ -171,9 +171,9 @@ async function submitLogin() {
   place-items: center;
   padding: clamp(18px, 4vw, 54px);
   background:
-    radial-gradient(circle at 94% 89%, rgba(84, 170, 255, 0.32) 0 12%, transparent 13%),
-    radial-gradient(circle at 6% 95%, rgba(57, 204, 224, 0.25) 0 18%, transparent 19%),
-    linear-gradient(135deg, #e6f2ff 0%, #b9d5ff 42%, #7fb5f8 100%);
+    radial-gradient(circle at 94% 89%, rgba(37, 165, 57, 0.18) 0 12%, transparent 13%),
+    radial-gradient(circle at 6% 95%, rgba(55, 193, 74, 0.16) 0 18%, transparent 19%),
+    linear-gradient(108deg, #37c14a 0%, #a0e092 50%, #61cd67 100%);
 }
 
 .login-page::before,
@@ -196,7 +196,7 @@ async function submitLogin() {
   width: 54%;
   height: 78%;
   border-radius: 0 0 70% 0;
-  background: linear-gradient(140deg, rgba(255, 255, 255, 0.32), rgba(82, 176, 249, 0.18));
+  background: linear-gradient(140deg, rgba(255, 255, 255, 0.3), rgba(37, 165, 57, 0.16));
   transform: rotate(3deg);
 }
 
@@ -220,7 +220,7 @@ async function submitLogin() {
   right: 8%;
   width: 78px;
   height: 78px;
-  border: 13px solid rgba(25, 118, 210, 0.54);
+  border: 13px solid rgba(31, 159, 50, 0.42);
   border-radius: 50%;
   box-shadow: inset 0 0 0 14px rgba(255, 255, 255, 0.28);
 }
@@ -245,7 +245,7 @@ async function submitLogin() {
   overflow: hidden;
   border-radius: 8px;
   background: #ffffff;
-  box-shadow: 0 28px 80px rgba(22, 72, 135, 0.25);
+  box-shadow: 0 28px 80px rgba(16, 111, 40, 0.24);
 }
 
 .login-panel {
@@ -269,7 +269,7 @@ async function submitLogin() {
   display: grid;
   justify-items: center;
   margin-bottom: clamp(26px, 5vh, 46px);
-  color: #2372d9;
+  color: #176f31;
   font-size: 14px;
   font-weight: 700;
   text-align: center;
@@ -285,8 +285,8 @@ async function submitLogin() {
   height: 56px;
   place-items: center;
   border-radius: 14px;
-  background: linear-gradient(180deg, #edf7ff, #d3e8ff);
-  box-shadow: 0 8px 22px rgba(35, 114, 217, 0.2);
+  background: linear-gradient(180deg, #e1f9dc, #bcebb2);
+  box-shadow: 0 8px 22px rgba(23, 111, 49, 0.18);
 }
 
 .brand-mark img {
@@ -301,7 +301,7 @@ async function submitLogin() {
 
 .eyebrow {
   margin: 0 0 8px;
-  color: #7d8da5;
+  color: #68896b;
   font-size: 11px;
   font-weight: 800;
   letter-spacing: 0.12em;
@@ -309,7 +309,7 @@ async function submitLogin() {
 
 h1 {
   margin: 0;
-  color: #2f3142;
+  color: #176f31;
   font-size: clamp(18px, 2vw, 28px);
   font-weight: 800;
   line-height: 1.15;
@@ -317,7 +317,7 @@ h1 {
 
 .form-subtitle {
   margin: 8px 0 0;
-  color: #8b96aa;
+  color: #68896b;
   font-size: 13px;
 }
 
@@ -333,21 +333,21 @@ h1 {
 .login-form :deep(.q-field__control) {
   min-height: 44px;
   border-radius: 4px;
-  background: #fbfdff;
+  background: #f6fff4;
 }
 
 .login-form :deep(.q-field--outlined .q-field__control:before) {
-  border-color: #d6deea;
+  border-color: #b9dfb8;
 }
 
 .login-form :deep(.q-field--focused .q-field__control:after) {
   border-width: 1px;
-  border-color: #2d7de8;
+  border-color: #37c14a;
 }
 
 .login-form :deep(.q-field__label),
 .login-form :deep(.q-icon) {
-  color: #9aa6b8;
+  color: #68896b;
 }
 
 .form-options {
@@ -356,7 +356,7 @@ h1 {
   justify-content: space-between;
   gap: 12px;
   margin-top: -4px;
-  color: #7c8799;
+  color: #68896b;
   font-size: 12px;
 }
 
@@ -368,7 +368,7 @@ h1 {
 .forgot-button {
   min-height: 24px;
   padding: 0;
-  color: #2d7de8;
+  color: #278f3b;
   font-size: 12px;
 }
 
@@ -376,14 +376,13 @@ h1 {
   min-height: 46px;
   margin-top: 4px;
   border-radius: 4px;
-  background: linear-gradient(180deg, #3188f5, #1f66d4) !important;
-  box-shadow: 0 12px 24px rgba(31, 102, 212, 0.25);
+  background: #176f31 !important;
   font-weight: 700;
 }
 
 .panel-footer {
   margin: 24px 0 0;
-  color: #a9b3c1;
+  color: #68896b;
   font-size: 10px;
   text-align: center;
 }
@@ -397,7 +396,7 @@ h1 {
   overflow: hidden;
   padding: clamp(32px, 6vw, 70px);
   background:
-    linear-gradient(135deg, rgba(35, 134, 245, 0.88), rgba(8, 62, 168, 0.72)),
+    linear-gradient(135deg, rgba(72, 194, 81, 0.87), rgba(25, 133, 48, 0.8)),
     url('@/assets/City-Hall-of-Tagum.webp') center / cover;
 }
 
@@ -420,8 +419,8 @@ h1 {
 .image-panel::after {
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(8, 45, 129, 0.08), rgba(4, 35, 102, 0.72)),
-    radial-gradient(circle at 82% 28%, rgba(85, 198, 255, 0.42), transparent 28%);
+    linear-gradient(180deg, rgba(20, 117, 42, 0.08), rgba(10, 83, 31, 0.74)),
+    radial-gradient(circle at 82% 28%, rgba(159, 224, 146, 0.36), transparent 28%);
 }
 
 .image-accent {
@@ -435,7 +434,7 @@ h1 {
   right: 12%;
   width: 82px;
   height: 82px;
-  border: 14px solid rgba(150, 213, 255, 0.62);
+  border: 14px solid rgba(209, 247, 195, 0.62);
   border-radius: 50%;
   box-shadow: inset 0 0 0 16px rgba(255, 255, 255, 0.2);
 }
@@ -467,7 +466,7 @@ h1 {
 
 .image-copy p {
   margin: 0 0 12px;
-  color: #bfe8ff;
+  color: #dbf8d4;
   font-size: 12px;
   font-weight: 800;
   letter-spacing: 0.14em;

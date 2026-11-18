@@ -2,7 +2,7 @@
   <div class="q-pa-md min-h-[100%]">
     <div class="row items-center justify-between q-mb-md">
       <div>
-        <div class="text-h5 text-weight-bold text-dark">User Access</div>
+        <div class="text-h6 text-weight-semibold text-dark">User Access</div>
         <div class="text-caption text-grey-7">Manage system users, roles, and access status.</div>
       </div>
       <div class="row q-gutter-sm">
@@ -56,7 +56,7 @@
                 <q-avatar size="34px" class="user-avatar q-mr-sm">
                   <span>{{ getInitials(props.value) }}</span>
                 </q-avatar>
-                <span class="text-weight-bold text-dark">{{ props.value }}</span>
+                <span>{{ props.value }}</span>
               </div>
             </q-td>
           </template>
@@ -1292,11 +1292,11 @@ onMounted(async () => {
 }
 
 .user-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #e6f3eb;
+  color: #00572a;
   font-weight: 700;
   font-size: 13px;
-  border: 1px solid #d5ead9;
+  border: 1px solid #c2e0cc;
 }
 
 .actions-cell {
@@ -1323,12 +1323,11 @@ onMounted(async () => {
 }
 
 :deep(.pds-table thead tr th) {
-  font-weight: 700;
-  color: #4b5563;
+  font-weight: 500;
+  color: #64748b;
   font-size: 13px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-  background: #f9fafb;
+  background: #f8fafc;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .user-modal-card {
@@ -1444,11 +1443,9 @@ onMounted(async () => {
   text-align: center;
   color: #64748b;
   background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
-  text-transform: uppercase;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .permissions-table thead th:first-child {

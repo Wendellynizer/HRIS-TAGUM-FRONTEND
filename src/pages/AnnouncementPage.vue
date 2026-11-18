@@ -2,7 +2,7 @@
   <div class="q-pa-md announcement-page">
     <div class="page-heading">
       <div>
-        <div class="text-h5 text-weight-bold text-dark">Announcements</div>
+        <div class="text-h6 text-weight-semibold text-dark">Announcements</div>
         <div class="text-caption text-grey-7">
           Create dashboard announcements and attach a supporting file when needed.
         </div>
@@ -627,12 +627,11 @@ onBeforeUnmount(() => {
 }
 
 :deep(.announcement-table thead tr th) {
-  background: #eaeff6;
-  color: #4b5563;
+  background: #f8fafc;
+  color: #64748b;
   font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.5px;
-  text-transform: uppercase;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 :deep(.announcement-table tbody tr:hover) {
