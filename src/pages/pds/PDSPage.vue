@@ -1,6 +1,10 @@
 <template>
-  <div class="q-pa-md">
-    <PageTitle title="Personal Data Sheets" subtitle="Manage employee records and profiles" />
+  <div :class="embedded ? 'q-pa-none' : 'q-pa-md'">
+    <PageTitle
+      v-if="!embedded"
+      title="Personal Data Sheets"
+      subtitle="Manage employee records and profiles"
+    />
 
     <!-- Table Card -->
     <q-card flat bordered class="rounded-borders bg-white pds-card">
@@ -193,6 +197,13 @@ const router = useRouter()
 const lookupStore = useLookupStore()
 
 const { can } = usePermissions()
+
+defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+})
 
 const statusFilter = ref(null)
 // Modal & Dialog States
