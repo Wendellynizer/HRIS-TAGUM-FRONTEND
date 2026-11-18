@@ -14,13 +14,31 @@
       </div>
     </div>
 
-    <q-separator />
+    <!-- <q-separator /> -->
 
     <!-- Navigation -->
     <q-list class="sidebar-list">
       <q-item-label header class="menu-label text-uppercase"> Main Menu </q-item-label>
 
-      <AppSidebarLink v-for="menuItem in menuItems" :key="menuItem.label" :item="menuItem" />
+      <AppSidebarLink
+        v-for="menuItem in mainMenuItems"
+        :key="menuItem.label"
+        :item="menuItem"
+        :model-value="openMenu === menuItem.label"
+        @update:model-value="handleMenuToggle(menuItem.label, $event)"
+      />
+
+      <q-item-label v-if="settingsMenuItems.length" header class="menu-label text-uppercase">
+        Settings
+      </q-item-label>
+
+      <AppSidebarLink
+        v-for="menuItem in settingsMenuItems"
+        :key="menuItem.label"
+        :item="menuItem"
+        :model-value="openMenu === menuItem.label"
+        @update:model-value="handleMenuToggle(menuItem.label, $event)"
+      />
     </q-list>
 
     <!-- Footer -->
@@ -52,7 +70,7 @@
       <ProfileDropdownMenu self="bottom left" :offset="[8, 0]" />
     </div> -->
     <div class="sidebar-footer">
-      <q-separator />
+      <!-- <q-separator /> -->
       <div class="sidebar-footer-content">
         <q-btn flat no-caps class="logout-button" @click="logout">
           <span class="logout-icon">
@@ -69,7 +87,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -112,17 +130,17 @@ const drawerOpen = computed({
   set: (value) => emit('update:modelValue', value),
 })
 
+const openMenu = ref(null)
+
+function handleMenuToggle(label, value) {
+  openMenu.value = value ? label : null
+}
+
 const allMenuItems = [
   {
     label: 'Dashboard',
     icon: 'dashboard',
     to: '/dashboard',
-  },
-  {
-    label: 'Personal Data Sheet',
-    icon: 'contact_page',
-    to: '/pds',
-    module: 'employeesPDS',
   },
   {
     label: 'Employee Profile',
@@ -131,20 +149,41 @@ const allMenuItems = [
     module: 'employeesprofile',
   },
   {
-    label: 'Service Records',
-    icon: 'folder_special',
-    to: '/service-records',
-    module: 'servicerecords',
+    label: 'Employment Actions',
+    icon: 'work_outline',
+    children: [
+      {
+        label: 'Appointments',
+        to: '/appointments',
+        module: 'servicerecords',
+      },
+      {
+        label: 'Renewals',
+        to: '/renewals',
+        module: 'servicerecords',
+      },
+    ],
   },
   {
-    label: 'Announcements',
-    icon: 'campaign',
-    to: '/announcements',
+    label: 'Salary Notices',
+    icon: 'description',
+    children: [
+      {
+        label: 'Notice of Salary Adjustment',
+        to: '/notices-of-salary-adjustment',
+        module: 'employeesPDS',
+      },
+      {
+        label: 'Notice of Salary Increment',
+        to: '/notices-of-salary-increment',
+        module: 'employeesPDS',
+      },
+    ],
   },
   {
     label: 'Request Status',
     icon: 'pending_actions',
-    // to: '/request-status',
+    // to: '/request-statu  s',
     // module: 'servicerecords',
     children: [
       {
@@ -158,6 +197,11 @@ const allMenuItems = [
         module: 'employeesPDS',
       },
     ],
+  },
+  {
+    label: 'Reports',
+    icon: 'table_view',
+    to: '/reports',
   },
   {
     label: 'Libraries',
@@ -221,9 +265,11 @@ const allMenuItems = [
     ],
   },
   {
-    label: 'Reports',
-    icon: 'table_view',
-    to: '/reports',
+    label: 'User Access',
+    icon: 'manage_accounts',
+    to: '/user-access',
+    module: 'useraccess',
+    superadminOnly: true,
   },
   {
     label: 'Activity Logs',
@@ -232,11 +278,9 @@ const allMenuItems = [
     module: 'logs',
   },
   {
-    label: 'User Access',
-    icon: 'manage_accounts',
-    to: '/user-access',
-    module: 'useraccess',
-    superadminOnly: true,
+    label: 'Announcements',
+    icon: 'campaign',
+    to: '/announcements',
   },
   //   {
   //     label: 'Departments',
@@ -306,6 +350,14 @@ const menuItems = computed(() =>
     }),
 )
 
+const settingsLabels = ['Libraries', 'Activity Logs', 'User Access', 'Announcements']
+const mainMenuItems = computed(() =>
+  menuItems.value.filter((item) => !settingsLabels.includes(item.label)),
+)
+const settingsMenuItems = computed(() =>
+  menuItems.value.filter((item) => settingsLabels.includes(item.label)),
+)
+
 onMounted(() => {
   requestCountsStore.fetchCounts()
 })
@@ -313,8 +365,14 @@ onMounted(() => {
 watch(
   () => route.path,
   () => {
+    const activeParent = menuItems.value.find((item) =>
+      item.children?.some((child) => route.path === child.to),
+    )
+
+    openMenu.value = activeParent?.label || null
     requestCountsStore.fetchCounts({ force: true })
   },
+  { immediate: true },
 )
 
 watch(
@@ -395,7 +453,7 @@ async function logout() {
   left: 0;
 
   background: #fffafa;
-  color: #1565c0;
+  color: #004d25;
   box-shadow: 0 -8px 20px rgba(16, 24, 40, 0.04);
   transition:
     background-color 0.18s ease,
@@ -417,9 +475,9 @@ async function logout() {
 }
 
 .logout-button:hover {
-  border-color: #1565c0;
-  background: #e3f2fd;
-  box-shadow: 0 3px 10px rgba(21, 101, 192, 0.08);
+  border-color: #004d25;
+  background: #e6f3eb;
+  box-shadow: 0 3px 10px rgba(20, 108, 46, 0.08);
 }
 
 .logout-button:active {
@@ -438,8 +496,8 @@ async function logout() {
   flex: 0 0 auto;
   place-items: center;
   border-radius: 9px;
-  background: #e3f2fd;
-  color: #1565c0;
+  background: #e6f3eb;
+  color: #004d25;
 }
 
 .logout-copy {
@@ -459,14 +517,14 @@ async function logout() {
 
 .logout-caption {
   margin-top: 3px;
-  color: #1565c0;
+  color: #004d25;
   font-size: 10.5px;
   font-weight: 400;
 }
 
 .logout-arrow {
   margin-left: 8px;
-  color: #1565c0;
+  color: #004d25;
 }
 
 .profile-card {
@@ -488,7 +546,7 @@ async function logout() {
 .profile-avatar {
   flex-shrink: 0;
 
-  background: #1976d2;
+  background: #006430;
   color: #ffffff;
 
   font-size: 12px;
