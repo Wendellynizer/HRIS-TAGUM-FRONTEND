@@ -2,10 +2,19 @@
   <div class="q-pa-md pds-request-page">
     <div class="row items-center justify-between q-mb-md q-col-gutter-md">
       <div class="col-12 col-md">
-        <div class="text-h5 text-weight-bold text-dark">PDS Request Update</div>
+        <div class="text-h6 text-weight-semibold text-dark">PDS Request Update</div>
         <div class="text-caption text-grey-7">
           Review and approve PDS update requests submitted by employees
         </div>
+      </div>
+      <div class="col-12 col-md-auto">
+        <q-btn
+          outline
+          color="primary"
+          icon="history"
+          label="Accepted/Rejected History"
+          @click="openHistory"
+        />
       </div>
       <!-- <div class="col-12 col-md-auto">
         <q-input
@@ -57,7 +66,7 @@
         >
           <template #body-cell-control_no="props">
             <q-td :props="props">
-              <span class="text-weight-bold text-blue-grey-10">{{ props.value }}</span>
+              <span class="text-blue-grey-10">{{ props.value }}</span>
             </q-td>
           </template>
 
@@ -110,6 +119,50 @@
         </q-table>
       </q-card-section>
     </q-card>
+
+    <q-dialog v-model="historyDialog" persistent>
+      <q-card class="history-dialog-card">
+        <q-card-section class="row items-center q-pb-sm">
+          <div class="text-h6">Accepted/Rejected History</div>
+          <q-space />
+          <q-btn v-close-popup flat round dense icon="close" aria-label="Close history" />
+        </q-card-section>
+
+        <q-card-section class="q-pt-none">
+          <q-banner v-if="historyError" class="bg-red-1 text-negative q-mb-md rounded-borders">
+            {{ historyError }}
+          </q-banner>
+          <q-table
+            flat
+            bordered
+            :rows="historyRows"
+            :columns="historyColumns"
+            row-key="historyKey"
+            :loading="historyLoading"
+            :pagination="{ rowsPerPage: 10 }"
+            no-data-label="No accepted or rejected PDS update requests found."
+          >
+            <template #body-cell-status="props">
+              <q-td :props="props">
+                <q-badge
+                  rounded
+                  :color="
+                    String(props.value).toLowerCase() === 'accepted' ? 'positive' : 'negative'
+                  "
+                  :label="formatStatus(props.value)"
+                />
+              </q-td>
+            </template>
+            <template #body-cell-request_date="props">
+              <q-td :props="props">{{ formatDate(props.value) }}</q-td>
+            </template>
+            <template #body-cell-remarks="props">
+              <q-td :props="props">{{ props.value || '—' }}</q-td>
+            </template>
+          </q-table>
+        </q-card-section>
+      </q-card>
+    </q-dialog>
   </div>
 </template>
 
@@ -126,6 +179,10 @@ const loading = ref(false)
 const errorMessage = ref('')
 const employees = ref([])
 const search = ref('')
+const historyDialog = ref(false)
+const historyLoading = ref(false)
+const historyError = ref('')
+const historyRows = ref([])
 
 const filteredEmployees = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -154,6 +211,33 @@ const columns = [
   { name: 'office', label: 'Office', field: 'office', align: 'left' },
   { name: 'designation', label: 'Designation', field: 'designation', align: 'left' },
   { name: 'actions', label: 'View', field: 'actions', align: 'center' },
+]
+
+const historyColumns = [
+  {
+    name: 'request_date',
+    label: 'Request Date',
+    field: 'request_date',
+    align: 'left',
+    sortable: true,
+  },
+  { name: 'control_no', label: 'Control No.', field: 'control_no', align: 'left', sortable: true },
+  {
+    name: 'employee_name',
+    label: 'Employee Name',
+    field: 'employee_name',
+    align: 'left',
+    sortable: true,
+  },
+  {
+    name: 'section_label',
+    label: 'PDS Section',
+    field: 'section_label',
+    align: 'left',
+    sortable: true,
+  },
+  { name: 'status', label: 'Status', field: 'status', align: 'center', sortable: true },
+  { name: 'remarks', label: 'Remarks', field: 'remarks', align: 'left' },
 ]
 
 function formatEmployeeName(row) {
@@ -237,6 +321,36 @@ function openRequests(row) {
   router.push(`/request-status/pds-requests/${row.control_no}`)
 }
 
+async function openHistory() {
+  historyDialog.value = true
+  historyLoading.value = true
+  historyError.value = ''
+
+  try {
+    const response = await pdsService.listUpdateRequestHistory()
+    const rows = Array.isArray(response.data) ? response.data : []
+    historyRows.value = rows.map((row, index) => ({
+      ...row,
+      historyKey: `${row.section}-${row.id}-${index}`,
+    }))
+  } catch (error) {
+    historyError.value = error.response?.data?.message || 'Failed to load request history.'
+  } finally {
+    historyLoading.value = false
+  }
+}
+
+function formatStatus(status) {
+  const value = String(status || '').toLowerCase()
+  return value.replace(/^./, (char) => char.toUpperCase())
+}
+
+function formatDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString()
+}
+
 onMounted(fetchEmployees)
 </script>
 
@@ -248,6 +362,11 @@ onMounted(fetchEmployees)
 .search-input {
   width: 280px;
   max-width: 100%;
+}
+
+.history-dialog-card {
+  width: min(1100px, 95vw);
+  max-width: 95vw;
 }
 
 @media (max-width: 599px) {

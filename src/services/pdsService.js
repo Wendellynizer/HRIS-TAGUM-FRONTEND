@@ -32,6 +32,10 @@ export default {
     return api.get(BASEURL.PDS_UPDATE_REQUESTS_EMPLOYEES)
   },
 
+  listUpdateRequestHistory() {
+    return api.get(BASEURL.PDS_UPDATE_REQUESTS_HISTORY)
+  },
+
   listUpdateRequests(employee, params = {}) {
     return api.get(BASEURL.PDS_UPDATE_REQUESTS(employee), { params })
   },
