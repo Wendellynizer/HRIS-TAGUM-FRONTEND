@@ -1,13 +1,27 @@
 <template>
-  <div class="q-pa-md min-h-[100%]">
+  <div :class="embedded ? 'q-pa-none min-h-[100%]' : 'q-pa-md min-h-[100%]'">
     <!-- Header -->
     <div class="row items-center justify-between q-mb-md">
-      <div>
-        <div class="text-h5 text-weight-bold text-dark">Service Record</div>
+      <div v-if="!embedded">
+        <div class="text-h6 text-weight-semibold text-dark">Service Record</div>
         <div class="text-caption text-grey-7">
           Manage employee's previous and recent service records.
         </div>
       </div>
+      <q-btn
+        v-if="canPrint"
+        outline
+        color="primary"
+        icon="picture_as_pdf"
+        label="Preview export"
+        :loading="openingExport"
+        :disable="loading || !records.total"
+        @click="openExportPreview"
+      >
+        <q-tooltip
+          >Preview and export all employees matching the current search and filters</q-tooltip
+        >
+      </q-btn>
     </div>
 
     <q-card class="card">
@@ -42,20 +56,19 @@
                 class="search-input"
               />
             </div>
-            <!-- <div class="col-12 col-sm-4 col-md-4">
+            <div class="col-12 col-sm-4 col-md-4">
               <q-select
-                v-model="filters.division"
-                :options="divisionOptions"
+                v-model="filters.status"
+                :options="statusFilterOptions"
                 outlined
                 dense
                 clearable
                 emit-value
                 map-options
-                label="Filter by division"
-                :disable="!filters.office"
+                label="Filter by status"
                 class="search-input"
               />
-            </div> -->
+            </div>
             <div class="col-auto">
               <q-btn
                 flat
@@ -63,7 +76,7 @@
                 dense
                 icon="restart_alt"
                 color="grey-7"
-                :disable="!filters.office && !filters.division"
+                :disable="!filters.office && !filters.division && !filters.status"
                 @click="resetFilters"
               >
                 <q-tooltip>Reset filters</q-tooltip>
@@ -117,6 +130,25 @@
                   <div class="text-weight-semibold text-blue-grey-9 text-uppercase">
                     {{ props.value }}
                   </div>
+            <q-td :props="props">
+              <div class="row items-center q-gutter-x-md no-wrap">
+                <q-avatar
+                  size="36px"
+                  color="blue-grey-1"
+                  text-color="primary"
+                  class="text-weight-bold"
+                >
+                  <img
+                    v-if="props.row.profile_picture"
+                    :src="props.row.profile_picture"
+                    alt="profile"
+                  />
+                  <span v-else>{{ getInitials(props.value) }}</span>
+                </q-avatar>
+                <div>
+                  <div class="text-weight-semibold text-blue-grey-9 text-uppercase">
+                    {{ props.value }}
+                  </div>
 
                   <div
                     v-if="props.row?.designation || props.row?.services?.designation"
@@ -126,6 +158,25 @@
                   </div>
                 </div>
               </div>
+            </q-td>
+          </template>
+
+          <template #body-cell-Office="props">
+            <q-td :props="props">
+              {{ props.value }}
+            </q-td>
+          </template>
+
+          <template #body-cell-status="props">
+            <q-td :props="props">
+              <q-badge
+                v-if="props.value"
+                color="blue-grey-2"
+                text-color="blue-grey-9"
+                :label="props.value"
+                rounded
+              />
+              <span v-else class="text-grey-6">—</span>
             </q-td>
           </template>
 
@@ -183,17 +234,29 @@
       </q-card-section>
     </q-card>
   </div>
+
+  <ServiceRecordsBulkExportPreview v-model="exportPreviewOpen" :employees="exportEmployees" />
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
+import { useQuasar } from 'quasar'
 import { useAuthStore } from '@/stores/authStore'
 // import { useActivityLogsStore } from '@/stores/activityLogsStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
+import ServiceRecordsBulkExportPreview from '@/components/serviceRecords/ServiceRecordsBulkExportPreview.vue'
+
+defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+})
 
 const router = useRouter()
+const $q = useQuasar()
 const authStore = useAuthStore()
 // const activityLogsStore = useActivityLogsStore()
 const serviceRecordsStore = useServiceRecordsStore()
@@ -210,12 +273,21 @@ const { getInitials, fetchLookups, fetchRecords, onRequest } = serviceRecordsSto
 const searchQuery = ref(serviceRecordsStore.searchQuery || '')
 const filters = indexFilters.value
 let searchTimeout = null
+const exportPreviewOpen = ref(false)
+const openingExport = ref(false)
+const exportEmployees = ref([])
+const canPrint = computed(() => authStore.can('servicerecords', 'print'))
 
 const officeOptions = computed(() =>
   lookups.value.offices.map((office) => ({
     label: `${office.office_code} - ${office.description}`,
     value: office.office_code,
   })),
+)
+const statusFilterOptions = computed(() =>
+  [...new Set(records.value.data.map(getEmployeeStatus).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right))
+    .map((status) => ({ label: status, value: status })),
 )
 
 // const divisionOptions = computed(() => {
@@ -251,6 +323,74 @@ function handlePageChange(page) {
 function resetFilters() {
   filters.office = null
   filters.division = null
+  filters.status = null
+}
+
+async function openExportPreview() {
+  openingExport.value = true
+  try {
+    exportEmployees.value = await serviceRecordsStore.fetchAllIndexRows({
+      search: serviceRecordsStore.searchQuery,
+      officeCode: filters.office,
+      divisionCode: filters.division,
+      status: filters.status,
+      sortBy: tablePagination.value.sortBy,
+      sortByDirection: tablePagination.value.descending ? 'desc' : 'asc',
+    })
+    exportPreviewOpen.value = true
+  } catch (error) {
+    console.error('Failed to prepare service-record export:', error)
+    // Keep the failure visible without changing the table state.
+    $q.notify({ type: 'negative', message: 'Unable to prepare the PDF export.' })
+  } finally {
+    openingExport.value = false
+  }
+}
+
+function getEmployeeStatus(row) {
+  const services =
+    row?.services ?? row?.current_service ?? row?.latest_service ?? row?.service ?? row?.Services
+  const serviceRows = Array.isArray(services) ? [...services].reverse() : [services]
+  const serviceStatus = serviceRows
+    .map((service) =>
+      firstStatus(
+        service?.status,
+        service?.status_name,
+        service?.status_description,
+        service?.status_desc,
+        service?.employment_status,
+        service?.appointment_status,
+        service?.employee_status,
+        service?.Status,
+        service?.stat_code,
+        service?.StatCode,
+      ),
+    )
+    .find(Boolean)
+  const status = firstStatus(
+    row?.employee_status,
+    row?.employment_status,
+    row?.employmentStatus,
+    row?.employeeStatus,
+    row?.status_description,
+    row?.status_desc,
+    row?.status_name,
+    row?.stat_code,
+    row?.StatCode,
+    row?.status,
+  )
+  return serviceStatus || status
+}
+
+function statusLabel(status) {
+  if (status && typeof status === 'object') {
+    return firstStatus(status.description, status.name, status.status_name, status.code)
+  }
+  return String(status ?? '').trim()
+}
+
+function firstStatus(...values) {
+  return values.map(statusLabel).find(Boolean) || ''
 }
 
 function viewRecord(row) {
@@ -296,7 +436,7 @@ watch(
 )
 
 watch(
-  () => [filters.office, filters.division],
+  () => [filters.office, filters.division, filters.status],
   () => {
     tablePagination.value.page = 1
     fetchRecords()
@@ -383,7 +523,7 @@ watch(
   color: #1976d2;
   font-weight: 700;
   font-size: 13px;
-  border: 1px solid #d5ead9;
+  border: 1px solid #c2e0cc;
 }
 
 .actions-cell {
@@ -400,6 +540,11 @@ watch(
 
 :deep(.pds-table tbody td) {
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+:deep(.pds-table .office-cell) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 :deep(.pds-pagination .q-btn) {

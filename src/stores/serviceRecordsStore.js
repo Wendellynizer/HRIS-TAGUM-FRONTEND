@@ -25,6 +25,52 @@ function normalizeIndexResponse(responseData) {
   }
 }
 
+function employeeServiceStatus(row) {
+  const services =
+    row?.services ?? row?.current_service ?? row?.latest_service ?? row?.service ?? row?.Services
+  const serviceRows = Array.isArray(services) ? [...services].reverse() : [services]
+  const serviceStatus = serviceRows
+    .map((service) =>
+      firstStatus(
+        service?.status,
+        service?.status_name,
+        service?.status_description,
+        service?.status_desc,
+        service?.employment_status,
+        service?.appointment_status,
+        service?.employee_status,
+        service?.Status,
+        service?.stat_code,
+        service?.StatCode,
+      ),
+    )
+    .find(Boolean)
+  const status = firstStatus(
+    row?.employee_status,
+    row?.employment_status,
+    row?.employmentStatus,
+    row?.employeeStatus,
+    row?.status_description,
+    row?.status_desc,
+    row?.status_name,
+    row?.stat_code,
+    row?.StatCode,
+    row?.status,
+  )
+  return serviceStatus || status
+}
+
+function statusLabel(status) {
+  if (status && typeof status === 'object') {
+    return firstStatus(status.description, status.name, status.status_name, status.code)
+  }
+  return String(status ?? '').trim()
+}
+
+function firstStatus(...values) {
+  return values.map(statusLabel).find(Boolean) || ''
+}
+
 function getServiceRequestKey(serviceId) {
   if (serviceId === null || serviceId === undefined || serviceId === '') return null
   return String(serviceId)
@@ -222,6 +268,16 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       //   headerStyle: 'width: 160px',
       // },
       {
+        name: 'status',
+        required: true,
+        label: 'Employee Status',
+        field: employeeServiceStatus,
+        align: 'center',
+        sortable: true,
+        style: 'width: 160px',
+        headerStyle: 'width: 160px',
+      },
+      {
         name: 'actions',
         required: true,
         label: 'Actions',
@@ -284,7 +340,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       {
         name: 'status',
         required: true,
-        label: 'Status',
+        label: 'Employee Status',
         field: 'status',
         align: 'center',
         sortable: true,
@@ -323,6 +379,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
     indexFilters: {
       office: null,
       division: null,
+      status: null,
     },
     allIndexRows: [],
     pagination: {
@@ -352,11 +409,32 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
           search: params.search,
           office_code: params.officeCode,
           division_code: params.divisionCode,
+          status: params.status,
           sortBy: sortByMap[params.sortBy] ?? params.sortBy,
           sortDirection: params.sortByDirection,
           sortByDirection: params.sortByDirection,
         },
       })
+    },
+
+    // Used by the index-page PDF exporter.  Unlike the table request this
+    // deliberately walks every page, so the export reflects the complete
+    // search/filter result rather than only the page currently on screen.
+    async fetchAllIndexRows(params = {}) {
+      const perPage = 100
+      const firstResponse = await this.fetchIndexPage({ ...params, page: 1, perPage })
+      const { rows: firstRows, meta } = normalizeIndexResponse(firstResponse.data)
+      const lastPage = Number(meta.last_page ?? meta.meta?.last_page ?? 1) || 1
+      let rows = [...firstRows]
+
+      for (let page = 2; page <= lastPage; page++) {
+        const response = await this.fetchIndexPage({ ...params, page, perPage })
+        const { rows: pageRows } = normalizeIndexResponse(response.data)
+        if (!pageRows.length) break
+        rows = [...rows, ...pageRows]
+      }
+
+      return rows
     },
 
     // GET /service-record/  -> paginated list of employees (index page)
@@ -373,6 +451,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
           search: this.searchQuery,
           officeCode: this.indexFilters.office,
           divisionCode: this.indexFilters.division,
+          status: this.indexFilters.status,
           sortBy: this.pagination.sortBy,
           sortByDirection: this.pagination.descending ? 'desc' : 'asc',
         })
