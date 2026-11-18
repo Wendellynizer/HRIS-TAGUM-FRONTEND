@@ -286,7 +286,7 @@ const userInitials = computed(() => {
 }
 
 .notification-unread {
-  background: rgba(25, 118, 210, 0.08);
+  background: rgba(27, 127, 58, 0.08);
 }
 
 .notification-actions {
@@ -314,11 +314,11 @@ const userInitials = computed(() => {
 }
 
 .mark-all-btn {
-  color: #1976d2;
+  color: #006430;
 }
 
 .notification-action-btn:hover {
-  background: rgba(25, 118, 210, 0.12);
+  background: rgba(27, 127, 58, 0.12);
 }
 
 @media (hover: none) {
@@ -334,7 +334,7 @@ const userInitials = computed(() => {
 .user-avatar {
   font-size: 14px;
   font-weight: 700;
-  border: 1px solid #d5ead9;
+  border: 1px solid #c2e0cc;
 }
 
 .menu-name-container {
@@ -364,11 +364,11 @@ const userInitials = computed(() => {
 
 .user-menu .q-item__section--avatar {
   min-width: 36px;
-  color: #176b2c;
+  color: #00572a;
 }
 
 .user-menu .q-item:hover {
-  background: #f2f8f3;
+  background: #f0f8f2;
 }
 
 .logout-item {

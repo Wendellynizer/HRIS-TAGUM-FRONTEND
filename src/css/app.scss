@@ -1,10 +1,11 @@
 // app global css
 @import '@fontsource/jetbrains-mono';
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
 @import 'pdsStyle.scss';
 
-$primary: #1976d2;
-$secondary: #1565c0;
-$accent: #42a5f5;
+$primary: #006430;
+$secondary: #004d25;
+$accent: #d5a600;
 
 $positive: #2e7d32;
 $negative: #c62828;
@@ -13,16 +14,18 @@ $warning: #c58a24;
 
 $dark: #1f2933;
 
-$primary-50: #e3f2fd;
-$primary-100: #bbdefb;
-$primary-200: #90caf9;
-$primary-300: #64b5f6;
-$primary-500: #2196f3;
-$primary-700: #1976d2;
-$primary-800: #1565c0;
-$primary-900: #0d47a1;
+$primary-50: #e6f3eb;
+$primary-100: #c2e0cc;
+$primary-200: #8fc7a2;
+$primary-300: #65b87d;
+$primary-500: #007a3a;
+$primary-700: #006430;
+$primary-800: #004d25;
+$primary-900: #003d1e;
 
 :root {
+  --brand-gold: #d5a600;
+  --brand-gold-soft: #fff7d6;
   --q-primary-50: #{$primary-50};
   --q-primary-100: #{$primary-100};
   --q-primary-200: #{$primary-200};
@@ -36,6 +39,13 @@ $primary-900: #0d47a1;
 body {
   background: #f5f7fa;
   color: #1f2933;
+  font-family: 'Poppins', sans-serif;
+}
+
+html,
+body,
+#q-app {
+  font-family: 'Poppins', sans-serif;
 }
 
 .text-sm {
@@ -57,12 +67,12 @@ body {
 .app-header {
   background: $primary;
   color: #ffffff;
-  border-bottom: 1px solid #1565c0;
-  box-shadow: 0 2px 10px rgba(25, 118, 210, 0.2);
+  border-bottom: 1px solid #004d25;
+  box-shadow: 0 2px 10px rgba(0, 100, 48, 0.2);
 }
 
 .q-drawer {
-  border-right-color: #bbdefb;
+  border-right-color: #c2e0cc;
 }
 
 .q-btn.bg-primary {

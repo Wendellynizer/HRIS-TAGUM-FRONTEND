@@ -1,7 +1,7 @@
 <template>
   <div class="q-pa-md notifications-page">
     <div class="col items-center justify-between q-mb-xs">
-      <div class="text-h5 text-weight-bold text-dark">Notifications</div>
+      <div class="text-h6 text-weight-semibold text-dark">Notifications</div>
       <div class="row items-center justify-between">
         <div class="text-caption text-grey-7">
           Stay updated with your service record and PDS request activities

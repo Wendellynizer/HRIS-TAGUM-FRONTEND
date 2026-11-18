@@ -1871,8 +1871,8 @@ onMounted(async () => {
   justify-content: center;
   width: 36px;
   height: 36px;
-  background-color: #eaf6ed;
-  border: 1px solid #d5ead9;
+  background-color: #e6f3eb;
+  border: 1px solid #c2e0cc;
   border-radius: 8px;
 }
 
@@ -1960,13 +1960,11 @@ onMounted(async () => {
   top: 0;
   z-index: 2;
   background-color: #f8fafc;
-  color: #475569;
-  font-size: 12px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
+  color: #64748b;
+  font-size: 13px;
+  font-weight: 500;
   padding: 10px 14px;
-  border-bottom: 2px solid #e2e8f0;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
 .report-preview-table :deep(td) {

@@ -29,11 +29,11 @@ function toggleLeftDrawer() {
 }
 
 .user-avatar {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #e6f3eb;
+  color: #00572a;
   font-size: 14px;
   font-weight: 700;
-  border: 1px solid #d5ead9;
+  border: 1px solid #c2e0cc;
 }
 
 .user-menu {
@@ -48,11 +48,11 @@ function toggleLeftDrawer() {
 
 .user-menu .q-item__section--avatar {
   min-width: 36px;
-  color: #176b2c;
+  color: #00572a;
 }
 
 .user-menu .q-item:hover {
-  background: #f2f8f3;
+  background: #f0f8f2;
 }
 
 .logout-item {
