@@ -1074,7 +1074,7 @@ const dateRangeLabel = computed({
 
 // Export Options Modal state
 const exportOptions = ref({
-  title: 'Personnel Records & Service History',
+  title: '',
   fileName: '',
   includeBanner: true,
   includeFilters: true,
@@ -1422,11 +1422,11 @@ function getColumnDisplayLabel(col) {
 
 function getColumnHint(col) {
   if (!col || !col.key) return ''
-  const k = col.key.toLowerCase()
-  if (k === 'name1') return 'Last, First Middle'
-  if (k === 'name2') return 'First Middle Last'
-  if (k === 'name3') return 'Last, First M.'
-  if (k === 'name4') return 'First M. Last'
+  const key = col.key.toLowerCase()
+  if (key === 'name1') return 'Last, First Middle'
+  if (key === 'name2') return 'First Middle Last'
+  if (key === 'name3') return 'Last, First M.'
+  if (key === 'name4') return 'First M. Last'
   return ''
 }
 

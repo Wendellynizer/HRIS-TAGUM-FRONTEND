@@ -53,4 +53,3 @@ export default {
     return api.delete(BASEURL.REPORTS.TEMPLATE(id))
   },
 }
-
