@@ -40,8 +40,16 @@ export default {
     return api.get(BASEURL.LOOKUP.OFFICE)
   },
 
+  getFunds() {
+    return api.get(BASEURL.LOOKUP.FUND)
+  },
+
   getSalaryGrades() {
     return api.get(BASEURL.LOOKUP.SALARY_GRADE)
+  },
+
+  getSalarySchedules() {
+    return api.get(BASEURL.LOOKUPS_SALARY_SCHEDULES)
   },
 
   getEmploymentStatus() {

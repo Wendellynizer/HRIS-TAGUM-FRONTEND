@@ -97,14 +97,20 @@ export default {
   getSalarySchedules(params) {
     return api.get(`${BASE}/salary-schedules`, { params })
   },
+  getSalarySchedule(employeeStatus, grade, params) {
+    return api.get(
+      `${BASE}/salary-schedules/${encodeURIComponent(employeeStatus)}/${encodeURIComponent(grade)}`,
+      { params },
+    )
+  },
   createSalarySchedule(payload) {
     return api.post(`${BASE}/salary-schedules`, payload)
   },
-  updateSalarySchedule(employeeStatus, grade, payload) {
-    return api.post(`${BASE}/salary-schedules/${employeeStatus}/${grade}`, payload)
+  updateSalarySchedule(payload) {
+    return api.post(`${BASE}/salary-schedules/update`, payload)
   },
-  deleteSalarySchedule(employeeStatus, grade) {
-    return api.post(`${BASE}/salary-schedules/${employeeStatus}/${grade}/delete`)
+  deleteSalarySchedule(payload) {
+    return api.post(`${BASE}/salary-schedules/delete`, payload)
   },
 
   // Signatories
