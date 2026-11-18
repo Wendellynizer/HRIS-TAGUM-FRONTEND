@@ -8,6 +8,7 @@ const BASEURL = {
   ANNOUNCEMENTS: '/announcements',
   EMPLOYEE_PROFILE: '/employee-profile',
   SERVICE_RECORD: '/service-records',
+  APPOINTMENTS: '/appointments',
   SERVICE: (serviceId) => `/service-records/services/${serviceId}`,
   LOOKUP: {
     REGION: '/lookups/regions',
@@ -19,13 +20,14 @@ const BASEURL = {
     CIVIL_SERVICE: '/lookups/civil-services',
     BRANCH: '/lookups/branches',
     OFFICE: '/lookups/offices',
+    FUND: '/lookups/funds',
     SALARY_GRADE: '/lookups/salaries',
     MODULES: '/lookups/modules',
 
     ACTIVE_EMPLOYEES: '/lookups/active-employees',
   },
   LOOKUPS_SECTIONS: '/lookups/sections',
-  LOOKUPS_STATUS: '/lookups/statuses',
+  LOOKUPS_STATUS: '/lookups/status',
   LOOKUPS_SALARY_SCHEDULES: '/lookups/salary-schedules',
 
   SERVICE_CHANGE_REQUESTS: '/service-change-requests',
@@ -42,6 +44,7 @@ const BASEURL = {
 
   PDS_UPDATE_REQUESTS: (employee) => `pds/request-updates/${employee}`,
   PDS_UPDATE_REQUESTS_EMPLOYEES: '/pds/request-updates/employees',
+  PDS_UPDATE_REQUESTS_HISTORY: '/pds/request-updates/history',
   PDS_UPDATE_REQUEST_APPROVE: (section, id) => `pds/request-updates/${section}/${id}/approve`,
   PDS_UPDATE_REQUEST_REJECT: (section, id) => `pds/request-updates/${section}/${id}/reject`,
 
