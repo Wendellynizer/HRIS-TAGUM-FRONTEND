@@ -1,6 +1,7 @@
 <template>
-  <div class="q-pa-md">
+  <div :class="embedded ? 'q-pa-none' : 'q-pa-md'">
     <PageTitle
+      v-if="!embedded"
       title="Employee Profiles"
       subtitle="Manage master employee profile records, services, eligibility, and history"
     />
@@ -10,26 +11,26 @@
       <!-- Search Toolbar -->
       <q-card-section class="q-pa-md border-bottom">
         <div class="row items-center justify-between q-col-gutter-md">
-          <div class="col-12 col-md-10 row q-col-gutter-sm">
-            <div class="col-12 col-sm-4">
-              <q-input
-                v-model="searchQuery"
-                outlined
-                dense
-                clearable
-                hide-bottom-space
-                color="primary"
-                placeholder="Search Control No. or Name..."
-                class="bg-grey-1"
-                debounce="300"
-              >
-                <template #prepend>
-                  <q-icon name="search" color="grey-6" />
-                </template>
-              </q-input>
-            </div>
+          <div class="col-12 col-md-4">
+            <q-input
+              v-model="searchQuery"
+              outlined
+              dense
+              clearable
+              hide-bottom-space
+              color="primary"
+              placeholder="Search Control No. or Name..."
+              class="bg-grey-1"
+              debounce="300"
+            >
+              <template #prepend>
+                <q-icon name="search" color="grey-6" />
+              </template>
+            </q-input>
+          </div>
 
-            <div class="col-12 col-sm-4">
+          <div class="col-12 col-md-6 row items-center justify-end q-col-gutter-sm">
+            <div class="col-12 col-sm-5">
               <q-select
                 v-model="officeFilter"
                 :options="filteredOfficeOptions"
@@ -45,7 +46,7 @@
               />
             </div>
 
-            <div class="col-12 col-sm-3">
+            <div class="col-12 col-sm-5">
               <q-select
                 v-model="statusFilter"
                 :options="statusOptions"
@@ -57,6 +58,20 @@
                 label="Filter by Status"
                 class="bg-grey-1"
               />
+            </div>
+
+            <div class="col-auto">
+              <q-btn
+                flat
+                round
+                dense
+                icon="refresh"
+                color="grey-7"
+                :loading="loading"
+                @click="fetchRecords"
+              >
+                <q-tooltip>Refresh employee list</q-tooltip>
+              </q-btn>
             </div>
           </div>
         </div>
@@ -120,10 +135,30 @@
                 round
                 dense
                 color="primary"
-                icon="visibility"
+                icon="badge"
                 @click="openProfileModal(props.row.id)"
               >
                 <q-tooltip class="text-white">View Employee Profile</q-tooltip>
+              </q-btn>
+              <q-btn
+                flat
+                round
+                dense
+                color="primary"
+                icon="contact_page"
+                @click="openPds(props.row)"
+              >
+                <q-tooltip class="text-white">Open Personal Data Sheet</q-tooltip>
+              </q-btn>
+              <q-btn
+                flat
+                round
+                dense
+                color="primary"
+                icon="folder_special"
+                @click="openServiceRecords(props.row)"
+              >
+                <q-tooltip class="text-white">Open Service Records</q-tooltip>
               </q-btn>
             </div>
           </q-td>
@@ -174,6 +209,7 @@
 
 <script setup>
 import { ref, watch, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
 import employeeProfileService from '@/services/employeeProfileService'
 import EmployeeProfileModal from '@/components/employee/EmployeeProfileModal.vue'
 import { EMPLOYMENT_PROFILE_COLUMNS } from '@/constants/columns/empProfileColumns'
@@ -183,7 +219,15 @@ import { getInitials } from '@/utils/stringUtils'
 import { useLookupStore } from '@/stores/lookupStore'
 import PageTitle from '@/components/common/PageTitle.vue'
 
+defineProps({
+  embedded: {
+    type: Boolean,
+    default: false,
+  },
+})
+
 const lookupStore = useLookupStore()
+const router = useRouter()
 
 const statusFilter = ref(null)
 const officeFilter = ref(null)
@@ -245,6 +289,29 @@ const selectedProfileId = ref(null)
 function openProfileModal(profileId) {
   selectedProfileId.value = profileId
   profileModalOpen.value = true
+}
+
+function getPdsId(row) {
+  return row?.pds_id ?? row?.pdsId ?? row?.personal_data_sheet_id ?? row?.id
+}
+
+function getServiceProfileId(row) {
+  return (
+    row?.pmid ??
+    row?.PMID ??
+    row?.personal_info_id ??
+    row?.personalInfoId ??
+    row?.personal_info?.id ??
+    row?.id
+  )
+}
+
+function openPds(row) {
+  router.push(`/pds/${getPdsId(row)}`)
+}
+
+function openServiceRecords(row) {
+  router.push(`/service-records/${getServiceProfileId(row)}`)
 }
 
 onMounted(async () => {
