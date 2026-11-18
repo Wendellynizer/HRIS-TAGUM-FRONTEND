@@ -1,93 +1,122 @@
 <template>
   <div class="q-pa-md dashboard-page">
-    <div class="dashboard-hero">
-      <div class="hero-copy">
-        <h1>Hello, {{ firstname || 'Guest User' }}</h1>
-        <p>Here's your workforce overview for today.</p>
-      </div>
+    <div class="dashboard-header-row">
+      <div class="dashboard-hero">
+        <div class="hero-copy">
+          <h1>Hello, {{ firstname || 'Guest User' }}</h1>
+          <p>Here's your workforce overview for today.</p>
+        </div>
 
-      <div class="hero-meta">
-        <div class="hero-date">
-          <q-icon name="calendar_today" size="18px" />
-          {{ formattedToday }}
+        <div class="hero-meta">
+          <div class="hero-date">
+            <q-icon name="calendar_today" size="18px" />
+            {{ formattedToday }}
+          </div>
         </div>
       </div>
+
+      <q-card class="card request-summary-card">
+        <q-card-section class="request-summary-section">
+          <div class="request-summary-heading">
+            <q-avatar size="30px" class="request-summary-avatar">
+              <q-icon name="pending_actions" size="17px" />
+            </q-avatar>
+            <div class="request-summary-heading-copy">
+              <div class="text-subtitle2 text-weight-bold">Pending Requests</div>
+              <div class="text-caption request-summary-review">Needs your review</div>
+            </div>
+          </div>
+
+          <div class="request-summary-items">
+            <button
+              v-for="item in requestCards"
+              :key="item.label"
+              type="button"
+              class="request-summary-item"
+              @click="handleKpiSelect(item)"
+            >
+              <q-icon :name="item.icon" size="20px" class="request-count-icon" />
+              <span class="request-summary-copy">
+                <span class="request-summary-label">{{ item.label }}</span>
+                <span class="request-summary-value">{{ item.value }}</span>
+              </span>
+              <q-icon name="chevron_right" size="18px" class="request-summary-arrow" />
+            </button>
+          </div>
+        </q-card-section>
+      </q-card>
     </div>
 
     <div class="kpi-grid">
-      <KPICard
-        v-for="item in kpiCards"
-        :key="item.label"
-        :item="item"
-        @select="openEmployeeProfiles"
-      />
+      <KPICard v-for="item in kpiCards" :key="item.label" :item="item" @select="handleKpiSelect" />
     </div>
 
-    <div class="demographics-stack">
-      <q-card class="card workforce-card shadow-2">
-        <q-card-section class="demographics-header">
-          <div class="row items-center justify-between q-col-gutter-md">
-            <div class="row items-center justify-between q-mb-none q-col-gutter-sm">
-              <div class="row items-center q-gutter-sm">
-                <q-avatar size="38px" class="section-icon info">
-                  <q-icon name="people" size="20px" />
-                </q-avatar>
+    <div class="dashboard-overview-grid">
+      <div class="demographics-stack">
+        <q-card class="card workforce-card shadow-2">
+          <q-card-section class="demographics-header">
+            <div class="row items-center justify-between q-col-gutter-md">
+              <div class="row items-center justify-between q-mb-none q-col-gutter-sm">
+                <div class="row items-center q-gutter-sm">
+                  <q-avatar size="38px" class="section-icon info">
+                    <q-icon name="people" size="20px" />
+                  </q-avatar>
 
-                <div class="col q-gutter-none">
-                  <div class="text-h6 text-weight-bold">Workforce Demographics</div>
-                  <div class="text-caption text-grey-6">Age and gender distribution</div>
+                  <div class="col q-gutter-none">
+                    <div class="text-h6 text-weight-bold">Workforce Demographics</div>
+                    <div class="text-caption text-grey-6">Age and gender distribution</div>
+                  </div>
                 </div>
               </div>
+
+              <q-input
+                v-model="selectedDate"
+                outlined
+                dense
+                label="As of date"
+                readonly
+                style="min-width: 180px"
+              >
+                <template #append>
+                  <q-icon name="event" class="cursor-pointer">
+                    <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                      <q-date v-model="selectedDate" mask="YYYY-MM-DD" today-btn>
+                        <div class="row items-center justify-end">
+                          <q-btn v-close-popup label="Close" color="primary" flat />
+                        </div>
+                      </q-date>
+                    </q-popup-proxy>
+                  </q-icon>
+                </template>
+              </q-input>
             </div>
+          </q-card-section>
 
-            <q-input
-              v-model="selectedDate"
-              outlined
-              dense
-              label="As of date"
-              readonly
-              style="min-width: 180px"
-            >
-              <template #append>
-                <q-icon name="event" class="cursor-pointer">
-                  <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                    <q-date v-model="selectedDate" mask="YYYY-MM-DD" today-btn>
-                      <div class="row items-center justify-end">
-                        <q-btn v-close-popup label="Close" color="primary" flat />
-                      </div>
-                    </q-date>
-                  </q-popup-proxy>
-                </q-icon>
-              </template>
-            </q-input>
-          </div>
-        </q-card-section>
+          <q-separator />
 
-        <q-separator />
+          <q-card-section class="relative-position demographics-body">
+            <q-inner-loading :showing="loading" color="primary" />
 
-        <q-card-section class="relative-position demographics-body">
-          <q-inner-loading :showing="loading" color="primary" />
+            <div class="demographics-grid">
+              <section class="age-distribution-panel">
+                <div class="section-kicker q-mb-sm">Age Distribution</div>
 
-          <div class="demographics-grid">
-            <section class="age-distribution-panel">
-              <div class="section-kicker q-mb-sm">Age Distribution</div>
+                <div v-for="item in ageBrackets" :key="item.label" class="age-row">
+                  <div class="row justify-between">
+                    <span>{{ item.label }}</span>
+                    <span class="text-weight-bold">{{ item.value }}</span>
+                  </div>
 
-              <div v-for="item in ageBrackets" :key="item.label" class="age-row">
-                <div class="row justify-between">
-                  <span>{{ item.label }}</span>
-                  <span class="text-weight-bold">{{ item.value }}</span>
+                  <q-linear-progress
+                    :value="progressValue(item.value)"
+                    rounded
+                    size="7p  x"
+                    class="q-mt-xs"
+                  />
                 </div>
+              </section>
 
-                <q-linear-progress
-                  :value="progressValue(item.value)"
-                  rounded
-                  size="7p  x"
-                  class="q-mt-xs"
-                />
-              </div>
-            </section>
-
-            <section class="gender-distribution-panel">
+              <section class="gender-distribution-panel">
               <div class="row items-center justify-between q-mb-md">
                 <div class="section-kicker">Gender Distribution</div>
                 <div class="text-caption text-grey-6">{{ totalEmployees }} total employees</div>
@@ -116,75 +145,80 @@
                 </div>
               </div>
             </section>
-          </div>
-        </q-card-section>
-      </q-card>
-    </div>
+            </div>
+          </q-card-section>
+        </q-card>
 
-    <div class="monitoring-row">
-      <q-card class="card monitoring-card shadow-1">
-        <q-card-section class="monitoring-section">
-          <div class="row items-center q-gutter-sm">
-            <q-avatar size="36px" class="section-icon warning">
-              <q-icon name="hourglass_bottom" size="20px" />
-            </q-avatar>
-            <div class="col">
-              <div class="row items-center justify-between">
-                <div class="text-h6 text-weight-bold">Approaching Retirement</div>
-                <q-chip dense color="warning" text-color="white" size="sm">
-                  {{ retirementSoon.length }}
-                </q-chip>
-              </div>
-              <div class="text-caption text-grey-6">
-                {{ retirementSoon.length }} turning 65 within 6 months
+      </div>
+
+      <div class="monitoring-stack">
+        <q-card class="card monitoring-card shadow-1">
+          <q-card-section class="monitoring-section">
+            <div class="row items-center q-gutter-sm">
+              <q-avatar size="36px" class="section-icon warning">
+                <q-icon name="hourglass_bottom" size="20px" />
+              </q-avatar>
+              <div class="col">
+                <div class="row items-center justify-between">
+                  <div class="text-h6 text-weight-bold">Approaching Retirement</div>
+                  <q-chip dense color="warning" text-color="white" size="sm">
+                    {{ retirementSoon.length }}
+                  </q-chip>
+                </div>
+                <div class="text-caption text-grey-6">
+                  {{ retirementSoon.length }} turning 65 within 6 months
+                </div>
               </div>
             </div>
-          </div>
-        </q-card-section>
+          </q-card-section>
 
-        <q-table
-          flat
-          :rows="retirementSoon"
-          :columns="retirementColumns"
-          row-key="id"
-          :rows-per-page-options="[5]"
-          class="monitoring-table"
-          no-data-label="No employees approaching retirement"
-        />
-      </q-card>
+          <q-table
+            dense
+            flat
+            :rows="retirementSoon.slice(0, 5)"
+            :columns="retirementColumns"
+            row-key="id"
+            :rows-per-page-options="[0]"
+            hide-bottom
+            class="monitoring-table employee-monitoring-table"
+            no-data-label="No employees approaching retirement"
+          />
+        </q-card>
 
-      <q-card class="card monitoring-card">
-        <q-card-section class="monitoring-section">
-          <div class="row items-center q-gutter-sm">
-            <q-avatar size="36px" class="section-icon danger">
-              <q-icon name="elderly" size="20px" />
-            </q-avatar>
-            <div class="col">
-              <div class="row items-center justify-between">
-                <div class="text-h6 text-weight-bold">Employees 65+</div>
-                <q-chip dense color="red" text-color="white" size="sm">
-                  {{ seniorEmployees.length }}
-                </q-chip>
-              </div>
-              <div class="text-caption text-grey-6">
-                {{ seniorEmployees.length }} currently aged 65 and above
+        <q-card class="card monitoring-card">
+          <q-card-section class="monitoring-section">
+            <div class="row items-center q-gutter-sm">
+              <q-avatar size="36px" class="section-icon danger">
+                <q-icon name="elderly" size="20px" />
+              </q-avatar>
+              <div class="col">
+                <div class="row items-center justify-between">
+                  <div class="text-h6 text-weight-bold">Employees 65+</div>
+                  <q-chip dense color="red" text-color="white" size="sm">
+                    {{ seniorEmployees.length }}
+                  </q-chip>
+                </div>
+                <div class="text-caption text-grey-6">
+                  {{ seniorEmployees.length }} currently aged 65 and above
+                </div>
               </div>
             </div>
-          </div>
-        </q-card-section>
+          </q-card-section>
 
-        <q-table
-          flat
-          :rows="seniorEmployees"
-          :columns="seniorColumns"
-          row-key="id"
-          :rows-per-page-options="[5]"
-          class="monitoring-table"
-          no-data-label="No employees aged 65 and above"
-        />
-      </q-card>
-    </div>
-    <div class="contract-row">
+          <q-table
+            dense
+            flat
+            :rows="seniorEmployees.slice(0, 5)"
+            :columns="seniorColumns"
+            row-key="id"
+            :rows-per-page-options="[0]"
+            hide-bottom
+            class="monitoring-table employee-monitoring-table"
+            no-data-label="No employees aged 65 and above"
+          />
+        </q-card>
+      </div>
+
       <q-card class="card contracts-ending-card">
         <q-card-section class="contracts-section">
           <div class="contracts-heading">
@@ -349,9 +383,11 @@ import KPICard from '@/components/dashboard/KPICard.vue'
 import announcementService from '@/services/announcementService'
 import employeeProfileService from '@/services/employeeProfileService'
 import { useUserStore } from '@/stores/userStore.js'
+import { useRequestCountsStore } from '@/stores/requestCountsStore'
 
 const router = useRouter()
 const userStore = useUserStore()
+const requestCountsStore = useRequestCountsStore()
 const { firstname } = storeToRefs(userStore)
 
 const employees = ref([])
@@ -472,6 +508,7 @@ watch(
 onMounted(() => {
   startAnnouncementRotation()
   fetchAnnouncements()
+  requestCountsStore.fetchCounts()
 })
 
 onBeforeUnmount(() => {
@@ -579,6 +616,21 @@ const kpiCards = computed(() => {
   ]
 })
 
+const requestCards = computed(() => [
+  {
+    label: 'Service Record Requests',
+    value: requestCountsStore.servicePending,
+    icon: 'pending_actions',
+    route: '/request-status',
+  },
+  {
+    label: 'PDS Update Requests',
+    value: requestCountsStore.pdsPending,
+    icon: 'edit_note',
+    route: '/request-status/pds-requests',
+  },
+])
+
 const ageBrackets = computed(() => {
   const brackets = [
     { label: '18 - Below', min: 0, max: 17, value: 0 },
@@ -661,13 +713,13 @@ const contractSummary = computed(() => {
 
 const retirementColumns = [
   { name: 'name', label: 'Employee Name', field: 'name', align: 'left', sortable: true },
-  {
-    name: 'birthdate',
-    label: 'Birthdate',
-    field: 'birthdateDisplay',
-    align: 'left',
-    sortable: true,
-  },
+  // {
+  //   name: 'birthdate',
+  //   label: 'Birthdate',
+  //   field: 'birthdateDisplay',
+  //   align: 'left',
+  //   sortable: true,
+  // },
   {
     name: 'retirement',
     label: 'Turns 65',
@@ -681,6 +733,13 @@ const retirementColumns = [
 const seniorColumns = [
   { name: 'name', label: 'Employee', field: 'name', align: 'left', sortable: true },
   { name: 'age', label: 'Age', field: 'age', align: 'right', sortable: true },
+  {
+    name: 'birthdate',
+    label: 'Birthdate',
+    field: 'birthdateDisplay',
+    align: 'left',
+    sortable: true,
+  },
   { name: 'status', label: 'Status', field: 'displayStatus', align: 'left', sortable: true },
 ]
 
@@ -819,7 +878,12 @@ function progressValue(value) {
   return value / totalEmployees.value
 }
 
-function openEmployeeProfiles(item = {}) {
+function handleKpiSelect(item = {}) {
+  if (item.route) {
+    router.push(item.route)
+    return
+  }
+
   router.push({
     path: '/employee-profiles',
     query: item.status ? { status: item.status } : {},
@@ -874,38 +938,141 @@ onMounted(fetchEmployees)
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: end;
   overflow: hidden;
-  border: 1px solid rgba(112, 177, 246, 0.24);
+  border: 1px solid rgba(101, 184, 125, 0.34);
   border-radius: 8px;
-  padding: 18px 28px;
-  background: linear-gradient(135deg, #eaf6ff 0%, #cbe5ff 45%, #82bdff 100%);
-  box-shadow: 0 20px 46px rgba(35, 113, 207, 0.13);
+  padding: 14px 24px;
+  background: linear-gradient(135deg, #e6f3eb 0%, #c2e0cc 45%, #8fc7a2 100%);
+  box-shadow: 0 20px 46px rgba(0, 100, 48, 0.13);
+}
+
+.dashboard-header-row {
+  display: grid;
+  grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
+  gap: 12px;
+}
+
+.request-summary-card {
+  overflow: hidden;
+  border: 1px solid rgba(101, 184, 125, 0.34);
+  /* background: linear-gradient(135deg, #82bdff 100%, #cbe5ff 45%, #eaf6ff 0%); */
+  box-shadow: 0 20px 46px rgba(0, 100, 48, 0.13);
+}
+
+.request-summary-section {
+  padding: 6px;
+}
+
+.request-summary-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 4px;
+}
+
+.request-summary-heading-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.request-summary-avatar {
+  background: rgba(255, 255, 255, 0.58);
+  color: #00572a;
+}
+
+.request-summary-items {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.request-summary-item {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid rgba(127, 127, 142, 0.72);
+  border-radius: 7px;
+  padding: 10px;
+  background: rgba(255, 255, 255, 0.56);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition:
+    border-color 0.18s ease,
+    background-color 0.18s ease,
+    transform 0.18s ease;
+}
+
+.request-summary-item:hover,
+.request-summary-item:focus-visible {
+  border-color: rgba(255, 255, 255, 0.95);
+  background: rgba(255, 255, 255, 0.76);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.request-summary-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+}
+
+.request-summary-label {
+  overflow: hidden;
+  color: #356c49;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.15;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.request-summary-value {
+  margin-top: 2px;
+  color: #143d26;
+  font-size: 21px;
+  font-weight: 850;
+  line-height: 1;
+}
+
+.request-summary-review {
+  color: #9a7100;
+  font-weight: 600;
+}
+
+.request-summary-arrow {
+  flex: 0 0 auto;
+  color: #478360;
+}
+
+.request-count-icon {
+  color: #006430;
 }
 
 .hero-copy h1 {
   margin: 0;
-  color: #17324f;
-  font-size: clamp(24px, 3vw, 34px);
+  color: #143d26;
+  font-size: clamp(20px, 3vw, 30px);
   font-weight: 850;
   line-height: 1.05;
 }
 
 .hero-copy p {
   margin: 8px 0 0;
-  color: #5f7186;
+  color: #547060;
   font-size: 13px;
 }
 
 .hero-date {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  color: #215783;
+  color: #00572a;
   font-size: 13px;
   font-weight: 700;
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  border-radius: 999px;
-  padding: 9px 14px;
 }
 
 .kpi-grid {
@@ -914,8 +1081,23 @@ onMounted(fetchEmployees)
   gap: 12px;
 }
 
+.dashboard-overview-grid {
+  display: grid;
+  /* Size rows from their content instead of stretching empty tables to the
+     viewport, while keeping every row fully visible. */
+  flex: 0 0 auto;
+  grid-template-columns: minmax(245px, 0.95fr) minmax(360px, 1.45fr) minmax(210px, 0.65fr);
+  grid-template-areas:
+    'demographics monitoring announcements'
+    'demographics monitoring announcements'
+    'demographics contracts .';
+  grid-template-rows: auto auto auto;
+  gap: 12px;
+  min-height: 0;
+}
+
 .age-row {
-  margin-bottom: 8px;
+  margin-bottom: 13px;
   font-size: 14px;
 }
 
@@ -924,10 +1106,63 @@ onMounted(fetchEmployees)
 }
 
 .demographics-stack {
+  grid-area: demographics;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  grid-template-rows: auto;
+  align-content: start;
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
 }
+
+.workforce-card {
+  align-self: start;
+}
+
+.monitoring-stack {
+  grid-area: monitoring;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  min-height: 0;
+  min-width: 0;
+}
+
+.monitoring-card,
+.workforce-card,
+.announcement-card,
+.contracts-ending-card {
+  min-height: 0;
+}
+
+.monitoring-card {
+  display: flex;
+  flex-direction: column;
+}
+
+.monitoring-card .monitoring-table {
+  min-height: 0;
+  overflow: auto;
+}
+
+.gender-card-section {
+  padding: 12px 14px;
+}
+
+.gender-card .gender-distribution-panel {
+  border: 0;
+  padding: 0;
+}
+
+/* .monitoring-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 16px;
+  max-height: 280px;
+} */
 
 .demographics-header,
 .demographics-body,
@@ -939,7 +1174,7 @@ onMounted(fetchEmployees)
 
 .demographics-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(300px, 0.55fr);
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 12px;
 }
@@ -954,11 +1189,11 @@ onMounted(fetchEmployees)
 }
 
 .age-distribution-panel {
-  background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f8fcf9 100%);
 }
 
 .gender-distribution-panel {
-  background: linear-gradient(180deg, #ffffff 0%, #fbf7ff 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #f4faf6 100%);
 }
 
 .section-kicker {
@@ -1050,18 +1285,24 @@ onMounted(fetchEmployees)
   padding: 14px;
 }
 
-.monitoring-row,
 .contract-row {
   display: grid;
   gap: 16px;
 }
 
-.monitoring-row {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.first-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 16px;
 }
 
 .contract-row {
   grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.contracts-ending-card {
+  grid-area: contracts;
 }
 
 .summary-card {
@@ -1107,9 +1348,45 @@ onMounted(fetchEmployees)
   border-top: 1px solid rgba(0, 0, 0, 0.06);
 }
 
+.employee-monitoring-table :deep(.q-table__middle) {
+  max-height: 152px;
+  overflow-y: auto;
+}
+
+.employee-monitoring-table :deep(thead tr th) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 32px;
+  padding: 5px 8px;
+  background: #f8fafc;
+  color: #64748b;
+  font-size: 12px;
+  font-weight: 500;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.employee-monitoring-table :deep(tbody td) {
+  height: 30px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+
+.employee-monitoring-table :deep(tbody td:first-child),
+.contracts-ending-card :deep(tbody td:first-child) {
+  font-size: 11px;
+}
+
+.contracts-ending-card :deep(tbody td) {
+  height: 28px;
+  padding-top: 3px;
+  padding-bottom: 3px;
+  font-size: 11px;
+}
+
 .section-icon.warning {
-  background: #fff3e0;
-  color: #e65100;
+  background: #fff7d6;
+  color: #a87900;
 }
 
 .section-icon.danger {
@@ -1118,27 +1395,56 @@ onMounted(fetchEmployees)
 }
 
 .section-icon.primary {
-  background: #eaf6ed;
-  color: #176b2c;
+  background: #e6f3eb;
+  color: #00572a;
 }
 
 .section-icon.accent {
-  background: #e3f2fd;
-  color: #1565c0;
+  background: #e6f3eb;
+  color: #006430;
 }
 
 .section-icon.info {
-  background: #f3e5f5;
-  color: #6a1b9a;
+  background: #e6f3eb;
+  color: #006430;
 }
 
 .announcement-card {
+  grid-area: announcements;
   overflow: hidden;
+}
+
+.announcement-card .announcement-section {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+}
+
+.announcement-card .announcement-display {
+  flex: 1;
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(110px, 1fr) auto auto;
+  min-height: 0;
+}
+
+.announcement-card .announcement-media,
+.announcement-card .announcement-asset,
+.announcement-card .announcement-asset img,
+.announcement-card .announcement-document-card {
+  min-height: 110px;
+  height: 100%;
+}
+
+.announcement-card .announcement-copy {
+  min-height: 0;
+  max-height: 88px;
+  overflow: auto;
 }
 
 .announcement-display {
   display: grid;
-  grid-template-columns: minmax(280px, 0.7fr) minmax(0, 1.3fr);
+  grid-template-columns: 1fr;
+  grid-template-rows: minmax(110px, 1fr) auto auto;
   align-items: stretch;
   gap: 12px;
 }
@@ -1147,7 +1453,7 @@ onMounted(fetchEmployees)
   min-height: 208px;
   border: 1px solid #edf1f7;
   border-radius: 8px;
-  background: linear-gradient(135deg, #faf7ff 0%, #f3f8ff 100%);
+  background: linear-gradient(135deg, #f4faf6 0%, #edf7ef 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1179,7 +1485,7 @@ onMounted(fetchEmployees)
   height: 208px;
   width: 100%;
   color: #4b5563;
-  background: linear-gradient(135deg, #eef4ff 0%, #f4f0ff 100%);
+  background: linear-gradient(135deg, #edf7ef 0%, #f4faf6 100%);
   text-align: center;
   padding: 16px;
 }
@@ -1192,8 +1498,8 @@ onMounted(fetchEmployees)
   gap: 8px;
   width: 100%;
   min-height: 168px;
-  color: #7c3aed;
-  background: linear-gradient(135deg, #f4edff 0%, #edf6ff 100%);
+  color: #006430;
+  background: linear-gradient(135deg, #edf7ef 0%, #e6f3eb 100%);
   border-radius: 8px;
 }
 
@@ -1324,7 +1630,7 @@ onMounted(fetchEmployees)
 
 /* Total Card */
 .total-card {
-  background: linear-gradient(145deg, #1a7d33, #0e5420);
+  background: linear-gradient(145deg, #006430, #003d1e);
   color: white;
   border: none;
   overflow: hidden;
@@ -1354,12 +1660,25 @@ onMounted(fetchEmployees)
 }
 
 @media (max-width: 960px) {
+  .dashboard-header-row {
+    grid-template-columns: 1fr;
+  }
+
   .dashboard-hero,
-  .monitoring-row,
   .contract-row,
   .demographics-grid,
   .announcement-display {
     grid-template-columns: 1fr;
+  }
+
+  .dashboard-overview-grid {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      'demographics'
+      'monitoring'
+      'contracts'
+      'announcements';
+    grid-template-rows: auto;
   }
 
   .contracts-heading {
@@ -1386,7 +1705,21 @@ onMounted(fetchEmployees)
   }
 }
 
+@media (min-width: 961px) and (max-width: 1100px) {
+  .dashboard-overview-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
+    grid-template-areas:
+      'demographics monitoring'
+      'contracts announcements';
+    grid-template-rows: auto auto;
+  }
+}
+
 @media (max-width: 560px) {
+  .request-summary-items {
+    grid-template-columns: 1fr;
+  }
+
   .demographics-grid {
     padding: 0;
   }
