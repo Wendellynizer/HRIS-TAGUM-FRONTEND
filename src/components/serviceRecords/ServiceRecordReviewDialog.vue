@@ -108,7 +108,16 @@
                 <div class="view-field-label">{{ field.label }}</div>
                 <div class="view-field-value">{{ viewFieldValue(field.key) }}</div>
                 <div v-if="isFieldPending(field.key)" class="view-field-was">
-                  Was: {{ previousValueFor(field.key) }}
+                  <svg
+                    class="view-field-change-arrow"
+                    viewBox="0 0 16 14"
+                    fill="none"
+                    aria-hidden="true"
+                  >
+                    <path d="M16 12H11C8.2 12 6 9.8 6 7V2" />
+                    <path d="M2.5 5.5 6 2l3.5 3.5" />
+                  </svg>
+                  <span class="was">Was: {{ previousValueFor(field.key) }}</span>
                 </div>
               </div>
             </div>
@@ -695,9 +704,28 @@ function formatDate(value) {
 }
 
 .view-field-was {
-  margin-top: 1px;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-top: 0px;
   color: #b45309;
   font-size: 10.5px;
+}
+
+.was {
+  max-height: 10px;
+  align-items: center;
+  margin-left: 7px;
+}
+
+.view-field-change-arrow {
+  width: 16px;
+  height: 20px;
+  flex: 0 0 auto;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.6;
 }
 
 .view-field-pending .view-field-value {
