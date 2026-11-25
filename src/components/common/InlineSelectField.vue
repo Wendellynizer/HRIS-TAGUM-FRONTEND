@@ -1,4 +1,4 @@
-﻿<template>
+<template>
   <InlineFieldWrapper
     :label="label"
     :field-name="fieldName"
@@ -169,7 +169,6 @@ const displayValue = computed(() => {
 function onStartEdit() {
   nextTick(() => {
     selectRef.value?.focus()
-    selectRef.value?.showPopup()
   })
 }
 </script>

@@ -100,105 +100,14 @@
     </q-card>
 
     <!-- Main Navigation & Content Layout -->
-    <div class="row no-wrap items-start relative-position">
-      <!-- Vertical Tabs Sidebar -->
-      <div class="tabs-nav-column col-auto">
-        <!-- Skeleton Tab Buttons Loading -->
-        <PdsTabsSkeleton v-if="loading" />
-
-        <!-- Loaded Tab Buttons -->
-        <q-tabs
-          v-else
-          v-model="currentTab"
-          vertical
-          no-caps
-          dense
-          active-bg-color="primary"
-          active-color="white"
-          indicator-color="transparent"
-          class="vertical-tab text-grey-8"
-        >
-          <q-tab name="personalInfo" icon="account_circle" label="Personal Information" />
-          <q-tab name="address" icon="home" label="Address Information" />
-          <q-tab name="family" icon="diversity_3" label="Family Background" />
-          <q-tab name="education" icon="school" label="Education, Eligibility, and Work" />
-          <q-tab name="voluntary" icon="volunteer_activism" label="Voluntary and Training" />
-          <q-tab name="skills" icon="info" label="Other Information I" />
-          <q-tab name="otherInformation" icon="info" label="Other Information II" />
-          <q-tab name="reference" icon="assignment_ind" label="References" />
-        </q-tabs>
-      </div>
-
-      <!-- Tab Content Panels Card -->
-      <div class="col q-ml-md main-panels-card">
-        <!-- Skeletal Loading Placeholder for Tab Panels -->
-        <PdsContentSkeleton v-if="loading" />
-
-        <!-- Loaded Tab Panels -->
-        <q-tab-panels
-          v-else
-          v-model="currentTab"
-          vertical
-          transition-prev="jump-down"
-          transition-next="jump-up"
-          animated
-          class="bg-transparent"
-        >
-          <!-- PERSONAL INFORMATION PANEL -->
-          <q-tab-panel name="personalInfo" class="q-pa-lg">
-            <PersonalInformationTab
-              :record-id="recordId"
-              :personal-info="personalInfo"
-              :custom-religion="customReligion"
-              @refresh="loadPdsRecord(recordId)"
-            />
-          </q-tab-panel>
-
-          <!-- ADDRESS PANEL -->
-          <q-tab-panel name="address" class="q-pa-lg">
-            <AddressTab
-              :address-info="personalInfo"
-              :record-id="recordId"
-              @refresh="loadPdsRecord(recordId)"
-            />
-          </q-tab-panel>
-
-          <!-- FAMILY PANEL -->
-          <q-tab-panel name="family" class="q-pa-lg">
-            <FamilyBackgroundTab
-              :family-info="personalInfo"
-              :record-id="recordId"
-              @refresh="loadPdsRecord(recordId)"
-            />
-          </q-tab-panel>
-
-          <!-- EDUCATION PANEL -->
-          <q-tab-panel name="education" class="q-pa-lg">
-            <EducationWorkTab :education-work-info="personalInfo" :record-id="recordId" />
-          </q-tab-panel>
-
-          <!-- VOLUNTARY & TRAINING PANEL -->
-          <q-tab-panel name="voluntary" class="q-pa-lg">
-            <VoluntaryTrainingTab :voluntary-info="personalInfo" :record-id="recordId" />
-          </q-tab-panel>
-
-          <!-- SKILLS & TALENTS PANEL -->
-          <q-tab-panel name="skills" class="q-pa-lg">
-            <SkillsTab :skills-info="personalInfo" :record-id="recordId" />
-          </q-tab-panel>
-
-          <!-- OTHER INFORMATION PANEL -->
-          <q-tab-panel name="otherInformation" class="q-pa-lg">
-            <OtherInfoTab :other-info="personalInfo" :record-id="recordId" />
-          </q-tab-panel>
-
-          <!-- REFERENCES PANEL -->
-          <q-tab-panel name="reference" class="q-pa-lg">
-            <ReferenceTab :reference-info="personalInfo" :record-id="recordId" />
-          </q-tab-panel>
-        </q-tab-panels>
-      </div>
-    </div>
+    <PdsViewer
+      v-model="currentTab"
+      :record-id="recordId"
+      :personal-info="personalInfo"
+      :loading="loading"
+      :can-edit="canEdit"
+      @refresh="loadPdsRecord(recordId)"
+    />
   </div>
 </template>
 
@@ -209,18 +118,10 @@ import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
 import { useLookupStore } from '@/stores/lookupStore'
 import { createBasePDS } from '@/models/pds'
-import { RELIGION_OPTIONS } from '@/constants/pdsOptions'
 import pdsService from '@/services/pdsService'
 
-import PersonalInformationTab from '@/components/pds/view/PersonalInformationTab.vue'
-import AddressTab from '@/components/pds/view/AddressTab.vue'
-import FamilyBackgroundTab from '@/components/pds/view/FamilyBackgroundTab.vue'
-import EducationWorkTab from '@/components/pds/view/EducationWorkTab.vue'
-import VoluntaryTrainingTab from '@/components/pds/view/VoluntaryTrainingTab.vue'
-import SkillsTab from '@/components/pds/view/SkillsTab.vue'
-import OtherInfoTab from '@/components/pds/view/OtherInfoTab.vue'
-import ReferenceTab from '@/components/pds/view/ReferenceTab.vue'
-import { PdsHeaderSkeleton, PdsTabsSkeleton, PdsContentSkeleton } from '@/components/pds/skeleton'
+import PdsViewer from '@/components/pds/PdsViewer.vue'
+import { PdsHeaderSkeleton } from '@/components/pds/skeleton'
 import { usePermissions } from '@/composables/usePermissions'
 
 const props = defineProps({
@@ -258,13 +159,6 @@ const formattedName = computed(() => {
   const firstMiddle = [p.firstname, p.middlename].filter(Boolean).join(' ')
   const full = [p.surname, firstMiddle].filter(Boolean).join(', ')
   return full || '-'
-})
-
-const customReligion = computed(() => {
-  const religion = personalInfo.value?.religion
-  if (!religion) return ''
-  const standardOptions = RELIGION_OPTIONS.filter((opt) => opt !== 'OTHER RELIGIOUS AFFILIATIONS')
-  return standardOptions.includes(religion) ? '' : religion
 })
 
 async function loadPdsRecord(id) {
@@ -380,63 +274,6 @@ function goBack() {
   opacity: 1;
   transform: scale(1) translate(10%, 10%);
   pointer-events: auto;
-}
-
-/* Tabs Sidebar */
-.tabs-nav-column {
-  width: 240px;
-  position: sticky;
-  top: 60px;
-  /* padding-top: 16px;  */
-}
-
-:deep(.vertical-tab) {
-  background: transparent;
-  border: none;
-  padding: 0;
-}
-
-:deep(.vertical-tab .q-tab) {
-  min-height: 32px;
-  border-radius: 4px;
-  margin-bottom: 4px;
-  padding: 2px 12px 2px 8px;
-  transition: all 0.2s ease-in-out;
-}
-
-:deep(.vertical-tab .q-tab:hover:not(.q-tab--active)) {
-  background: #f8fafc;
-  color: var(--q-primary);
-}
-
-:deep(.vertical-tab .q-tab__content) {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  text-align: left;
-  width: 100%;
-}
-
-:deep(.vertical-tab .q-tab__icon) {
-  font-size: 20px;
-  margin-right: 8px;
-}
-
-:deep(.vertical-tab .q-tab__label) {
-  font-size: 13.5px;
-  font-weight: 400;
-}
-
-:deep(.vertical-tab .q-tab--active .q-tab__label) {
-  font-weight: 500;
-}
-
-/* Panels Card */
-.main-panels-card {
-  background: #ffffff;
-  border-radius: 4px;
-  border: 1px solid #e5e7eb;
-  min-height: 540px;
 }
 
 /* Section Headings */
