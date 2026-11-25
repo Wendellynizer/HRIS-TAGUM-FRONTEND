@@ -138,6 +138,7 @@ const inputRef = ref(null)
 // Unique instance key
 const instanceId = Symbol('inline-date-field')
 const { setActive, clearActive } = useInlineField(instanceId)
+let cancelledWhileSaving = false
 
 const displayValue = computed(() => {
   if (!props.modelValue) {
@@ -147,14 +148,19 @@ const displayValue = computed(() => {
 })
 
 function cancelEditing() {
+  if (saving.value) {
+    cancelledWhileSaving = true
+    return
+  }
   draftValue.value = ''
   isEditing.value = false
   clearActive()
 }
 
 function startEditing() {
-  if (props.disable) return
+  if (props.disable || saving.value) return
 
+  cancelledWhileSaving = false
   setActive(cancelEditing)
 
   draftValue.value = props.modelValue ?? ''
@@ -188,29 +194,33 @@ async function saveFieldEndpoint(payload) {
 async function handleSave() {
   if (saving.value) return
 
+  const valueToSave = draftValue.value
+
   // If value has not changed, just exit edit mode
-  if (draftValue.value === (props.modelValue ?? '')) {
+  if (valueToSave === (props.modelValue ?? '')) {
     isEditing.value = false
     clearActive()
     return
   }
 
+  cancelledWhileSaving = false
   saving.value = true
   const savePayload = {
     recordId: props.recordId,
     fieldName: props.fieldName,
-    value: draftValue.value,
+    value: valueToSave,
   }
 
   try {
     if (typeof props.saveHandler === 'function') {
-      await props.saveHandler(draftValue.value, savePayload)
+      await props.saveHandler(valueToSave, savePayload)
     } else {
       await saveFieldEndpoint(savePayload)
     }
 
-    emit('update:modelValue', draftValue.value)
+    emit('update:modelValue', valueToSave)
     emit('save', savePayload)
+    draftValue.value = ''
     isEditing.value = false
     clearActive()
     $q.notify({
@@ -221,6 +231,11 @@ async function handleSave() {
     })
   } catch (error) {
     console.error('Failed to save field:', error)
+    if (cancelledWhileSaving) {
+      draftValue.value = ''
+      isEditing.value = false
+      clearActive()
+    }
     $q.notify({
       type: 'negative',
       message: error?.response?.data?.message || 'Failed to update field',
@@ -228,6 +243,7 @@ async function handleSave() {
     })
   } finally {
     saving.value = false
+    cancelledWhileSaving = false
   }
 }
 </script>
