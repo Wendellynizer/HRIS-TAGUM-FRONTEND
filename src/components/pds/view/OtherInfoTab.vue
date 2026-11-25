@@ -25,27 +25,40 @@
             </div>
 
             <div class="col-12 col-md-6">
-              <InlineSelectField
+              <OtherInfoQuestionGroup
                 v-model="otherInfo.q11"
                 label="b. Within the fourth degree (for LGU Career Employees)?"
-                field-name="q11"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
-                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r1')"
-                :value-class="
-                  otherInfo.q11 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                :init-draft="() => ({ detail: otherInfo.r11 || '' })"
+                :save-handler="
+                  (answer, details) =>
+                    saveTextQuestion({
+                      answerKey: 'q11',
+                      answer,
+                      payloadDetailKey: 'r1',
+                      localDetailKey: 'r11',
+                      detailValue: details.detail,
+                    })
                 "
-              />
-
-              <div v-if="otherInfo.q11 === 'YES'" class="q-mt-sm">
-                <InlineTextField
-                  v-model="otherInfo.r11"
-                  label="Details"
-                  field-name="r1"
-                  :record-id="recordId"
-                  :save-handler="updateField"
-                />
-              </div>
+              >
+                <template #display-details>
+                  <span class="field-label">Details</span>
+                  <div class="value-row">
+                    <p class="field-value">{{ otherInfo.r11 || '-' }}</p>
+                  </div>
+                </template>
+                <template #edit-details="{ draftDetails, saving, handleSave }">
+                  <span class="field-label">Details</span>
+                  <q-input
+                    :model-value="draftDetails.detail"
+                    dense
+                    outlined
+                    hide-bottom-space
+                    :disable="saving"
+                    @update:model-value="(val) => (draftDetails.detail = toUpper(val))"
+                    @keydown.enter.prevent="handleSave"
+                  />
+                </template>
+              </OtherInfoQuestionGroup>
             </div>
           </div>
         </div>
@@ -57,63 +70,101 @@
           <div class="q-title">35. Administrative & Criminal Inquiries:</div>
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-6">
-              <InlineSelectField
+              <OtherInfoQuestionGroup
                 v-model="otherInfo.q4"
                 label="a. Have you ever been found guilty of any administrative offense?"
-                field-name="q4"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
-                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r4')"
-                :value-class="
-                  otherInfo.q4 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                :init-draft="() => ({ detail: otherInfo.r4 || '' })"
+                :save-handler="
+                  (answer, details) =>
+                    saveTextQuestion({
+                      answerKey: 'q4',
+                      answer,
+                      payloadDetailKey: 'r2',
+                      localDetailKey: 'r4',
+                      detailValue: details.detail,
+                    })
                 "
-              />
-              <div v-if="otherInfo.q4 === 'YES'" class="q-mt-sm">
-                <InlineTextField
-                  v-model="otherInfo.r4"
-                  label="Details"
-                  field-name="r2"
-                  :record-id="recordId"
-                  :save-handler="updateField"
-                />
-              </div>
+              >
+                <template #display-details>
+                  <span class="field-label">Details</span>
+                  <div class="value-row">
+                    <p class="field-value">{{ otherInfo.r4 || '-' }}</p>
+                  </div>
+                </template>
+                <template #edit-details="{ draftDetails, saving, handleSave }">
+                  <span class="field-label">Details</span>
+                  <q-input
+                    :model-value="draftDetails.detail"
+                    dense
+                    outlined
+                    hide-bottom-space
+                    :disable="saving"
+                    @update:model-value="(val) => (draftDetails.detail = toUpper(val))"
+                    @keydown.enter.prevent="handleSave"
+                  />
+                </template>
+              </OtherInfoQuestionGroup>
             </div>
 
             <div class="col-12 col-md-6">
-              <InlineSelectField
+              <OtherInfoQuestionGroup
                 v-model="otherInfo.q7"
                 label="b. Have you been criminally charged before any court?"
-                field-name="q7"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
-                :save-handler="
-                  (val, ctx) =>
-                    updateQuestionWithDetails(val, ctx, ['r7', 'personal_addt.date_filed'])
+                :init-draft="
+                  () => ({
+                    status: otherInfo.r7 || '',
+                    dateFiled: otherInfo.personal_addt?.date_filed || '',
+                  })
                 "
-                :value-class="
-                  otherInfo.q7 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
-                "
-              />
-              <div v-if="otherInfo.q7 === 'YES'" class="q-mt-sm row q-col-gutter-sm">
-                <div class="col-12 col-sm-6">
-                  <InlineTextField
-                    v-model="otherInfo.r7"
-                    label="Status"
-                    field-name="r7"
-                    :record-id="recordId"
-                    :save-handler="updateField"
-                  />
-                </div>
-                <div class="col-12 col-sm-6">
-                  <InlineDateField
-                    v-model="otherInfo.personal_addt.date_filed"
-                    label="Date Filed"
-                    field-name="personal_addt.date_filed"
-                    :record-id="recordId"
-                    :save-handler="updateField"
-                  />
-                </div>
-              </div>
+                :save-handler="saveCriminalChargeQuestion"
+              >
+                <template #display-details>
+                  <div class="row q-col-gutter-sm">
+                    <div class="col-12 col-sm-6">
+                      <span class="field-label">Status</span>
+                      <div class="value-row">
+                        <p class="field-value">{{ otherInfo.r7 || '-' }}</p>
+                      </div>
+                    </div>
+                    <div class="col-12 col-sm-6">
+                      <span class="field-label">Date Filed</span>
+                      <div class="value-row">
+                        <p class="field-value">
+                          {{ formatDateDisplay(otherInfo.personal_addt?.date_filed) }}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </template>
+                <template #edit-details="{ draftDetails, saving, handleSave }">
+                  <div class="row q-col-gutter-sm">
+                    <div class="col-12 col-sm-6">
+                      <span class="field-label">Status</span>
+                      <q-input
+                        :model-value="draftDetails.status"
+                        dense
+                        outlined
+                        hide-bottom-space
+                        :disable="saving"
+                        @update:model-value="(val) => (draftDetails.status = toUpper(val))"
+                        @keydown.enter.prevent="handleSave"
+                      />
+                    </div>
+                    <div class="col-12 col-sm-6">
+                      <span class="field-label">Date Filed</span>
+                      <q-input
+                        v-model="draftDetails.dateFiled"
+                        type="date"
+                        dense
+                        outlined
+                        hide-bottom-space
+                        :disable="saving"
+                        @keydown.enter.prevent="handleSave"
+                      />
+                    </div>
+                  </div>
+                </template>
+              </OtherInfoQuestionGroup>
             </div>
           </div>
         </div>
@@ -127,26 +178,40 @@
             or regulation?
           </div>
           <div class="q-mt-xs q-pl-md">
-            <InlineSelectField
+            <OtherInfoQuestionGroup
               v-model="otherInfo.q3"
               label="Answer"
-              field-name="q3"
-              :options="YES_NO_OPTIONS"
-              :record-id="recordId"
-              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r3')"
-              :value-class="
-                otherInfo.q3 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+              :init-draft="() => ({ detail: otherInfo.r3 || '' })"
+              :save-handler="
+                (answer, details) =>
+                  saveTextQuestion({
+                    answerKey: 'q3',
+                    answer,
+                    payloadDetailKey: 'r3',
+                    localDetailKey: 'r3',
+                    detailValue: details.detail,
+                  })
               "
-            />
-            <div v-if="otherInfo.q3 === 'YES'" class="q-mt-sm">
-              <InlineTextField
-                v-model="otherInfo.r3"
-                label="Details"
-                field-name="r3"
-                :record-id="recordId"
-                :save-handler="updateField"
-              />
-            </div>
+            >
+              <template #display-details>
+                <span class="field-label">Details</span>
+                <div class="value-row">
+                  <p class="field-value">{{ otherInfo.r3 || '-' }}</p>
+                </div>
+              </template>
+              <template #edit-details="{ draftDetails, saving, handleSave }">
+                <span class="field-label">Details</span>
+                <q-input
+                  :model-value="draftDetails.detail"
+                  dense
+                  outlined
+                  hide-bottom-space
+                  :disable="saving"
+                  @update:model-value="(val) => (draftDetails.detail = toUpper(val))"
+                  @keydown.enter.prevent="handleSave"
+                />
+              </template>
+            </OtherInfoQuestionGroup>
           </div>
         </div>
 
@@ -159,26 +224,40 @@
             phased out, etc.)?
           </div>
           <div class="q-mt-xs q-pl-md">
-            <InlineSelectField
+            <OtherInfoQuestionGroup
               v-model="otherInfo.q5"
               label="Answer"
-              field-name="q5"
-              :options="YES_NO_OPTIONS"
-              :record-id="recordId"
-              :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r5')"
-              :value-class="
-                otherInfo.q5 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+              :init-draft="() => ({ detail: otherInfo.r5 || '' })"
+              :save-handler="
+                (answer, details) =>
+                  saveTextQuestion({
+                    answerKey: 'q5',
+                    answer,
+                    payloadDetailKey: 'r5',
+                    localDetailKey: 'r5',
+                    detailValue: details.detail,
+                  })
               "
-            />
-            <div v-if="otherInfo.q5 === 'YES'" class="q-mt-sm">
-              <InlineTextField
-                v-model="otherInfo.r5"
-                label="Details"
-                field-name="r5"
-                :record-id="recordId"
-                :save-handler="updateField"
-              />
-            </div>
+            >
+              <template #display-details>
+                <span class="field-label">Details</span>
+                <div class="value-row">
+                  <p class="field-value">{{ otherInfo.r5 || '-' }}</p>
+                </div>
+              </template>
+              <template #edit-details="{ draftDetails, saving, handleSave }">
+                <span class="field-label">Details</span>
+                <q-input
+                  :model-value="draftDetails.detail"
+                  dense
+                  outlined
+                  hide-bottom-space
+                  :disable="saving"
+                  @update:model-value="(val) => (draftDetails.detail = toUpper(val))"
+                  @keydown.enter.prevent="handleSave"
+                />
+              </template>
+            </OtherInfoQuestionGroup>
           </div>
         </div>
 
@@ -189,53 +268,76 @@
           <div class="q-title">38. Election & Campaign Inquiries:</div>
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-6">
-              <InlineSelectField
+              <OtherInfoQuestionGroup
                 v-model="otherInfo.q6"
                 label="a. Candidate in any national or local election in the last year?"
-                field-name="q6"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
-                :save-handler="(val, ctx) => updateQuestionWithDetails(val, ctx, 'r6')"
-                :value-class="
-                  otherInfo.q6 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
+                :init-draft="() => ({ detail: otherInfo.r6 || '' })"
+                :save-handler="
+                  (answer, details) =>
+                    saveTextQuestion({
+                      answerKey: 'q6',
+                      answer,
+                      payloadDetailKey: 'r6',
+                      localDetailKey: 'r6',
+                      detailValue: details.detail,
+                    })
                 "
-              />
-              <div v-if="otherInfo.q6 === 'YES'" class="q-mt-sm">
-                <InlineTextField
-                  v-model="otherInfo.r6"
-                  label="Details"
-                  field-name="r6"
-                  :record-id="recordId"
-                  :save-handler="updateField"
-                />
-              </div>
+              >
+                <template #display-details>
+                  <span class="field-label">Details</span>
+                  <div class="value-row">
+                    <p class="field-value">{{ otherInfo.r6 || '-' }}</p>
+                  </div>
+                </template>
+                <template #edit-details="{ draftDetails, saving, handleSave }">
+                  <span class="field-label">Details</span>
+                  <q-input
+                    :model-value="draftDetails.detail"
+                    dense
+                    outlined
+                    hide-bottom-space
+                    :disable="saving"
+                    @update:model-value="(val) => (draftDetails.detail = toUpper(val))"
+                    @keydown.enter.prevent="handleSave"
+                  />
+                </template>
+              </OtherInfoQuestionGroup>
             </div>
 
             <div class="col-12 col-md-6">
-              <InlineSelectField
+              <OtherInfoQuestionGroup
                 v-model="otherInfo.personal_addt.local"
                 label="b. Have you resigned from the government service during the three (3)-month period before the last election to promote/actively campaign for a national or local candidate?"
-                field-name="personal_addt.local"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
+                :init-draft="() => ({ detail: otherInfo.personal_addt?.localdetails || '' })"
                 :save-handler="
-                  (val, ctx) => updateQuestionWithDetails(val, ctx, 'personal_addt.localdetails')
+                  (answer, details) =>
+                    savePersonalAddtQuestion({
+                      answerKey: 'local',
+                      answer,
+                      detailKey: 'localdetails',
+                      detailValue: details.detail,
+                    })
                 "
-                :value-class="
-                  otherInfo.personal_addt?.local === 'YES'
-                    ? 'text-positive text-weight-bold'
-                    : 'text-negative'
-                "
-              />
-              <div v-if="otherInfo.personal_addt?.local === 'YES'" class="q-mt-sm">
-                <InlineTextField
-                  v-model="otherInfo.personal_addt.localdetails"
-                  label="Details"
-                  field-name="personal_addt.localdetails"
-                  :record-id="recordId"
-                  :save-handler="updateField"
-                />
-              </div>
+              >
+                <template #display-details>
+                  <span class="field-label">Details</span>
+                  <div class="value-row">
+                    <p class="field-value">{{ otherInfo.personal_addt?.localdetails || '-' }}</p>
+                  </div>
+                </template>
+                <template #edit-details="{ draftDetails, saving, handleSave }">
+                  <span class="field-label">Details</span>
+                  <q-input
+                    :model-value="draftDetails.detail"
+                    dense
+                    outlined
+                    hide-bottom-space
+                    :disable="saving"
+                    @update:model-value="(val) => (draftDetails.detail = toUpper(val))"
+                    @keydown.enter.prevent="handleSave"
+                  />
+                </template>
+              </OtherInfoQuestionGroup>
             </div>
           </div>
         </div>
@@ -249,35 +351,47 @@
             country?
           </div>
           <div class="q-mt-xs q-pl-md">
-            <InlineSelectField
+            <OtherInfoQuestionGroup
               v-model="otherInfo.personal_addt.country"
               label="Answer"
-              field-name="personal_addt.country"
               :options="[
                 { label: 'YES', value: '1' },
                 { label: 'NO', value: '0' },
               ]"
               emit-value
               map-options
-              :record-id="recordId"
+              yes-value="1"
+              :init-draft="() => ({ detail: otherInfo.personal_addt?.countrydetails || '' })"
               :save-handler="
-                (val, ctx) => updateQuestionWithDetails(val, ctx, 'personal_addt.countrydetails')
+                (answer, details) =>
+                  savePersonalAddtQuestion({
+                    answerKey: 'country',
+                    answer,
+                    detailKey: 'countrydetails',
+                    detailValue: details.detail,
+                    yesValue: '1',
+                  })
               "
-              :value-class="
-                otherInfo.personal_addt.country == '1'
-                  ? 'text-positive text-weight-bold'
-                  : 'text-negative'
-              "
-            />
-            <div v-if="otherInfo.personal_addt.country == '1'" class="q-mt-sm">
-              <InlineTextField
-                v-model="otherInfo.personal_addt.countrydetails"
-                label="Country"
-                field-name="personal_addt.countrydetails"
-                :record-id="recordId"
-                :save-handler="updateField"
-              />
-            </div>
+            >
+              <template #display-details>
+                <span class="field-label">Country</span>
+                <div class="value-row">
+                  <p class="field-value">{{ otherInfo.personal_addt?.countrydetails || '-' }}</p>
+                </div>
+              </template>
+              <template #edit-details="{ draftDetails, saving, handleSave }">
+                <span class="field-label">Country</span>
+                <q-input
+                  :model-value="draftDetails.detail"
+                  dense
+                  outlined
+                  hide-bottom-space
+                  :disable="saving"
+                  @update:model-value="(val) => (draftDetails.detail = toUpper(val))"
+                  @keydown.enter.prevent="handleSave"
+                />
+              </template>
+            </OtherInfoQuestionGroup>
           </div>
         </div>
 
@@ -290,122 +404,91 @@
           </div>
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
             <div class="col-12 col-md-4">
-              <InlineSelectField
+              <OtherInfoQuestionGroup
                 v-model="otherInfo.personal_addt.ip"
                 label="a. Indigenous Group Member?"
-                field-name="personal_addt.ip"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
+                :init-draft="() => ({ detail: otherInfo.personal_addt?.ipr || '' })"
                 :save-handler="
-                  (val, ctx) => updateQuestionWithDetails(val, ctx, 'personal_addt.ipr')
+                  (answer, details) =>
+                    savePersonalAddtQuestion({
+                      answerKey: 'ip',
+                      answer,
+                      detailKey: 'ipr',
+                      detailValue: details.detail,
+                    })
                 "
-                :value-class="
-                  otherInfo.personal_addt?.ip === 'YES'
-                    ? 'text-positive text-weight-bold'
-                    : 'text-negative'
-                "
-              />
-              <div v-if="otherInfo.personal_addt?.ip === 'YES'" class="q-mt-sm">
-                <InlineSelectField
-                  v-model="otherInfo.personal_addt.ipr"
-                  label="Indigenous Group"
-                  field-name="personal_addt.ipr"
-                  :options="INDIGENOUS_OPTIONS"
-                  :record-id="recordId"
-                  :save-handler="updateField"
-                />
-              </div>
+              >
+                <template #display-details>
+                  <span class="field-label">Indigenous Group</span>
+                  <div class="value-row">
+                    <p class="field-value">{{ otherInfo.personal_addt?.ipr || '-' }}</p>
+                  </div>
+                </template>
+                <template #edit-details="{ draftDetails, saving }">
+                  <span class="field-label">Indigenous Group</span>
+                  <q-select
+                    v-model="draftDetails.detail"
+                    :options="INDIGENOUS_OPTIONS"
+                    dense
+                    outlined
+                    hide-bottom-space
+                    :disable="saving"
+                  />
+                </template>
+              </OtherInfoQuestionGroup>
             </div>
 
             <div class="col-12 col-md-4">
-              <InlineSelectField
+              <OtherInfoQuestionGroup
                 v-model="otherInfo.personal_addt.pwd"
                 label="b. Person with Disability (PWD)?"
-                field-name="personal_addt.pwd"
-                :options="YES_NO_OPTIONS"
-                :record-id="recordId"
-                :save-handler="updatePwdQuestion"
-                :value-class="
-                  otherInfo.personal_addt?.pwd === 'YES'
-                    ? 'text-positive text-weight-bold'
-                    : 'text-negative'
-                "
-              />
-              <div v-if="otherInfo.personal_addt?.pwd === 'YES'" class="q-mt-sm q-pl-xs">
-                <InlineFieldWrapper
-                  label="Types of Disabilities:"
-                  field-name="pwd"
-                  :record-id="recordId"
-                  :model-value="JSON.stringify(otherInfo.pwd)"
-                  :display-value="displayPwdTypes"
-                  :save-handler="savePwdGroup"
-                  @start-edit="initDraftPwd"
-                >
-                  <template #display>
-                    <div class="col q-pt-xs" v-if="selectedPwdTypesList.length">
-                      <div class="row q-col-gutter-xs items-stretch">
-                        <div
-                          v-for="(type, idx) in selectedPwdTypesList"
-                          :key="idx"
-                          class="col-12 col-sm-6 col-md-12 col-xl-6 flex items-center"
-                        >
-                          <div class="row no-wrap items-start">
-                            <span class="text-body2 text-grey-9" style="line-height: 1.2">{{
-                              type
-                            }}</span>
-                          </div>
+                :init-draft="initPwdDraft"
+                :save-handler="savePwdQuestion"
+              >
+                <template #display-details>
+                  <span class="field-label">Types of Disabilities:</span>
+                  <div class="value-row q-pt-xs" v-if="selectedPwdTypesList.length">
+                    <div class="row q-col-gutter-xs items-stretch">
+                      <div
+                        v-for="(type, idx) in selectedPwdTypesList"
+                        :key="idx"
+                        class="col-12 col-sm-6 col-md-12 col-xl-6 flex items-center"
+                      >
+                        <div class="row no-wrap items-start">
+                          <span class="text-body2 text-grey-9" style="line-height: 1.2">{{
+                            type
+                          }}</span>
                         </div>
                       </div>
                     </div>
-                    <p v-else class="field-value col">-</p>
-                  </template>
-                  <template #edit="{ updateDraftValue, saving, handleSave, cancelEditing }">
-                    <div class="q-mt-sm">
-                      <div class="row q-col-gutter-xs items-stretch">
-                        <div
-                          v-for="field in PWD_FIELDS"
-                          :key="field.key"
-                          class="col-12 col-sm-6 col-md-12 col-xl-6"
-                        >
-                          <q-checkbox
-                            v-model="draftPwd[field.key]"
-                            true-value="1"
-                            false-value="0"
-                            :label="field.label"
-                            dense
-                            class="full-height"
-                            @update:model-value="updateDraftValue(JSON.stringify(draftPwd))"
-                          />
-                        </div>
-                        <div
-                          class="col-12 col-sm-6 col-md-12 col-xl-6 row items-center justify-end q-gutter-x-sm"
-                        >
-                          <q-btn
-                            flat
-                            round
-                            dense
-                            icon="check"
-                            size="sm"
-                            color="positive"
-                            :loading="saving"
-                            @click.stop="handleSave"
-                          />
-                          <q-btn
-                            flat
-                            round
-                            dense
-                            icon="close"
-                            size="sm"
-                            color="negative"
-                            :disable="saving"
-                            @click.stop="cancelEditing"
-                          />
-                        </div>
+                  </div>
+                  <div v-else class="value-row">
+                    <p class="field-value">-</p>
+                  </div>
+                </template>
+                <template #edit-details="{ draftDetails, saving }">
+                  <span class="field-label">Types of Disabilities:</span>
+                  <div class="q-mt-xs q-pl-xs">
+                    <div class="row q-col-gutter-xs items-stretch">
+                      <div
+                        v-for="field in PWD_FIELDS"
+                        :key="field.key"
+                        class="col-12 col-sm-6 col-md-12 col-xl-6"
+                      >
+                        <q-checkbox
+                          v-model="draftDetails[field.key]"
+                          true-value="1"
+                          false-value="0"
+                          :label="field.label"
+                          dense
+                          :disable="saving"
+                          class="full-height"
+                        />
                       </div>
                     </div>
-                  </template>
-                </InlineFieldWrapper>
-              </div>
+                  </div>
+                </template>
+              </OtherInfoQuestionGroup>
             </div>
 
             <div class="col-12 col-md-4">
@@ -431,11 +514,10 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
+import { date } from 'quasar'
 import InlineSelectField from '@/components/common/InlineSelectField.vue'
-import InlineTextField from '@/components/common/InlineTextField.vue'
-import InlineDateField from '@/components/common/InlineDateField.vue'
-import InlineFieldWrapper from '@/components/common/base/InlineFieldWrapper.vue'
+import OtherInfoQuestionGroup from '@/components/pds/view/OtherInfoQuestionGroup.vue'
 import pdsService from '@/services/pdsService'
 import { YES_NO_OPTIONS, INDIGENOUS_OPTIONS } from '@/constants/pdsOptions'
 
@@ -460,6 +542,15 @@ const PWD_FIELDS = [
   { key: 'communication', label: 'Communication Disability' },
 ]
 
+function toUpper(val) {
+  return typeof val === 'string' ? val.toUpperCase() : val
+}
+
+function formatDateDisplay(val) {
+  if (!val) return '-'
+  return date.formatDate(val, 'MMMM D, YYYY')
+}
+
 function buildPayload(val, fieldName) {
   if (fieldName.includes('.')) {
     const [parent, child] = fieldName.split('.')
@@ -473,49 +564,79 @@ async function updateField(val, { recordId, fieldName }) {
   return await pdsService.update(recordId, buildPayload(val, fieldName))
 }
 
-async function updateQuestionWithDetails(val, { recordId, fieldName }, detailFields) {
-  if (!recordId) return
-  let payload = buildPayload(val, fieldName)
-
-  if ((val === 'NO' || val === '0' || val === 0) && detailFields) {
-    const fields = Array.isArray(detailFields) ? detailFields : [detailFields]
-    fields.forEach((field) => {
-      if (field.includes('.')) {
-        const [parent, child] = field.split('.')
-        payload[parent] = payload[parent] || {}
-        payload[parent][child] = ''
-        if (props.otherInfo[parent]) props.otherInfo[parent][child] = ''
-      } else {
-        payload[field] = ''
-        props.otherInfo[field] = ''
-      }
-    })
-  }
-
-  return await pdsService.update(recordId, payload)
+async function commitUpdate(payload) {
+  if (!props.recordId) return
+  return await pdsService.update(props.recordId, payload)
 }
 
-async function updatePwdQuestion(val, { recordId, fieldName }) {
-  if (!recordId) return
-  let payload = buildPayload(val, fieldName)
-
-  if (val === 'NO') {
-    payload.pwd = {}
-    if (!props.otherInfo.pwd) props.otherInfo.pwd = {}
-
-    PWD_FIELDS.forEach((field) => {
-      payload.pwd[field.key] = '0'
-      props.otherInfo.pwd[field.key] = '0'
-    })
+async function saveTextQuestion({
+  answerKey,
+  answer,
+  payloadDetailKey,
+  localDetailKey,
+  detailValue,
+}) {
+  const normalizedDetail = answer === 'YES' ? detailValue || '' : ''
+  const payload = {
+    [answerKey]: answer,
+    [payloadDetailKey]: normalizedDetail,
   }
+  await commitUpdate(payload)
 
-  return await pdsService.update(recordId, payload)
+  props.otherInfo[answerKey] = answer
+  props.otherInfo[localDetailKey] = normalizedDetail
+  if (payloadDetailKey !== localDetailKey && payloadDetailKey in props.otherInfo) {
+    props.otherInfo[payloadDetailKey] = normalizedDetail
+  }
 }
 
-const draftPwd = ref({})
+async function saveCriminalChargeQuestion(answer, details) {
+  const isYes = answer === 'YES'
+  const status = isYes ? details.status || '' : ''
+  const dateFiled = isYes ? details.dateFiled || '' : ''
+  const payload = {
+    q7: answer,
+    r7: status,
+    personal_addt: {
+      date_filed: dateFiled,
+    },
+  }
+  await commitUpdate(payload)
 
-function initDraftPwd() {
-  draftPwd.value = { ...(props.otherInfo.pwd || {}) }
+  props.otherInfo.q7 = answer
+  props.otherInfo.r7 = status
+  if (!props.otherInfo.personal_addt) props.otherInfo.personal_addt = {}
+  props.otherInfo.personal_addt.date_filed = dateFiled
+}
+
+async function savePersonalAddtQuestion({
+  answerKey,
+  answer,
+  detailKey,
+  detailValue,
+  yesValue = 'YES',
+}) {
+  const isYes = String(answer) === String(yesValue)
+  const normalizedDetail = isYes ? detailValue || '' : ''
+  const payload = {
+    personal_addt: {
+      [answerKey]: answer,
+      [detailKey]: normalizedDetail,
+    },
+  }
+  await commitUpdate(payload)
+
+  if (!props.otherInfo.personal_addt) props.otherInfo.personal_addt = {}
+  props.otherInfo.personal_addt[answerKey] = answer
+  props.otherInfo.personal_addt[detailKey] = normalizedDetail
+}
+
+function initPwdDraft() {
+  const draft = {}
+  PWD_FIELDS.forEach((field) => {
+    draft[field.key] = props.otherInfo.pwd?.[field.key] === '1' ? '1' : '0'
+  })
+  return draft
 }
 
 const selectedPwdTypesList = computed(() => {
@@ -524,22 +645,22 @@ const selectedPwdTypesList = computed(() => {
   return PWD_FIELDS.filter((f) => pwd[f.key] === '1').map((f) => f.label)
 })
 
-const displayPwdTypes = computed(() => {
-  return selectedPwdTypesList.value.length ? selectedPwdTypesList.value.join(', ') : '-'
-})
-
-async function savePwdGroup(val, { recordId }) {
-  if (!recordId) return
+async function savePwdQuestion(answer, details) {
+  const isYes = answer === 'YES'
+  const pwdPayload = {}
+  PWD_FIELDS.forEach((field) => {
+    pwdPayload[field.key] = isYes && details[field.key] === '1' ? '1' : '0'
+  })
 
   const payload = {
-    pwd: { ...draftPwd.value },
+    personal_addt: { pwd: answer },
+    pwd: pwdPayload,
   }
+  await commitUpdate(payload)
 
-  const result = await pdsService.update(recordId, payload)
-
-  props.otherInfo.pwd = { ...draftPwd.value }
-
-  return result
+  if (!props.otherInfo.personal_addt) props.otherInfo.personal_addt = {}
+  props.otherInfo.personal_addt.pwd = answer
+  props.otherInfo.pwd = { ...pwdPayload }
 }
 </script>
 
@@ -551,10 +672,26 @@ async function savePwdGroup(val, { recordId }) {
   line-height: 1.4;
 }
 
+.field-label {
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.5px;
+  color: #64748b;
+  padding: 0 6px;
+}
+
+.value-row {
+  min-height: 32px;
+  padding: 0 6px;
+}
+
 .field-value {
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 500;
   color: #1f2937;
   margin: 0;
+  line-height: 32px;
+  letter-spacing: normal;
+  word-break: break-word;
 }
 </style>
