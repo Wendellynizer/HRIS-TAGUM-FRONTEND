@@ -239,10 +239,12 @@ function viewRecord(row) {
 }
 
 function printPDS(recordId) {
-  if (!canPrint.value) return
+  if (!canPrint.value || !recordId) return
 
-  sessionStorage.setItem('print_pds_id', recordId)
-  router.push({ path: '/printpds' })
+  localStorage.setItem('print_pds_id', String(recordId))
+  sessionStorage.setItem('print_pds_id', String(recordId))
+  const printRoute = router.resolve({ path: '/printpds' })
+  window.open(printRoute.href, '_blank')
 }
 
 function goToCreatePage() {

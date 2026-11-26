@@ -231,8 +231,13 @@ async function onFileSelected(event) {
 function printPDS() {
   if (!can('employeesPDS', 'print')) return
 
-  sessionStorage.setItem('print_pds_id', recordId.value)
-  router.push({ path: '/printpds' })
+  const targetId = recordId.value || pdsStore.currentPds?.id
+  if (!targetId) return
+
+  localStorage.setItem('print_pds_id', String(targetId))
+  sessionStorage.setItem('print_pds_id', String(targetId))
+  const printRoute = router.resolve({ path: '/printpds' })
+  window.open(printRoute.href, '_blank')
 }
 
 function goBack() {

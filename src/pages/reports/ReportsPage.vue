@@ -1542,14 +1542,12 @@ async function saveNewTemplate() {
     $q.notify({
       type: 'positive',
       message: `Template "${name}" saved!`,
-      position: 'top-right',
     })
   } catch (err) {
     console.error('Failed to save template', err)
     $q.notify({
       type: 'negative',
       message: err.response?.data?.message || 'Failed to save template.',
-      position: 'top-right',
     })
   } finally {
     savingTemplate.value = false
@@ -1574,14 +1572,12 @@ async function updateExistingTemplate() {
     $q.notify({
       type: 'positive',
       message: `Template "${preset.name}" updated!`,
-      position: 'top-right',
     })
   } catch (err) {
     console.error('Failed to update template', err)
     $q.notify({
       type: 'negative',
       message: err.response?.data?.message || 'Failed to update template.',
-      position: 'top-right',
     })
   }
 }
@@ -1607,14 +1603,12 @@ function confirmDeleteTemplate(opt) {
       $q.notify({
         type: 'positive',
         message: 'Template deleted.',
-        position: 'top-right',
       })
     } catch (err) {
       console.error('Failed to delete template', err)
       $q.notify({
         type: 'negative',
         message: err.response?.data?.message || 'Failed to delete template.',
-        position: 'top-right',
       })
     }
   })
@@ -1642,7 +1636,6 @@ async function loadSchema() {
     $q.notify({
       type: 'negative',
       message: 'Failed to initialize report schema.',
-      position: 'top-right',
     })
   }
 }
@@ -1739,7 +1732,6 @@ async function fetchPreviewData() {
     $q.notify({
       type: 'negative',
       message: 'Failed to fetch report preview.',
-      position: 'top-right',
     })
   } finally {
     loading.value = false
@@ -1758,7 +1750,6 @@ async function executeExport() {
     $q.notify({
       type: 'warning',
       message: 'Please provide a file name.',
-      position: 'top-right',
     })
     return
   }
@@ -1767,7 +1758,6 @@ async function executeExport() {
     $q.notify({
       type: 'warning',
       message: 'Please select at least one column for export.',
-      position: 'top-right',
     })
     return
   }
@@ -1819,14 +1809,12 @@ async function executeExport() {
       type: 'positive',
       icon: 'file_download_done',
       message: `Exported ${allRows.length.toLocaleString()} records to ${exportedFileName}`,
-      position: 'top-right',
     })
   } catch (err) {
     console.error('Export failed', err)
     $q.notify({
       type: 'negative',
       message: err.message || 'Export failed. Please check criteria.',
-      position: 'top-right',
     })
   } finally {
     exporting.value = false

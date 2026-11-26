@@ -31,7 +31,12 @@
         </q-btn>
       </div>
 
-      <div v-if="isSavedYes" class="q-mt-sm" @click.stop="startEditing(false)">
+      <div
+        v-if="isSavedYes"
+        class="q-mt-sm"
+        :style="{ maxWidth: maxWidth }"
+        @click.stop="startEditing(false)"
+      >
         <slot name="display-details" />
       </div>
     </div>
@@ -58,6 +63,7 @@
         outlined
         hide-bottom-space
         :disable="saving"
+        :style="{ maxWidth: selectMaxWidth || maxWidth }"
         :class="isDraftYes ? 'text-positive text-weight-bold' : 'text-negative'"
         class="inline-q-select"
       >
@@ -95,7 +101,7 @@
         </template>
       </q-select>
 
-      <div v-if="isDraftYes" ref="detailsEditRef" class="q-mt-sm">
+      <div v-if="isDraftYes" ref="detailsEditRef" class="q-mt-sm" :style="{ maxWidth: maxWidth }">
         <slot
           name="edit-details"
           :draft-details="draftDetails"
@@ -185,6 +191,14 @@ const props = defineProps({
   disable: {
     type: Boolean,
     default: false,
+  },
+  maxWidth: {
+    type: String,
+    default: '100%',
+  },
+  selectMaxWidth: {
+    type: String,
+    default: null,
   },
   initDraft: {
     type: Function,
@@ -368,7 +382,7 @@ async function handleSave() {
     clearActive()
     $q.notify({
       type: 'positive',
-      message: `${props.label || 'Field'} updated successfully`,
+      message: `Field updated successfully`,
       position: 'top',
       timeout: 1500,
     })
