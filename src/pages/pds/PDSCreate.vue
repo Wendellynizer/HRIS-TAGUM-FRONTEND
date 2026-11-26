@@ -195,8 +195,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, nextTick } from 'vue'
-import { useRouter } from 'vue-router'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useQuasar } from 'quasar'
 import { usePdsStore } from '@/stores/pdsStore'
 import { usePermissions } from '@/composables/usePermissions'
@@ -353,6 +353,8 @@ async function handleSubmit() {
         timeout: 3000,
       })
 
+      isSubmitted.value = true
+
       if (newId) {
         router.push(`/pds/${newId}`)
       } else {
@@ -370,14 +372,51 @@ async function handleSubmit() {
   })
 }
 
+const initialSnapshot = ref('')
+const isSubmitted = ref(false)
+const isDirty = computed(
+  () =>
+    !isSubmitted.value &&
+    initialSnapshot.value !== '' &&
+    JSON.stringify(pdsStore.currentPds) !== initialSnapshot.value,
+)
+
+function handleBeforeUnload(event) {
+  if (!isDirty.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+onBeforeRouteLeave(() => {
+  if (!isDirty.value) return true
+
+  return new Promise((resolve) => {
+    $q.dialog({
+      title: 'Unsaved Changes',
+      message: 'You have unsaved PDS changes. Are you sure you want to leave?',
+      cancel: true,
+      persistent: true,
+    })
+      .onOk(() => resolve(true))
+      .onCancel(() => resolve(false))
+      .onDismiss(() => resolve(false))
+  })
+})
+
 onMounted(() => {
   pdsStore.resetCurrentPds()
+  window.addEventListener('beforeunload', handleBeforeUnload)
 
   nextTick(() => {
     if (pdsFormRef.value) {
       pdsFormRef.value.resetValidation()
     }
+    initialSnapshot.value = JSON.stringify(pdsStore.currentPds)
   })
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
 })
 </script>
 
