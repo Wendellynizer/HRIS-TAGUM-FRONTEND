@@ -6,7 +6,8 @@
         <div class="q-item-view">
           <div class="q-title">
             34. Are you related by consanguinity or affinity to the appointing or recommending
-            authority, or to the chief of bureau/office, or immediate supervisor:
+            authority, or to the chief of bureau or office or to the person who has immediate
+            supervision over you in the Office, Bureau or Department where you will be apppointed,
           </div>
 
           <div class="row q-col-gutter-md q-mt-xs q-pl-md">
@@ -17,6 +18,7 @@
                 field-name="q1"
                 :options="YES_NO_OPTIONS"
                 :record-id="recordId"
+                :max-width="SELECT_MAX_WIDTH"
                 :save-handler="updateField"
                 :value-class="
                   otherInfo.q1 === 'YES' ? 'text-positive text-weight-bold' : 'text-negative'
@@ -28,6 +30,8 @@
               <OtherInfoQuestionGroup
                 v-model="otherInfo.q11"
                 label="b. Within the fourth degree (for LGU Career Employees)?"
+                :max-width="FIELD_MAX_WIDTH"
+                :select-max-width="SELECT_MAX_WIDTH"
                 :init-draft="() => ({ detail: otherInfo.r11 || '' })"
                 :save-handler="
                   (answer, details) =>
@@ -73,6 +77,8 @@
               <OtherInfoQuestionGroup
                 v-model="otherInfo.q4"
                 label="a. Have you ever been found guilty of any administrative offense?"
+                :max-width="FIELD_MAX_WIDTH"
+                :select-max-width="SELECT_MAX_WIDTH"
                 :init-draft="() => ({ detail: otherInfo.r4 || '' })"
                 :save-handler="
                   (answer, details) =>
@@ -110,6 +116,8 @@
               <OtherInfoQuestionGroup
                 v-model="otherInfo.q7"
                 label="b. Have you been criminally charged before any court?"
+                :max-width="FIELD_MAX_WIDTH"
+                :select-max-width="SELECT_MAX_WIDTH"
                 :init-draft="
                   () => ({
                     status: otherInfo.r7 || '',
@@ -181,6 +189,8 @@
             <OtherInfoQuestionGroup
               v-model="otherInfo.q3"
               label="Answer"
+              :max-width="FIELD_MAX_WIDTH"
+              :select-max-width="SELECT_MAX_WIDTH"
               :init-draft="() => ({ detail: otherInfo.r3 || '' })"
               :save-handler="
                 (answer, details) =>
@@ -227,6 +237,8 @@
             <OtherInfoQuestionGroup
               v-model="otherInfo.q5"
               label="Answer"
+              :max-width="FIELD_MAX_WIDTH"
+              :select-max-width="SELECT_MAX_WIDTH"
               :init-draft="() => ({ detail: otherInfo.r5 || '' })"
               :save-handler="
                 (answer, details) =>
@@ -271,6 +283,8 @@
               <OtherInfoQuestionGroup
                 v-model="otherInfo.q6"
                 label="a. Candidate in any national or local election in the last year?"
+                :max-width="FIELD_MAX_WIDTH"
+                :select-max-width="SELECT_MAX_WIDTH"
                 :init-draft="() => ({ detail: otherInfo.r6 || '' })"
                 :save-handler="
                   (answer, details) =>
@@ -308,6 +322,8 @@
               <OtherInfoQuestionGroup
                 v-model="otherInfo.personal_addt.local"
                 label="b. Have you resigned from the government service during the three (3)-month period before the last election to promote/actively campaign for a national or local candidate?"
+                :max-width="FIELD_MAX_WIDTH"
+                :select-max-width="SELECT_MAX_WIDTH"
                 :init-draft="() => ({ detail: otherInfo.personal_addt?.localdetails || '' })"
                 :save-handler="
                   (answer, details) =>
@@ -354,6 +370,8 @@
             <OtherInfoQuestionGroup
               v-model="otherInfo.personal_addt.country"
               label="Answer"
+              :max-width="FIELD_MAX_WIDTH"
+              :select-max-width="SELECT_MAX_WIDTH"
               :options="[
                 { label: 'YES', value: '1' },
                 { label: 'NO', value: '0' },
@@ -407,6 +425,8 @@
               <OtherInfoQuestionGroup
                 v-model="otherInfo.personal_addt.ip"
                 label="a. Indigenous Group Member?"
+                :max-width="FIELD_MAX_WIDTH"
+                :select-max-width="SELECT_MAX_WIDTH"
                 :init-draft="() => ({ detail: otherInfo.personal_addt?.ipr || '' })"
                 :save-handler="
                   (answer, details) =>
@@ -442,6 +462,8 @@
               <OtherInfoQuestionGroup
                 v-model="otherInfo.personal_addt.pwd"
                 label="b. Person with Disability (PWD)?"
+                :max-width="FIELD_MAX_WIDTH"
+                :select-max-width="SELECT_MAX_WIDTH"
                 :init-draft="initPwdDraft"
                 :save-handler="savePwdQuestion"
               >
@@ -498,6 +520,7 @@
                 field-name="personal_addt.solo_p"
                 :options="YES_NO_OPTIONS"
                 :record-id="recordId"
+                :max-width="SELECT_MAX_WIDTH"
                 :save-handler="updateField"
                 :value-class="
                   otherInfo.personal_addt?.solo_p === 'YES'
@@ -531,6 +554,9 @@ const props = defineProps({
     required: true,
   },
 })
+
+const SELECT_MAX_WIDTH = '220px'
+const FIELD_MAX_WIDTH = '300px'
 
 const PWD_FIELDS = [
   { key: 'psychosocial', label: 'Psychosocial Disability' },

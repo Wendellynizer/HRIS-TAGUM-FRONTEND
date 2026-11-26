@@ -242,7 +242,7 @@ function handleRefresh() {
 
 <style scoped>
 .tabs-nav-column {
-  width: 240px;
+  width: 260px;
   position: sticky;
   top: 60px;
 }

@@ -997,12 +997,12 @@
                 <div
                   class="col-6 label-max-height border-black row no-wrap flex-center text-center f-field"
                 >
-                  {{ educationItem['date_attended'].slice(0, 4) }}
+                  {{ String(educationItem['date_attended'] ?? '').slice(0, 4) }}
                 </div>
                 <div
                   class="col-6 label-max-height border-black row no-wrap flex-center text-center f-field"
                 >
-                  {{ educationItem['date_attended'].slice(-4) }}
+                  {{ String(educationItem['date_attended'] ?? '').slice(-4) }}
                 </div>
               </div>
               <div class="col border-black row no-wrap flex-center f-field" style="max-width: 80px">
@@ -1015,7 +1015,7 @@
                 {{
                   educationItem['graduated'] !== 'YES'
                     ? 'N/A'
-                    : educationItem['date_attended'].slice(-4)
+                    : String(educationItem['date_attended'] ?? '').slice(-4)
                 }}
               </div>
               <div
@@ -1281,7 +1281,9 @@
           </div>
           <div class="col-6 border-black row flex-center">
             {{
-              item['date_to'].toLowerCase().includes('current')
+              String(item['date_to'] ?? '')
+                .toLowerCase()
+                .includes('current')
                 ? 'PRESENT'
                 : createDate(item['date_to']).str
             }}
@@ -2588,7 +2590,9 @@
           </div>
           <div class="col-6 border-black row flex-center">
             {{
-              item['date_to'].toLowerCase().includes('current')
+              String(item['date_to'] ?? '')
+                .toLowerCase()
+                .includes('current')
                 ? 'PRESENT'
                 : createDate(item['date_to']).str
             }}
@@ -2619,7 +2623,7 @@
           {{ item['status'] }}
         </div>
         <div class="col-1 border-black column flex-center text-center f-multiline">
-          {{ item['is_government'].charAt(0) }}
+          {{ String(item['is_government'] ?? '').charAt(0) }}
         </div>
       </div>
 
@@ -2949,12 +2953,12 @@
           <div
             class="col-6 label-max-height border-black row no-wrap flex-center text-center f-field"
           >
-            {{ item['date_attended'].slice(0, 4) }}
+            {{ String(item['date_attended'] ?? '').slice(0, 4) }}
           </div>
           <div
             class="col-6 label-max-height border-black row no-wrap flex-center text-center f-field"
           >
-            {{ item['date_attended'].slice(-4) }}
+            {{ String(item['date_attended'] ?? '').slice(-4) }}
           </div>
         </div>
         <div class="col border-black row no-wrap flex-center f-field" style="max-width: 80px">
@@ -2964,7 +2968,7 @@
           class="col-1 border-black row no-wrap flex-center text-center f-field"
           style="max-width: 62px"
         >
-          {{ item['graduated'] === 'YES' ? 'N/A' : item['date_attended'].slice(-4) }}
+          {{ item['graduated'] === 'YES' ? 'N/A' : String(item['date_attended'] ?? '').slice(-4) }}
         </div>
         <div
           class="col border-black row no-wrap flex-center text-center f-field"
@@ -3397,7 +3401,7 @@
 </template>
 
 <script setup>
-import { computed, onBeforeMount, onMounted } from 'vue'
+import { computed, nextTick, onMounted } from 'vue'
 // import { useRoute } from 'vue-router'
 import { usePdsStore } from '@/stores/pdsStore'
 import { createDate, splitArray } from '@/utils/pdsHelpers'
@@ -3408,6 +3412,10 @@ const props = defineProps({
   recordId: {
     type: [String, Number],
     required: false,
+  },
+  skipFetch: {
+    type: Boolean,
+    default: false,
   },
 })
 
@@ -3693,8 +3701,10 @@ const processedEducation = computed(() => {
   return {
     main: mainEducation,
     extra: extra.sort((a, b) => {
-      const yearA = parseInt(a.date_attended?.split(' - ')[1] || a.date_attended?.slice(-4) || '0')
-      const yearB = parseInt(b.date_attended?.split(' - ')[1] || b.date_attended?.slice(-4) || '0')
+      const attendedA = String(a?.date_attended ?? '')
+      const attendedB = String(b?.date_attended ?? '')
+      const yearA = parseInt(attendedA.split(' - ')[1] || attendedA.slice(-4) || '0')
+      const yearB = parseInt(attendedB.split(' - ')[1] || attendedB.slice(-4) || '0')
       return yearB - yearA
     }),
   }
@@ -3747,7 +3757,7 @@ const normalizeEducationLevel = (level) => (level === 'MASTERAL' ? 'GRADUATE STU
 
 // Rank by degree attained with completion priority
 function degreeRank(degree = '', graduated = '') {
-  const d = degree.toUpperCase()
+  const d = String(degree ?? '').toUpperCase()
   const isGraduated = graduated === 'YES'
 
   // Doctorate COMPLETED → highest
@@ -3792,12 +3802,10 @@ const getLatestForEachLevel = (educationList) => {
         const rankDiff = degreeRank(b.degree, b.graduated) - degreeRank(a.degree, a.graduated)
         if (rankDiff !== 0) return rankDiff
 
-        const yearA = parseInt(
-          a.date_attended?.split(' - ')[1] || a.date_attended?.slice(-4) || '0',
-        )
-        const yearB = parseInt(
-          b.date_attended?.split(' - ')[1] || b.date_attended?.slice(-4) || '0',
-        )
+        const attendedA = String(a?.date_attended ?? '')
+        const attendedB = String(b?.date_attended ?? '')
+        const yearA = parseInt(attendedA.split(' - ')[1] || attendedA.slice(-4) || '0')
+        const yearB = parseInt(attendedB.split(' - ')[1] || attendedB.slice(-4) || '0')
         return yearB - yearA
       })
 
@@ -3831,9 +3839,9 @@ function isHigherGrade(gradeA, gradeB) {
 }
 
 function extractExtensions() {
-  const { surname, spouse_surname, father_name } = user.value
+  const { surname, spouse_surname, father_name } = user.value || {}
 
-  if (surname.includes(',')) {
+  if (surname && surname.includes(',')) {
     ;[user.value.surname, user.value.name_ext] = surname.split(',')
   }
 
@@ -3847,23 +3855,28 @@ function extractExtensions() {
 }
 
 function formatMoney(number) {
+  if (number === null || number === undefined || number === '') return ''
+  const parsed = Number(String(number).replace(/,/g, ''))
+  if (Number.isNaN(parsed)) return String(number)
   const formatter = new Intl.NumberFormat('en-US', {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   })
-  return formatter.format(number)
+  return formatter.format(parsed)
 }
 
 function measure(text, len = 120, otherlen = 140) {
-  if (!text) return '8'
-  if (text.length > otherlen) return '6.5'
-  if (text.length > len) return '7'
-  else return '8'
+  const str = String(text ?? '')
+  if (!str) return '8'
+  if (str.length > otherlen) return '6.5'
+  if (str.length > len) return '7'
+  return '8'
 }
 
 function measureType(text) {
-  if (text === null || text === '') return '4'
-  const len = text.length
+  const str = String(text ?? '')
+  if (!str) return '4'
+  const len = str.length
 
   if (len > 25) return '4'
   if (len > 18) return '5'
@@ -3872,19 +3885,29 @@ function measureType(text) {
   return '11'
 }
 
-onBeforeMount(async () => {
-  extractExtensions()
-})
-
 const emit = defineEmits(['loaded'])
 
 onMounted(async () => {
-  const targetId = props.recordId || sessionStorage.getItem('print_pds_id')
-  // console.log('targetId', targetId)
-  if (targetId && String(pdsStore.currentPds?.id) !== String(targetId)) {
-    await pdsStore.fetchRecord(targetId)
+  if (!props.skipFetch) {
+    const pendingId = localStorage.getItem('print_pds_id')
+    if (pendingId && pendingId !== 'null' && pendingId !== 'undefined') {
+      sessionStorage.setItem('print_pds_id', pendingId)
+      localStorage.removeItem('print_pds_id')
+    }
+
+    const targetId = props.recordId || sessionStorage.getItem('print_pds_id')
+    if (
+      targetId &&
+      targetId !== 'null' &&
+      targetId !== 'undefined' &&
+      String(pdsStore.currentPds?.id) !== String(targetId)
+    ) {
+      await pdsStore.fetchRecord(targetId)
+    }
   }
 
+  extractExtensions()
+  await nextTick()
   emit('loaded')
 })
 </script>

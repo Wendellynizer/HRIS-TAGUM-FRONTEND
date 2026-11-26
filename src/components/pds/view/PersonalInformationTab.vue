@@ -77,6 +77,7 @@
             field-name="sex"
             :options="SEX_OPTIONS"
             :record-id="recordId"
+            :max-width="SELECT_MAX_WIDTH"
             :save-handler="updateField"
           />
         </div>
@@ -87,6 +88,7 @@
             field-name="civil_status"
             :options="CIVIL_STATUS_OPTIONS"
             :record-id="recordId"
+            :max-width="SELECT_MAX_WIDTH"
             :save-handler="updateField"
           />
         </div>
@@ -98,6 +100,7 @@
             field-name="personal_addt.gender"
             :options="GENDER_PREFERENCE_OPTIONS"
             :record-id="recordId"
+            :max-width="SELECT_MAX_WIDTH"
             :save-handler="updateField"
           />
         </div>
@@ -134,6 +137,7 @@
             field-name="blood_type"
             :options="BLOOD_TYPE_OPTIONS"
             :record-id="recordId"
+            :max-width="SELECT_MAX_WIDTH"
             :save-handler="updateField"
           />
         </div>
@@ -257,6 +261,7 @@
       <InlineCitizenshipField
         :model-value="personalInfo"
         :record-id="recordId"
+        :select-max-width="SELECT_MAX_WIDTH"
         @update:model-value="(val) => Object.assign(personalInfo, val)"
         class="q-ml-sm"
       />
@@ -269,6 +274,7 @@
             field-name="religion"
             :options="RELIGION_OPTIONS"
             :record-id="recordId"
+            :max-width="RELIGION_SELECT_MAX_WIDTH"
             :save-handler="updateField"
           />
         </div>
@@ -304,6 +310,9 @@ import {
   BLOOD_TYPE_OPTIONS,
   RELIGION_OPTIONS,
 } from '@/constants/pdsOptions'
+
+const SELECT_MAX_WIDTH = '220px'
+const RELIGION_SELECT_MAX_WIDTH = '360px'
 
 const props = defineProps({
   recordId: {

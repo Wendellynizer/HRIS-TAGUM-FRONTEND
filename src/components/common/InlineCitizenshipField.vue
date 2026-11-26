@@ -55,8 +55,8 @@
     </div>
 
     <!-- Edit Mode -->
-    <div v-else class="row no-wrap q-gutter-x-sm q-mb-md items-end">
-      <div class="col">
+    <div v-else class="row q-gutter-sm q-mb-md items-end">
+      <div class="citizenship-select-col" :style="{ maxWidth: selectMaxWidth }">
         <div class="inline-input-wrapper">
           <span class="field-label">Citizenship</span>
           <q-select
@@ -75,7 +75,11 @@
           />
         </div>
       </div>
-      <div v-if="draftCitizenship.type === 'DUAL CITIZENSHIP'" class="col">
+      <div
+        v-if="draftCitizenship.type === 'DUAL CITIZENSHIP'"
+        class="citizenship-select-col"
+        :style="{ maxWidth: selectMaxWidth }"
+      >
         <div class="inline-input-wrapper">
           <span class="field-label">Citizenship Status</span>
           <q-select
@@ -95,7 +99,11 @@
           />
         </div>
       </div>
-      <div v-if="draftCitizenship.type === 'DUAL CITIZENSHIP'" class="col">
+      <div
+        v-if="draftCitizenship.type === 'DUAL CITIZENSHIP'"
+        class="citizenship-country-col"
+        :style="{ maxWidth: countryMaxWidth }"
+      >
         <div class="inline-input-wrapper">
           <span class="field-label">Please Indicate Country</span>
           <q-input
@@ -156,6 +164,14 @@ const props = defineProps({
   recordId: {
     type: [String, Number],
     default: null,
+  },
+  selectMaxWidth: {
+    type: String,
+    default: '220px',
+  },
+  countryMaxWidth: {
+    type: String,
+    default: '300px',
   },
 })
 
@@ -276,6 +292,12 @@ async function saveCitizenship() {
 }
 
 /* Custom Editable Block Styles */
+.citizenship-select-col,
+.citizenship-country-col {
+  width: 100%;
+  flex: 1 1 220px;
+}
+
 .inline-input-wrapper {
   width: 100%;
   padding: 2px 4px;
