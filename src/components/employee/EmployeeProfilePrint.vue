@@ -550,16 +550,16 @@ const totalPages = computed(() => 1 + trainingChunks.value.length)
   letter-spacing: 0.8px;
 }
 
-/* Section Header Bars (Solid Dark Navy) */
+/* Section Header Bars (Quasar green-10) */
 .section-bar {
-  background-color: #152e4d !important;
+  background-color: #1b5e20 !important;
   color: #ffffff !important;
   font-size: 13px;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.6px;
   padding: 7px 10px;
-  border: 1px solid #152e4d;
+  border: 1px solid #1b5e20;
   margin-top: 10px;
   box-sizing: border-box;
   -webkit-print-color-adjust: exact !important;
@@ -606,10 +606,10 @@ const totalPages = computed(() => 1 + trainingChunks.value.length)
   print-color-adjust: exact !important;
 }
 
-/* Teal Subheader Rows */
+/* Subheader Rows (Quasar green-8) */
 .data-table thead tr.teal-row th,
 .data-table tr.teal-row th {
-  background-color: #196076 !important;
+  background-color: #2e7d32 !important;
   color: #ffffff !important;
   font-weight: 700;
   font-size: 12px;
@@ -617,7 +617,7 @@ const totalPages = computed(() => 1 + trainingChunks.value.length)
   letter-spacing: 0.5px;
   padding: 6px 8px;
   text-align: left;
-  border: 1px solid #196076;
+  border: 1px solid #2e7d32;
   -webkit-print-color-adjust: exact !important;
   print-color-adjust: exact !important;
 }
