@@ -117,38 +117,37 @@
               </section>
 
               <section class="gender-distribution-panel">
-              <div class="row items-center justify-between q-mb-md">
-                <div class="section-kicker">Gender Distribution</div>
-                <div class="text-caption text-grey-6">{{ totalEmployees }} total employees</div>
-              </div>
-
-              <div class="gender-summary compact">
-                <div v-for="item in genderSummary" :key="item.label" class="gender-summary-row">
-                  <div class="row items-center justify-between">
-                    <div class="row items-center q-gutter-sm">
-                      <span :class="['gender-marker', item.tone]" />
-                      <span class="text-body2 text-weight-medium">{{ item.label }}</span>
-                    </div>
-                    <div class="text-body2 text-weight-bold">
-                      {{ item.value }}
-                      <span class="text-caption text-grey-6">({{ item.percent }}%)</span>
-                    </div>
-                  </div>
-                  <q-linear-progress
-                    :value="item.percent / 100"
-                    rounded
-                    size="7px"
-                    :color="item.color"
-                    track-color="grey-3"
-                    class="q-mt-sm"
-                  />
+                <div class="row items-center justify-between q-mb-md">
+                  <div class="section-kicker">Gender Distribution</div>
+                  <div class="text-caption text-grey-6">{{ totalEmployees }} total employees</div>
                 </div>
-              </div>
-            </section>
+
+                <div class="gender-summary compact">
+                  <div v-for="item in genderSummary" :key="item.label" class="gender-summary-row">
+                    <div class="row items-center justify-between">
+                      <div class="row items-center q-gutter-sm">
+                        <span :class="['gender-marker', item.tone]" />
+                        <span class="text-body2 text-weight-medium">{{ item.label }}</span>
+                      </div>
+                      <div class="text-body2 text-weight-bold">
+                        {{ item.value }}
+                        <span class="text-caption text-grey-6">({{ item.percent }}%)</span>
+                      </div>
+                    </div>
+                    <q-linear-progress
+                      :value="item.percent / 100"
+                      rounded
+                      size="7px"
+                      :color="item.color"
+                      track-color="grey-3"
+                      class="q-mt-sm"
+                    />
+                  </div>
+                </div>
+              </section>
             </div>
           </q-card-section>
         </q-card>
-
       </div>
 
       <div class="monitoring-stack">
