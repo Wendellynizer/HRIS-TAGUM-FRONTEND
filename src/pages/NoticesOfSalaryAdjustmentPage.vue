@@ -278,7 +278,7 @@
               <q-input v-model="noticeForm.heading" outlined dense label="Heading" />
             </div>
             <div class="col-12 col-sm-6">
-              <q-input v-model="noticeForm.plantilla" outlined dense label="Plantilla" />
+              <q-input v-model="noticeForm.plantilla" outlined dense label="Plantilla" readonly />
             </div>
             <div class="col-12 col-sm-6">
               <q-input
@@ -286,6 +286,7 @@
                 outlined
                 dense
                 :label="isNosi ? 'From step' : 'Step'"
+                readonly
               />
             </div>
             <div v-if="isNosi" class="col-12 col-sm-6">
@@ -307,6 +308,7 @@
                 step="0.01"
                 label="Previous salary"
                 prefix="₱"
+                readonly
               />
             </div>
             <div class="col-12 col-sm-6">
@@ -319,6 +321,7 @@
                 step="0.01"
                 label="Adjusted salary"
                 prefix="₱"
+                readonly
               />
             </div>
 
@@ -329,6 +332,7 @@
                 dense
                 type="date"
                 label="Previous date"
+                readonly
               />
             </div>
             <div class="col-12 col-sm-6">
@@ -338,10 +342,11 @@
                 dense
                 type="date"
                 label="Effectivity date"
+                readonly
               />
             </div>
 
-            <div class="col-12">
+            <!-- <div class="col-12">
               <q-input
                 v-model="noticeForm.remarks"
                 outlined
@@ -350,14 +355,14 @@
                 label="Remarks"
                 placeholder="Add a reference or additional details"
               />
-            </div>
+            </div> -->
           </div>
         </q-card-section>
 
         <q-separator />
 
         <q-card-actions align="right" class="notice-dialog-actions">
-          <q-btn flat no-caps color="grey-7" label="Cancel" @click="closeNoticeDialog" />
+          <!-- <q-btn flat no-caps color="grey-7" label="Cancel" @click="closeNoticeDialog" />
           <q-btn
             unelevated
             no-caps
@@ -367,7 +372,7 @@
             label="Save notice"
             :disable="!noticeForm.effectivityDate"
             @click="saveNoticeDraft"
-          />
+          /> -->
         </q-card-actions>
       </q-card>
     </q-dialog>
@@ -549,7 +554,7 @@ const pageSubtitle = computed(() =>
 )
 const today = new Date().toISOString().slice(0, 10)
 const asOfDate = ref(today)
-const effectivityDate = ref(today)
+const effectivityDate = ref('')
 const search = ref('')
 const office = ref(null)
 const employeeStatus = ref('all')
@@ -583,7 +588,7 @@ const columns = [
   { name: 'designation', label: 'Designation', field: 'designation', align: 'left' },
   { name: 'office', label: 'Office', field: 'office', align: 'left' },
   { name: 'status', label: 'Employee status', field: 'status', align: 'left' },
-  { name: 'notice_status', label: 'Update status', field: 'notice_status', align: 'left' },
+  // { name: 'notice_status', label: 'Update status', field: 'notice_status', align: 'left' },
   { name: 'actions', label: '', field: 'actions', align: 'right' },
 ]
 
@@ -630,6 +635,7 @@ function mapEmployee(row) {
 
 function mapPrintDetail(detail) {
   const service = detail.latest_service || {}
+  const adjustment = detail.salary_adjustment || {}
   const name =
     detail.name ||
     [[detail.surname], [detail.firstname, detail.middlename].filter(Boolean).join(' ')]
@@ -651,6 +657,7 @@ function mapPrintDetail(detail) {
       salary: service.rate_month ?? '',
       monthly_salary: service.rate_month ?? '',
     },
+    salaryAdjustment: adjustment,
   }
 }
 
@@ -672,7 +679,13 @@ const { records, pagination, loading, fetchRecords, onRequest, onRowsPerPageChan
             search: search.value || undefined,
             office: office.value || undefined,
           })
-        : noticeService.listNosa(params))
+        : noticeService.listNosa({
+            ...params,
+            search: search.value || undefined,
+            office: office.value || undefined,
+            status: employeeStatus.value,
+            as_of_date: asOfDate.value || undefined,
+          }))
       const payload = response.data
       let rows = (payload.data || []).map(mapEmployee)
 
@@ -680,10 +693,18 @@ const { records, pagination, loading, fetchRecords, onRequest, onRowsPerPageChan
         try {
           const detailsResponse = await noticeService.getNosaPrintDetails(
             rows.map((row) => row.control_no).filter(Boolean),
+            effectivityDate.value || undefined,
           )
           const detailsByControlNo = new Map(
-            (detailsResponse.data || []).map((detail) => [detail.control_no, mapPrintDetail(detail)]),
+            (detailsResponse.data || []).map((detail) => [
+              detail.control_no,
+              mapPrintDetail(detail),
+            ]),
           )
+          const scheduleEffectivityDate = (detailsResponse.data || []).find(
+            (detail) => detail.salary_adjustment?.effectivity_date,
+          )?.salary_adjustment?.effectivity_date
+          if (scheduleEffectivityDate) effectivityDate.value = scheduleEffectivityDate
           rows = rows.map((row) => ({ ...row, ...(detailsByControlNo.get(row.control_no) || {}) }))
         } catch (error) {
           // The list route still gives a usable employee list if print details are unavailable.
@@ -721,6 +742,7 @@ function openNoticeDialog(employee) {
   activeNoticeEmployee.value = employee
   const savedDraft = noticeDrafts.value.get(employee.id)
   const service = employee.services || {}
+  const adjustment = employee.salaryAdjustment || {}
   noticeForm.value = savedDraft
     ? { ...savedDraft }
     : {
@@ -732,8 +754,11 @@ function openNoticeDialog(employee) {
         heading: employee.name || '',
         plantilla: service.plantilla || service.plantilla_no || '',
         step: service.step || '',
-        previousSalary: service.salary || service.monthly_salary || '',
-        effectivityDate: effectivityDate.value || today,
+        previousSalary:
+          adjustment.previous_salary ?? service.salary ?? service.monthly_salary ?? '',
+        adjustedSalary: adjustment.adjusted_salary ?? '',
+        previousDate: adjustment.previous_date || '',
+        effectivityDate: adjustment.effectivity_date || effectivityDate.value || today,
       }
   noticeDialog.value = true
 }
@@ -743,32 +768,32 @@ function closeNoticeDialog() {
   activeNoticeEmployee.value = null
 }
 
-function saveNoticeDraft() {
-  const employee = activeNoticeEmployee.value
-  if (!employee || !noticeForm.value.effectivityDate) return
+// function saveNoticeDraft() {
+//   const employee = activeNoticeEmployee.value
+//   if (!employee || !noticeForm.value.effectivityDate) return
 
-  const drafts = new Map(noticeDrafts.value)
-  drafts.set(employee.id, { ...noticeForm.value })
-  noticeDrafts.value = drafts
-  if (!selectedEmployees.value.some((selected) => selected.id === employee.id)) {
-    selectedEmployees.value = [...selectedEmployees.value, employee]
-  }
-  const updatedRows = (records.value.data || []).map((row) => ({
-    ...row,
-    notice_status: updatedEmployeeIds.value.has(row.id)
-      ? 'Updated'
-      : drafts.has(row.id)
-        ? 'Prepared'
-        : 'Not updated',
-  }))
-  records.value.data = updatedRows
-  $q.notify({
-    type: 'positive',
-    icon: 'check_circle',
-    message: `NOSA details saved for ${employee.name} and added to your selection.`,
-  })
-  closeNoticeDialog()
-}
+//   const drafts = new Map(noticeDrafts.value)
+//   drafts.set(employee.id, { ...noticeForm.value })
+//   noticeDrafts.value = drafts
+//   if (!selectedEmployees.value.some((selected) => selected.id === employee.id)) {
+//     selectedEmployees.value = [...selectedEmployees.value, employee]
+//   }
+//   const updatedRows = (records.value.data || []).map((row) => ({
+//     ...row,
+//     notice_status: updatedEmployeeIds.value.has(row.id)
+//       ? 'Updated'
+//       : drafts.has(row.id)
+//         ? 'Prepared'
+//         : 'Not updated',
+//   }))
+//   records.value.data = updatedRows
+//   $q.notify({
+//     type: 'positive',
+//     icon: 'check_circle',
+//     message: `NOSA details saved for ${employee.name} and added to your selection.`,
+//   })
+//   closeNoticeDialog()
+// }
 
 // function selectVisible() {
 //   selectedEmployees.value = [...(records.value.data || [])]
@@ -786,7 +811,7 @@ async function updateAllNotices() {
           ? ['REGULAR:ELECTIVE:CO-TERMINOUS:APPOINTED:TEMPORARY']
           : ['REGULAR:ELECTIVE:CO-TERMINOUS:APPOINTED:TEMPORARY', 'CASUAL']
     const responses = await Promise.all(
-      statuses.map((status) => noticeService.updateAllNosaSalaries(status)),
+      statuses.map((status) => noticeService.updateAllNosaSalaries(status, effectivityDate.value)),
     )
     const affectedRows = responses.reduce(
       (total, response) => total + Number(response.data?.affected_rows || 0),
@@ -914,7 +939,7 @@ async function openExportPreview() {
       const controlNos = selectedEmployees.value
         .map((employee) => employee.control_no)
         .filter(Boolean)
-      const response = await noticeService.getNosaPrintDetails(controlNos)
+      const response = await noticeService.getNosaPrintDetails(controlNos, effectivityDate.value)
       const detailsByControlNo = new Map(
         (response.data || []).map((detail) => [detail.control_no, mapPrintDetail(detail)]),
       )
@@ -1006,6 +1031,14 @@ watch(incrementPeriod, () => {
   selectedEmployees.value = []
   pagination.value.page = 1
   fetchRecords()
+})
+
+watch([search, office, employeeStatus, asOfDate], () => {
+  if (!isNosi.value) refreshTable()
+})
+
+watch(effectivityDate, () => {
+  if (!isNosi.value && effectivityDate.value) refreshTable()
 })
 
 fetchRecords()
