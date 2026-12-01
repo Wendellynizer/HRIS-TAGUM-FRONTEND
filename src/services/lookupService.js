@@ -56,7 +56,15 @@ export default {
     return api.get(BASEURL.LOOKUPS_STATUS)
   },
 
-  getActiveEmployees() {
-    return api.get(BASEURL.LOOKUP.ACTIVE_EMPLOYEES)
+  getSections(params = {}) {
+    return api.get(BASEURL.LOOKUPS_SECTIONS, { params })
+  },
+
+  getActiveEmployees(params = {}) {
+    return api.get(BASEURL.LOOKUP.ACTIVE_EMPLOYEES, { params })
+  },
+
+  getEmployees(params = {}) {
+    return api.get(BASEURL.LOOKUP.EMPLOYEES, { params })
   },
 }
