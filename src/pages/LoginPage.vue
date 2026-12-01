@@ -281,8 +281,8 @@ async function submitLogin() {
 
 .brand-mark {
   display: grid;
-  width: 56px;
-  height: 56px;
+  width: 75px;
+  height: 75px;
   place-items: center;
   border-radius: 14px;
   background: linear-gradient(180deg, #e1f9dc, #bcebb2);
@@ -290,8 +290,8 @@ async function submitLogin() {
 }
 
 .brand-mark img {
-  width: 44px;
-  height: 44px;
+  width: 74px;
+  height: 74px;
   object-fit: contain;
 }
 
@@ -309,7 +309,7 @@ async function submitLogin() {
 
 h1 {
   margin: 0;
-  color: #176f31;
+  color: #003707;
   font-size: clamp(18px, 2vw, 28px);
   font-weight: 800;
   line-height: 1.15;
@@ -317,7 +317,7 @@ h1 {
 
 .form-subtitle {
   margin: 8px 0 0;
-  color: #68896b;
+  color: #000000;
   font-size: 13px;
 }
 
@@ -347,7 +347,7 @@ h1 {
 
 .login-form :deep(.q-field__label),
 .login-form :deep(.q-icon) {
-  color: #68896b;
+  color: #363636;
 }
 
 .form-options {
