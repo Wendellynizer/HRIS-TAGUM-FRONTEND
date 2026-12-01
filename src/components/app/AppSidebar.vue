@@ -174,7 +174,7 @@ const allMenuItems = [
         module: 'employeesPDS',
       },
       {
-        label: 'Notice of Salary Increment',
+        label: 'Notice of Step Increment',
         to: '/notices-of-salary-increment',
         module: 'employeesPDS',
       },
