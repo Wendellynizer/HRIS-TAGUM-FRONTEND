@@ -111,8 +111,18 @@
             <q-icon name="tune" size="15px" />
             <span v-if="!activeFilters.length">No filter selected</span>
             <div v-else class="active-filter-list">
-              <span v-for="filter in activeFilters" :key="filter.label" class="active-filter">
+              <span v-for="filter in activeFilters" :key="filter.key" class="active-filter">
                 {{ filter.value }}
+                <q-btn
+                  flat
+                  round
+                  dense
+                  size="xs"
+                  icon="close"
+                  class="active-filter-remove"
+                  :aria-label="`Remove ${filter.label} filter`"
+                  @click="removeFilter(filter.key)"
+                />
               </span>
             </div>
           </div>
@@ -174,6 +184,22 @@
                   ><span class="plant-code">{{ props.value || 'Unassigned' }}</span></q-td
                 ></template
               >
+              <template #body-cell-actions="props">
+                <q-td :props="props" class="text-right">
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="primary"
+                    icon="file_download"
+                    :aria-label="`Export ${props.row.plant_code}`"
+                    @click.stop="openPlantExportPreview(props.row)"
+                  >
+                    <q-tooltip>Export this plant code</q-tooltip>
+                  </q-btn>
+                </q-td>
+              </template>
             </q-table>
           </section>
         </aside>
@@ -214,10 +240,8 @@
             </q-table>
             <div v-if="!loading && employeeRows.length === 0" class="empty-employee-state">
               <q-icon name="group_add" size="46px" />
-              <div class="text-subtitle1 text-weight-bold q-mt-sm">
-                Employee list is ready when you are
-              </div>
-              <div class="text-body2 q-mt-xs">{{ employeeMessage }}</div>
+              <div class="text-weight-bold q-mt-sm">Employee list is ready when you are</div>
+              <div class="text-caption q-mt-xs">{{ employeeMessage }}</div>
             </div>
           </section>
         </main>
@@ -306,7 +330,13 @@
     </q-card>
   </q-dialog>
 
-  <q-dialog v-model="addDialog" transition-show="scale" transition-hide="scale">
+  <q-dialog
+    v-model="addDialog"
+    persistent
+    transition-show="scale"
+    transition-hide="scale"
+    @hide="handleAddDialogHidden"
+  >
     <q-card class="add-dialog">
       <q-card-section class="add-dialog-header">
         <div class="row items-center no-wrap">
@@ -315,12 +345,28 @@
           /></q-avatar>
           <div class="q-ml-sm col">
             <div class="text-subtitle1 text-weight-bold text-blue-grey-9">
-              New {{ pageLabel.toLowerCase() }}
+              {{ currentDraftId ? 'Draft' : 'New' }} {{ pageLabel.toLowerCase() }}
             </div>
             <div class="text-caption text-grey-7">
               Set the {{ pageLabel.toLowerCase() }} details and office assignment.
             </div>
           </div>
+          <q-btn
+            v-if="newAppointment.status === 'CASUAL'"
+            unelevated
+            no-caps
+            icon="file_download"
+            label="Exports"
+            class="casual-export-trigger"
+            :disable="!newEmployees.length"
+            :title="
+              !newEmployees.length
+                ? 'Insert an employee to enable exports.'
+                : 'Preview and download exports'
+            "
+            aria-label="Preview appointment exports"
+            @click="openDraftExportPreview('rai')"
+          />
           <q-btn v-close-popup flat round dense icon="close" color="grey-7" aria-label="Close" />
         </div>
       </q-card-section>
@@ -376,6 +422,12 @@
               :loading="loadingAddSections"
               @filter="filterAddSectionOptions"
             />
+            <q-input
+              v-model="newAppointment.officeAssignment"
+              outlined
+              dense
+              label="Office assignment"
+            />
           </div>
         </section>
 
@@ -386,7 +438,7 @@
                 <q-icon name="groups" size="20px" />
               </q-avatar>
               <div class="add-section-copy q-ml-sm">
-                <div class="text-subtitle1 text-weight-bold text-blue-grey-9">Employees to add</div>
+                <div class="text-subtitle2 text-weight-bold text-blue-grey-9">Employees to add</div>
                 <div class="text-caption text-grey-7">
                   Select an employee to insert appointment details.
                 </div>
@@ -599,13 +651,8 @@
                 </template>
               </q-input>
               <div class="separation-fields">
-                <q-checkbox
-                  v-model="employeeDetails.separatedFromPrevious"
-                  dense
-                  label="Separated from previous appointment"
-                  @update:model-value="syncSelectedEmployeeDetails"
-                />
-                <div v-if="employeeDetails.separatedFromPrevious" class="separation-inputs">
+                <div class="separation-label">Separated from previous appointment</div>
+                <div class="separation-inputs">
                   <q-input
                     v-model="employeeDetails.separationDate"
                     outlined
@@ -738,11 +785,17 @@
           debounce="180"
           placeholder="Search PMIS number or employee name"
           class="picker-search"
+          :loading="loadingAvailableEmployees"
+          @update:model-value="fetchAvailableEmployees"
         >
           <template #prepend><q-icon name="search" /></template>
         </q-input>
         <div class="picker-meta q-mt-sm">
-          <span>{{ filteredAvailableEmployees.length }} employees available</span>
+          <span>{{
+            loadingAvailableEmployees
+              ? 'Loading employees…'
+              : `${filteredAvailableEmployees.length} employees available`
+          }}</span>
           <span>{{ pendingEmployeeIds.length }} selected</span>
         </div>
         <q-markup-table flat bordered dense class="picker-table q-mt-sm">
@@ -772,6 +825,11 @@
               <td class="text-grey-7">{{ employee.pmis }}</td>
               <td class="text-weight-medium">{{ employee.name }}</td>
               <!-- <td>{{ employee.designation }}</td> -->
+            </tr>
+            <tr v-if="!loadingAvailableEmployees && !filteredAvailableEmployees.length">
+              <td colspan="3" class="text-center text-grey-7 q-pa-md">
+                No employees found. Try a PMIS number or employee name.
+              </td>
             </tr>
           </tbody>
         </q-markup-table>
@@ -892,17 +950,21 @@
   </q-dialog>
 
   <AppointmentExportPreview
+    ref="appointmentExportPreview"
     v-model="exportDialog"
     :employees="exportEmployees"
-    :status="filters.status"
+    :status="exportStatus"
+    :plant-export="plantExportMode"
+    :initial-document="exportInitialDocument"
+    :appointment-details="exportAppointmentDetails"
   />
 </template>
 
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
-import { jsPDF } from 'jspdf'
 import AppointmentExportPreview from '@/components/appointments/AppointmentExportPreview.vue'
+import draftService from '@/services/draftService'
 import appointmentService from '@/services/appointmentService'
 import libraryService from '@/services/libraryService'
 import lookupService from '@/services/lookupService'
@@ -911,9 +973,15 @@ const props = defineProps({
   mode: { type: String, default: 'appointment' },
 })
 const $q = useQuasar()
+const activeEmployeeDirectories = new Map()
+const appointmentExportPreview = ref(null)
+const exportStatus = ref(null)
+const exportInitialDocument = ref('')
+const exportAppointmentDetails = ref(null)
 const loading = ref(false),
   loadingSections = ref(false),
   loadingAddSections = ref(false),
+  loadingAvailableEmployees = ref(false),
   records = ref({ data: [], total: 0 }),
   selected = ref([]),
   selectedPlants = ref([]),
@@ -942,11 +1010,11 @@ const offices = ref([]),
   employeePickerDialog = ref(false),
   employeeDetailsDialog = ref(false),
   exportDialog = ref(false),
+  plantExportMode = ref(false),
   draftsDialogOpen = ref(false),
   drafts = ref([]),
   currentDraftId = ref(null),
   restoringDraft = ref(false)
-const draftStorageKey = 'hris-appointment-drafts'
 const today = new Date().toISOString().slice(0, 10)
 const form = ref({
   type: 'original',
@@ -963,6 +1031,7 @@ const form = ref({
 })
 const newAppointment = ref({
   type: 'original',
+  officeAssignment: '',
   fund: null,
   status: null,
   charge: null,
@@ -976,14 +1045,7 @@ const newEmployees = ref([])
 const employeeSearch = ref('')
 const pendingEmployeeIds = ref([])
 const selectedNewEmployee = ref(null)
-const availableEmployees = [
-  { id: 'preview-1', pmis: '018958', name: 'CANSANCIO, JOVITO HENRY S.', designation: 'LABORER' },
-  { id: 'preview-2', pmis: '030083', name: 'JAPONA, JOVEN B.', designation: 'LABORER' },
-  { id: 'preview-3', pmis: '008226', name: 'SATOROS, YUGEN P.', designation: 'HOLLOW BLOCKER I' },
-  { id: 'preview-4', pmis: '003093', name: 'BAINGAN, RIZAL G.', designation: 'LABORER' },
-  { id: 'preview-5', pmis: '014781', name: 'ABABA, MAHALY P.', designation: 'ADMINISTRATIVE AIDE' },
-  { id: 'preview-6', pmis: '021032', name: 'ABABON, CLAIRE LONGAKIT', designation: 'OFFICE STAFF' },
-]
+const availableEmployees = ref([])
 const employeeDetails = ref({
   designation: '',
   salaryGrade: null,
@@ -1016,7 +1078,10 @@ const appointmentDateRangeLabel = computed(() => {
     ? `${appointmentFrom} — ${appointmentTo}`
     : `${appointmentFrom} — Select end date`
 })
-const plantColumns = [{ name: 'plant_code', label: ' ', field: 'plant_code', align: 'left' }]
+const plantColumns = [
+  { name: 'plant_code', label: ' ', field: 'plant_code', align: 'left' },
+  { name: 'actions', label: '', field: 'actions', align: 'right', style: 'width: 44px' },
+]
 const employeeColumns = [
   { name: 'number', label: '#', field: 'number', align: 'right' },
   { name: 'name', label: 'Name', field: 'surname', align: 'left' },
@@ -1079,11 +1144,11 @@ const groupLabel = computed(
 )
 const activeFilters = computed(() =>
   [
-    { label: 'Charges', value: filters.value.charges },
-    { label: 'Status', value: filters.value.status },
-    { label: 'Office', value: filters.value.office },
-    { label: 'Division', value: filters.value.division },
-    { label: 'Section', value: filters.value.section },
+    { key: 'charges', label: 'Charges', value: filters.value.charges },
+    { key: 'status', label: 'Status', value: filters.value.status },
+    { key: 'office', label: 'Office', value: filters.value.office },
+    { key: 'division', label: 'Division', value: filters.value.division },
+    { key: 'section', label: 'Section', value: filters.value.section },
   ].filter((filter) => filter.value),
 )
 function officeCode(item) {
@@ -1160,7 +1225,7 @@ const designationOptions = computed(() => {
   const fromStatus = (status?.designations || [])
     .map((item) => item.description || item.name)
     .filter(Boolean)
-  const fallback = availableEmployees.map((employee) => employee.designation)
+  const fallback = availableEmployees.value.map((employee) => employee.designation)
   return [...new Set([...fromStatus, ...fallback])].sort()
 })
 function salaryScheduleMatchesStatus(scheduleStatus, selectedStatus) {
@@ -1230,7 +1295,7 @@ const formattedAnnualSalary = computed(() => formatSalary(calculatedAnnualSalary
 const filteredAvailableEmployees = computed(() => {
   const search = employeeSearch.value.trim().toLowerCase()
   const addedIds = new Set(newEmployees.value.map((employee) => employee.id))
-  return availableEmployees.filter((employee) => {
+  return availableEmployees.value.filter((employee) => {
     if (addedIds.has(employee.id)) return false
     return (
       !search ||
@@ -1252,6 +1317,7 @@ const employeeMessage = computed(() =>
       : 'Choose an office, charge, or employee status to load appointments',
 )
 function employeeName(row) {
+  if (row.displayName) return row.displayName
   return [row.surname, [row.firstname, row.middlename].filter(Boolean).join(' ')]
     .filter(Boolean)
     .join(', ')
@@ -1281,7 +1347,9 @@ function filterCharges(value, update) {
 function registerCustomAppointmentType(value) {
   const type = String(value || '').trim()
   if (!type) return ''
-  if (!appointmentTypeOptions.value.some((item) => item.value.toLowerCase() === type.toLowerCase())) {
+  if (
+    !appointmentTypeOptions.value.some((item) => item.value.toLowerCase() === type.toLowerCase())
+  ) {
     appointmentTypeOptions.value.push({ label: type, value: type })
   }
   return type
@@ -1400,10 +1468,9 @@ async function fetchAppointments() {
   loading.value = true
   try {
     const response = await appointmentService.show(plant.id, appointmentQuery())
-    const data = response.data || {}
-    const employees = (data.services || []).map((service) =>
-      normalizeAppointmentService(service, data),
-    )
+    const data = response.data?.data || response.data || {}
+    const namedServices = await resolveServiceNames(data.services || [])
+    const employees = namedServices.map((service) => normalizeAppointmentService(service, data))
     records.value = { data: employees, total: employees.length }
     pagination.value.rowsNumber = employees.length
     chargeValues.value = [
@@ -1449,25 +1516,39 @@ async function fetchPlantCodes() {
 }
 function appointmentQuery() {
   const { status, office, division, section, charges } = filters.value
+  const selectedOffice = offices.value.find((item) => matchesOption(item, office, officeCode))
+  const selectedDivision = (selectedOffice?.divisions || []).find((item) =>
+    matchesOption(item, division, divisionCode),
+  )
+  const selectedSection = sections.value.find((item) => matchesOption(item, section, sectionCode))
   return {
     status: status || undefined,
-    office: office || undefined,
-    division: division || undefined,
-    section: section || undefined,
+    office: officeCode(selectedOffice) || undefined,
+    division: divisionCode(selectedDivision) || undefined,
+    section: sectionCode(selectedSection) || undefined,
     charge: status === 'CASUAL' ? undefined : charges || undefined,
   }
 }
 function normalizeAppointmentService(service, plant = {}) {
-  const fullName = service.fullname1 || ''
+  const fullName =
+    service.fullname1 ||
+    service.name3 ||
+    service.Name3 ||
+    service.fullname ||
+    service.full_name ||
+    service.name ||
+    [service.lastname, service.firstname, service.middlename].filter(Boolean).join(', ')
   const [surname = '', givenNames = ''] = fullName.split(',', 2)
   const nameParts = givenNames.trim().split(/\s+/).filter(Boolean)
+  const parsedFirstName = nameParts.shift() || ''
   return {
     ...service,
     id: service.id,
     service_id: service.id,
-    surname,
-    firstname: nameParts.shift() || '',
-    middlename: nameParts.join(' '),
+    surname: service.lastname || service.surname || surname,
+    firstname: service.firstname || parsedFirstName,
+    middlename: service.middlename ?? nameParts.join(' '),
+    displayName: fullName,
     status: filters.value.status,
     charges: plant.charge || '',
     office: plant.office || '',
@@ -1478,12 +1559,83 @@ function normalizeAppointmentService(service, plant = {}) {
     to_date: service.period_to_raw,
   }
 }
+function hasEmployeeName(service) {
+  const name =
+    service.fullname1 ||
+    service.name3 ||
+    service.Name3 ||
+    service.fullname ||
+    service.full_name ||
+    service.name ||
+    ''
+  return String(name).replace(/[^\p{L}\p{N}]/gu, '').length > 0
+}
+async function resolveServiceNames(services) {
+  if (!services.some((service) => !hasEmployeeName(service))) return services
+
+  const status = String(filters.value.status || '').toUpperCase()
+  if (!activeEmployeeDirectories.has(status)) {
+    try {
+      const response = await lookupService.getActiveEmployees({ status })
+      const employees = Array.isArray(response.data) ? response.data : response.data?.data || []
+      activeEmployeeDirectories.set(
+        status,
+        new Map(employees.map((employee) => [String(employee.control_no), employee])),
+      )
+    } catch {
+      activeEmployeeDirectories.set(status, new Map())
+    }
+  }
+  const directory = activeEmployeeDirectories.get(status)
+  const unresolvedControlNos = services
+    .filter((service) => !hasEmployeeName(service))
+    .map((service) => String(service.control_no || service.ControlNo || '').trim())
+    .filter((controlNo) => controlNo && !directory.has(controlNo))
+
+  const personalResults = await Promise.all(
+    [...new Set(unresolvedControlNos)].map(async (controlNo) => {
+      try {
+        const response = await lookupService.getEmployees({ search: controlNo, per_page: 1 })
+        const rows = response.data?.data || response.data || []
+        const employee = rows.find((item) => String(item.control_no) === controlNo)
+        return employee ? [controlNo, employee] : null
+      } catch {
+        return null
+      }
+    }),
+  )
+  personalResults
+    .filter(Boolean)
+    .forEach(([controlNo, employee]) => directory.set(controlNo, employee))
+
+  return services.map((service) => {
+    const controlNo = String(service.control_no || service.ControlNo || '').trim()
+    const employee = directory.get(controlNo)
+    if (!employee) return service
+    return {
+      ...service,
+      fullname1:
+        employee.name3 ||
+        employee.Name3 ||
+        employee.fullname ||
+        employee.name1 ||
+        employee.Name1 ||
+        service.fullname1,
+      surname: employee.surname || service.surname,
+      firstname: employee.firstname || service.firstname,
+      middlename: employee.middlename || service.middlename,
+    }
+  })
+}
 function onRequest(props) {
   pagination.value = { ...pagination.value, ...props.pagination }
   fetchAppointments()
 }
 function resetFilters() {
   filters.value = { charges: null, office: null, division: null, section: null, status: null }
+}
+function removeFilter(key) {
+  filters.value[key] = null
 }
 function selectPlant(_event, row) {
   selectedPlants.value = [row]
@@ -1503,18 +1655,58 @@ async function openExportPreview() {
     return
   }
   const plant = selectedPlants.value[0] || plantRows.value[0]
-  loading.value = Boolean(plant?.plant_code)
+  if (!plant) {
+    $q.notify({ type: 'warning', message: 'Choose a plant code to export.' })
+    return
+  }
+  await openPlantExportPreview(plant, false)
+}
+async function openPlantExportPreview(plant, usePlantForms = true) {
+  selectedPlants.value = [plant]
+  selected.value = []
+  plantExportMode.value = usePlantForms
+  exportStatus.value = filters.value.status
+  exportInitialDocument.value = ''
+  exportAppointmentDetails.value = null
+  loading.value = true
   try {
-    exportEmployees.value = plant?.id
-      ? await fetchPlantCodeEmployees(plant)
-      : [...employeeRows.value]
-    if (plant) selectedPlants.value = [plant]
+    exportEmployees.value = await fetchPlantCodeEmployees(plant)
+    if (!exportEmployees.value.length) {
+      $q.notify({ type: 'warning', message: 'This plant code has no employees to export.' })
+      return
+    }
     exportDialog.value = true
+    return true
   } catch {
     $q.notify({ type: 'negative', message: 'Unable to prepare the appointment export preview.' })
   } finally {
     loading.value = false
   }
+}
+function openDraftExportPreview(document) {
+  if (newAppointment.value.status !== 'CASUAL' || !newEmployees.value.length) return
+  commitCustomAppointmentType()
+  syncSelectedEmployeeDetails()
+  const payload = makeAppointmentDraftPayload()
+  exportEmployees.value = payload.appointments.map((employee) => ({
+    ...employee,
+    id: employee.control_no,
+    name: employee.fullname,
+    grade: employee.salary_grade,
+    rate_month: employee.rate_monthly,
+    from_date: employee.appointment_period.from,
+    to_date: employee.appointment_period.to,
+    nature_of_appointment: payload.nature_of_appointment,
+  }))
+  exportStatus.value = 'CASUAL'
+  plantExportMode.value = false
+  exportInitialDocument.value = document
+  exportAppointmentDetails.value = {
+    dateIssued: payload.date_issued,
+    hrm: payload.hrm,
+    mayor: payload.mayor,
+  }
+  exportDialog.value = true
 }
 async function openEditor() {
   if (!selectedPlants.value.length && plantRows.value.length) {
@@ -1544,46 +1736,168 @@ async function openAddDialog() {
   addDialog.value = true
   await Promise.all([fetchAddSections(), loadAppointmentSignatories()])
 }
+let employeeLookupRequest = 0
+function employeeLookupName(employee) {
+  return (
+    employee.name1 ||
+    employee.fullname ||
+    employee.name3 ||
+    [employee.surname, employee.firstname, employee.middlename].filter(Boolean).join(', ') ||
+    employee.control_no
+  )
+}
+async function fetchAvailableEmployees(search = employeeSearch.value) {
+  const requestId = ++employeeLookupRequest
+  loadingAvailableEmployees.value = true
+  try {
+    const response = await lookupService.getEmployees({
+      search: String(search || '').trim() || undefined,
+      per_page: 50,
+    })
+    if (requestId !== employeeLookupRequest) return
+
+    const rows = response.data?.data || response.data || []
+    availableEmployees.value = rows
+      .filter((employee) => employee.control_no)
+      .map((employee) => ({
+        id: String(employee.control_no),
+        pmis: String(employee.control_no),
+        name: employeeLookupName(employee),
+        designation: employee.designation || '',
+      }))
+  } catch {
+    if (requestId === employeeLookupRequest) {
+      availableEmployees.value = []
+      $q.notify({ type: 'negative', message: 'Unable to load employees for this appointment.' })
+    }
+  } finally {
+    if (requestId === employeeLookupRequest) loadingAvailableEmployees.value = false
+  }
+}
 function makeDraftTitle() {
   const status = statusOptions.find((option) => option.value === newAppointment.value.status)?.label
   return `${status || 'New'} appointment · ${newAppointment.value.dateIssued || 'Unscheduled'}`
 }
-function persistDrafts() {
-  localStorage.setItem(draftStorageKey, JSON.stringify(drafts.value))
+function makeAppointmentDraftPayload() {
+  return {
+    status: newAppointment.value.status,
+    office_code: newAppointment.value.office,
+    division_code: newAppointment.value.division,
+    section_code: newAppointment.value.section,
+    office_assignment: newAppointment.value.officeAssignment.trim(),
+    nature_of_appointment: newAppointment.value.type,
+    charge: newAppointment.value.charge,
+    fund_code: newAppointment.value.fund,
+    head: newAppointment.value.head,
+    hrm: newAppointment.value.hrm,
+    mayor: newAppointment.value.mayor,
+    date_prepared: newAppointment.value.datePrepared,
+    date_issued: newAppointment.value.dateIssued,
+    selected_employee_id: selectedNewEmployee.value?.pmis || selectedNewEmployee.value?.id || null,
+    appointments: newEmployees.value.map((employee) => ({
+      control_no: String(employee.pmis || employee.id),
+      fullname: employee.name,
+      designation: employee.designation,
+      salary_grade: employee.salaryGrade ? String(employee.salaryGrade) : null,
+      step: employee.step ? String(employee.step).replace(/\D/g, '') : null,
+      rate_day: employee.dailySalary === '' ? null : Number(employee.dailySalary),
+      rate_monthly: employee.monthlySalary === '' ? null : Number(employee.monthlySalary),
+      rate_yearly: employee.annualSalary === '' ? null : Number(employee.annualSalary),
+      appointment_period: {
+        from: employee.appointmentFrom || null,
+        to: employee.appointmentTo || null,
+      },
+      separation_date: employee.separationDate || null,
+      separation_cause: employee.separationCause || null,
+    })),
+  }
 }
-function loadDrafts() {
+function formatDraftUpdatedAt(value) {
+  if (!value) return 'Recently'
+  return new Intl.DateTimeFormat('en-PH', { dateStyle: 'medium', timeStyle: 'short' }).format(
+    new Date(value),
+  )
+}
+function normaliseAppointmentDraft(draft) {
+  const payload = draft.payload || {}
+  const appointment = {
+    type: payload.nature_of_appointment || 'original',
+    fund: payload.fund_code || null,
+    status: payload.status || null,
+    charge: payload.charge || null,
+    head: payload.head || '',
+    hrm: payload.hrm || '',
+    mayor: payload.mayor || '',
+    datePrepared: payload.date_prepared || today,
+    dateIssued: payload.date_issued || today,
+    office: payload.office_code || null,
+    division: payload.division_code || null,
+    section: payload.section_code || null,
+    officeAssignment: payload.office_assignment || '',
+  }
+  const employees = (payload.appointments || []).map((employee) => ({
+    id: employee.control_no,
+    pmis: employee.control_no || '—',
+    name: employee.fullname || '—',
+    designation: employee.designation || '',
+    salaryGrade: employee.salary_grade || null,
+    step: employee.step || null,
+    dailySalary: employee.rate_day ?? '',
+    monthlySalary: employee.rate_monthly ?? '',
+    annualSalary: employee.rate_yearly ?? '',
+    appointmentFrom: employee.appointment_period?.from || '',
+    appointmentTo: employee.appointment_period?.to || '',
+    separationDate: employee.separation_date || '',
+    separationCause: employee.separation_cause || '',
+    detailsComplete: Boolean(employee.designation && employee.salary_grade),
+  }))
+  return {
+    id: draft.id,
+    title: draft.title || 'Appointment draft',
+    appointment,
+    employees,
+    selectedEmployeeId: payload.selected_employee_id || null,
+    employeeCount: employees.length,
+    officeLabel: appointment.office || 'Office assignment pending',
+    updatedAt: formatDraftUpdatedAt(draft.updated_at),
+  }
+}
+async function loadDrafts() {
   try {
-    const savedDrafts = JSON.parse(localStorage.getItem(draftStorageKey) || '[]')
-    drafts.value = Array.isArray(savedDrafts) ? savedDrafts : []
+    const response = await draftService.list('appointments')
+    const rows = response.data?.data || response.data || []
+    drafts.value = rows.map(normaliseAppointmentDraft)
   } catch {
     drafts.value = []
+    $q.notify({ type: 'negative', message: 'Unable to load appointment drafts.' })
   }
 }
-function saveDraft() {
+async function saveDraft() {
   syncSelectedEmployeeDetails()
-  const timestamp = new Date().toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short' })
-  const draft = {
-    id: currentDraftId.value || `appointment-draft-${Date.now()}`,
-    title: makeDraftTitle(),
-    appointment: { ...newAppointment.value },
-    employees: newEmployees.value.map((employee) => ({ ...employee })),
-    selectedEmployeeId: selectedNewEmployee.value?.id || null,
-    employeeCount: newEmployees.value.length,
-    officeLabel: newAppointment.value.office || 'Office assignment pending',
-    updatedAt: timestamp,
-  }
-  const existingIndex = drafts.value.findIndex((item) => item.id === draft.id)
-  if (existingIndex >= 0) {
-    drafts.value.splice(existingIndex, 1, draft)
-  } else {
-    drafts.value.unshift(draft)
+  try {
+    const payload = {
+      module: 'appointments',
+      title: makeDraftTitle(),
+      payload: makeAppointmentDraftPayload(),
+    }
+    const response = currentDraftId.value
+      ? await draftService.update(currentDraftId.value, payload)
+      : await draftService.create(payload)
+    const draft = normaliseAppointmentDraft(response.data?.data || response.data)
+    const existingIndex = drafts.value.findIndex((item) => item.id === draft.id)
+    if (existingIndex >= 0) drafts.value.splice(existingIndex, 1, draft)
+    else drafts.value.unshift(draft)
     currentDraftId.value = draft.id
+    $q.notify({
+      type: 'positive',
+      message: existingIndex >= 0 ? 'Appointment draft updated.' : 'Appointment saved as draft.',
+    })
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err.response?.data?.message || 'Unable to save appointment draft.',
+    })
   }
-  persistDrafts()
-  $q.notify({
-    type: 'positive',
-    message: existingIndex >= 0 ? 'Appointment draft updated.' : 'Appointment saved as draft.',
-  })
 }
 async function openDraft(draft) {
   restoringDraft.value = true
@@ -1596,26 +1910,69 @@ async function openDraft(draft) {
   await nextTick()
   await fetchAddSections()
   const selectedEmployee = newEmployees.value.find(
-    (employee) => employee.id === draft.selectedEmployeeId,
+    (employee) => String(employee.id) === String(draft.selectedEmployeeId),
   )
-  if (selectedEmployee) selectNewEmployee(selectedEmployee)
+  if (selectedEmployee || newEmployees.value.length) {
+    selectNewEmployee(selectedEmployee || newEmployees.value[0])
+    await nextTick()
+    syncSelectedEmployeeDetails()
+  }
   restoringDraft.value = false
   $q.notify({ type: 'info', message: 'Draft loaded. Continue editing, then save the appointment.' })
 }
-function deleteDraft(id) {
-  drafts.value = drafts.value.filter((draft) => draft.id !== id)
-  if (currentDraftId.value === id) currentDraftId.value = null
-  persistDrafts()
-  $q.notify({ type: 'positive', message: 'Appointment draft deleted.' })
-}
-function insertEmployee() {
-  if (!newAppointment.value.status) {
-    $q.notify({ type: 'warning', message: 'Choose an employee status first.' })
-    return
+async function deleteDraft(id) {
+  try {
+    await draftService.destroy(id)
+    drafts.value = drafts.value.filter((draft) => draft.id !== id)
+    if (currentDraftId.value === id) currentDraftId.value = null
+    $q.notify({ type: 'positive', message: 'Appointment draft deleted.' })
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err.response?.data?.message || 'Unable to delete appointment draft.',
+    })
   }
+}
+function handleAddDialogHidden() {
+  newAppointment.value = {
+    type: props.mode === 'renewal' ? 'renewal' : 'original',
+    officeAssignment: '',
+    fund: null,
+    status: null,
+    charge: null,
+    head: '',
+    hrm: '',
+    mayor: '',
+    datePrepared: today,
+    dateIssued: today,
+    office: null,
+    division: null,
+    section: null,
+  }
+  newEmployees.value = []
+  selectedNewEmployee.value = null
+  pendingEmployeeIds.value = []
+  employeeSearch.value = ''
+  employeeDetails.value = {
+    designation: '',
+    salaryGrade: null,
+    step: null,
+    dailySalary: '',
+    monthlySalary: '',
+    annualSalary: '',
+    appointmentFrom: today,
+    appointmentTo: '',
+    separatedFromPrevious: false,
+    separationDate: '',
+    separationCause: '',
+  }
+  currentDraftId.value = null
+}
+async function insertEmployee() {
   employeeSearch.value = ''
   pendingEmployeeIds.value = []
   employeePickerDialog.value = true
+  await fetchAvailableEmployees('')
 }
 function togglePendingEmployee(id) {
   pendingEmployeeIds.value = pendingEmployeeIds.value.includes(id)
@@ -1623,7 +1980,7 @@ function togglePendingEmployee(id) {
     : [...pendingEmployeeIds.value, id]
 }
 function addSelectedEmployees() {
-  const chosen = availableEmployees
+  const chosen = availableEmployees.value
     .filter((employee) => pendingEmployeeIds.value.includes(employee.id))
     .map((employee) => ({ ...employee, detailsComplete: false }))
   newEmployees.value.push(...chosen)
@@ -1634,6 +1991,34 @@ function addSelectedEmployees() {
     type: 'positive',
     message: `${chosen.length} employee${chosen.length === 1 ? '' : 's'} added.`,
   })
+}
+function removeEmployee(employee) {
+  const wasSelected = selectedNewEmployee.value?.id === employee.id
+  newEmployees.value = newEmployees.value.filter((item) => item.id !== employee.id)
+  pendingEmployeeIds.value = pendingEmployeeIds.value.filter((id) => id !== employee.id)
+
+  if (!wasSelected) return
+
+  const nextEmployee = newEmployees.value[0]
+  if (nextEmployee) {
+    selectNewEmployee(nextEmployee)
+    return
+  }
+
+  selectedNewEmployee.value = null
+  employeeDetails.value = {
+    designation: '',
+    salaryGrade: null,
+    step: null,
+    dailySalary: '',
+    monthlySalary: '',
+    annualSalary: '',
+    appointmentFrom: today,
+    appointmentTo: '',
+    separatedFromPrevious: false,
+    separationDate: '',
+    separationCause: '',
+  }
 }
 function selectNewEmployee(employee) {
   selectedNewEmployee.value = employee
@@ -1726,6 +2111,7 @@ async function addAppointment() {
   }
   loading.value = true
   try {
+    const finalizedDraftId = currentDraftId.value
     const selectedOffice = offices.value.find((item) =>
       matchesOption(item, newAppointment.value.office, officeCode),
     )
@@ -1737,14 +2123,16 @@ async function addAppointment() {
     )
     await appointmentService.create({
       status: newAppointment.value.status,
-      office: officeCode(selectedOffice) || newAppointment.value.office,
-      division: divisionCode(selectedDivision) || newAppointment.value.division,
-      section: sectionCode(selectedSection) || newAppointment.value.section,
+      office_code: officeCode(selectedOffice) || newAppointment.value.office,
+      division_code: divisionCode(selectedDivision) || newAppointment.value.division,
+      section_code: sectionCode(selectedSection) || newAppointment.value.section,
+      office_assignment: newAppointment.value.officeAssignment.trim(),
+      nature_of_appointment: newAppointment.value.type,
       charge:
         newAppointment.value.status === 'CASUAL'
           ? undefined
           : newAppointment.value.charge || undefined,
-      fund: newAppointment.value.fund,
+      fund_code: newAppointment.value.fund,
       head: newAppointment.value.head || undefined,
       hrm: newAppointment.value.hrm,
       mayor: newAppointment.value.mayor,
@@ -1767,6 +2155,18 @@ async function addAppointment() {
     addDialog.value = false
     newEmployees.value = []
     selectedNewEmployee.value = null
+    if (finalizedDraftId) {
+      try {
+        await draftService.destroy(finalizedDraftId)
+      } catch {
+        $q.notify({
+          type: 'warning',
+          message: 'Appointment saved, but its draft could not be removed.',
+        })
+      }
+    }
+    currentDraftId.value = null
+    await loadDrafts()
     await fetchPlantCodes()
     $q.notify({ type: 'positive', message: 'Appointment created successfully.' })
   } catch (err) {
@@ -1790,222 +2190,45 @@ function confirmDelete() {
     persistent: true,
     color: 'negative',
   }).onOk(() => {
-    $q.notify({
-      type: 'warning',
-      message: 'Deleting appointments is not available in the new appointment API.',
-    })
+    const plant = selectedPlants.value[0]
+    if (!plant?.id || !filters.value.status) {
+      $q.notify({ type: 'warning', message: 'Choose a plant code before deleting.' })
+      return
+    }
+    loading.value = true
+    appointmentService
+      .destroy(plant.id, { status: filters.value.status })
+      .then(async () => {
+        selected.value = []
+        await fetchPlantCodes()
+        $q.notify({ type: 'positive', message: 'Appointment batch deleted successfully.' })
+      })
+      .catch((err) => {
+        $q.notify({
+          type: 'negative',
+          message: err.response?.data?.message || 'Unable to delete the appointment batch.',
+        })
+      })
+      .finally(() => {
+        loading.value = false
+      })
   })
 }
 function saveEditor() {
   editDialog.value = false
   $q.notify({ type: 'positive', message: 'Appointment details are ready for export.' })
 }
-function exportStatus(row) {
-  return String(row.status || filters.value.status || '')
-    .trim()
-    .toUpperCase()
-}
-function exportDate(value) {
-  if (!value) return '—'
-  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`)
-  return Number.isNaN(date.getTime())
-    ? String(value)
-    : date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
-}
-function exportAmount(value) {
-  return Number(value || 0).toLocaleString('en-PH', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
-}
-function textCell(pdf, text, x, y, width, align = 'left') {
-  const lines = pdf.splitTextToSize(String(text || '—'), width - 4)
-  pdf.text(
-    lines,
-    align === 'right' ? x + width - 2 : align === 'center' ? x + width / 2 : x + 2,
-    y,
-    {
-      align,
-      baseline: 'middle',
-    },
-  )
-}
 async function fetchPlantCodeEmployees(plant) {
   const response = await appointmentService.show(plant.id, appointmentQuery())
-  const data = response.data || {}
-  return (data.services || []).map((service) => normalizeAppointmentService(service, data))
-}
-function drawAppointmentPage(pdf, rows, status, plantCode, pageNumber, pageCount, signatories) {
-  const isContractual = status === 'CONTRACTUAL'
-  const pageWidth = pdf.internal.pageSize.getWidth()
-  const tableX = 15
-  const tableWidth = pageWidth - 30
-  const columns = [127, 88, 21, 31, 31, 45]
-  const headerY = 52
-  const headerHeight = 14
-  const rowHeight = 7.8
-  const bodyHeight = Math.max(84, rows.length * rowHeight + 14)
-  const tableBottom = headerY + headerHeight + bodyHeight
-  const title = isContractual ? 'JOB ORDER' : 'CONTRACT OF SERVICE'
-  const rateLabel = isContractual ? 'Rate Per\nDay' : 'Rate Per\nMonth'
-  const office = rows[0]?.office || filters.value.office || '—'
-  const charges = rows[0]?.charges || filters.value.charges || '—'
-
-  pdf.setTextColor(0)
-  pdf.setFont('helvetica', 'normal')
-  pdf.setFontSize(10)
-  pdf.text('Republic of the Philippines', pageWidth / 2, 12, { align: 'center' })
-  pdf.text('Province of Davao del Norte', pageWidth / 2, 18, { align: 'center' })
-  pdf.setFont('helvetica', 'bold')
-  pdf.text('CITY OF TAGUM', pageWidth / 2, 24, { align: 'center' })
-  pdf.setFontSize(15)
-  pdf.text(title, pageWidth / 2, 34, { align: 'center' })
-  pdf.setFontSize(11)
-  pdf.text(isContractual ? '(CONTRACT OF SERVICE)' : '', pageWidth / 2, 40, { align: 'center' })
-  pdf.setFontSize(9.5)
-  pdf.text(`OFFICE ASSIGNMENT: ${String(office).toUpperCase()}`, tableX, 45)
-  pdf.text(`FUNDING / CHARGES: ${String(charges).toUpperCase()}`, tableX, 49)
-
-  pdf.setLineWidth(0.2)
-  pdf.rect(tableX, headerY, tableWidth, headerHeight + bodyHeight)
-  let x = tableX
-  columns.slice(0, -1).forEach((width) => {
-    x += width
-    pdf.line(x, headerY, x, tableBottom)
-  })
-  pdf.line(tableX, headerY + headerHeight, tableX + tableWidth, headerY + headerHeight)
-  const rateX = tableX + columns[0] + columns[1]
-  const periodX = rateX + columns[2]
-  const acknowledgementX = periodX + columns[3] + columns[4]
-  pdf.line(periodX, headerY + 7, acknowledgementX, headerY + 7)
-  pdf.line(periodX + columns[3], headerY + 7, periodX + columns[3], tableBottom)
-  pdf.setFont('helvetica', 'normal')
-  pdf.setFontSize(8.7)
-  textCell(pdf, "Name of\nAppointee's", tableX, headerY + 7, columns[0], 'center')
-  textCell(pdf, 'Designation', tableX + columns[0], headerY + 7, columns[1], 'center')
-  textCell(pdf, rateLabel, rateX, headerY + 7, columns[2], 'center')
-  textCell(pdf, 'Period of Employment', periodX, headerY + 3.5, columns[3] + columns[4], 'center')
-  textCell(pdf, 'From', periodX, headerY + 10.5, columns[3], 'center')
-  textCell(pdf, 'To', periodX + columns[3], headerY + 10.5, columns[4], 'center')
-  textCell(pdf, 'Acknowledgment', acknowledgementX, headerY + 7, columns[5], 'center')
-  pdf.setFontSize(8.4)
-  rows.forEach((row, index) => {
-    const y = headerY + headerHeight + rowHeight * index + rowHeight / 2
-    textCell(
-      pdf,
-      `${(pageNumber - 1) * 18 + index + 1}. ${employeeName(row)}`,
-      tableX,
-      y,
-      columns[0],
-    )
-    textCell(pdf, row.designation, tableX + columns[0], y, columns[1])
-    textCell(
-      pdf,
-      exportAmount(isContractual ? row.rate_day : row.rate_month),
-      rateX,
-      y,
-      columns[2],
-      'right',
-    )
-    textCell(pdf, exportDate(row.from_date), periodX, y, columns[3], 'center')
-    textCell(pdf, exportDate(row.to_date), periodX + columns[3], y, columns[4], 'center')
-    textCell(
-      pdf,
-      `${(pageNumber - 1) * 18 + index + 1}. ________________`,
-      acknowledgementX,
-      y,
-      columns[5],
-    )
-  })
-  if (pageNumber === pageCount) {
-    pdf.setFontSize(8.5)
-    pdf.text('***** Nothing follows *****', tableX + columns[0] / 2, tableBottom - 7, {
-      align: 'center',
-    })
-  }
-  const terms = `The said ${title === 'JOB ORDER' ? 'Job Order' : 'Contract of Service'} shall automatically cease upon its expiration as stipulated above, unless renewed. However, services of any or all of the above-named can be terminated prior to the expiration for lack of funds or when their services are no longer needed. The above-named hereby attests that he/she is not related within the third degree (fourth degree in case of LGUs) of consanguinity or affinity to the hiring authority and/or representatives of the hiring agency; that he/she has not been previously dismissed from government service by reason of an administrative offense; that he/she is not a holder of fake eligibility.`
-  pdf.setFontSize(6.7)
-  pdf.text(pdf.splitTextToSize(terms, tableWidth), tableX, tableBottom + 4)
-  const signatureY = 193
-  pdf.setLineWidth(0.15)
-  pdf.line(tableX, signatureY - 7, tableX + tableWidth, signatureY - 7)
-  const signatureLabels = [
-    'Prepared by:',
-    'Certified as to Appropriation/Obligation:',
-    'Recommending Approval:',
-    'APPROVED BY:',
-  ]
-  ;[0, 1, 2, 3].forEach((index) => {
-    const xPosition = tableX + (tableWidth / 4) * index
-    const signatory = signatories[`signatory${index + 1}`] || ''
-    const position = signatories[`position${index + 1}`] || ''
-    pdf.setFont('helvetica', 'normal')
-    pdf.setFontSize(8.5)
-    pdf.text(signatureLabels[index], xPosition, signatureY)
-    pdf.setFont('helvetica', 'bold')
-    pdf.setFontSize(8.5)
-    pdf.text(String(signatory).toUpperCase(), xPosition + tableWidth / 8, signatureY + 12, {
-      align: 'center',
-    })
-    pdf.setFont('helvetica', 'normal')
-    pdf.text(position, xPosition + tableWidth / 8, signatureY + 17, { align: 'center' })
-  })
-  pdf.setFontSize(8)
-  pdf.text(`Page ${pageNumber} of ${pageCount}`, tableX + tableWidth, 209, { align: 'right' })
-  pdf.text(`Plant code: ${plantCode}`, tableX, 209)
-}
-function downloadAppointmentExport(rows, status, plantCode, signatories) {
-  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'legal' })
-  const pages = []
-  for (let index = 0; index < rows.length; index += 18) pages.push(rows.slice(index, index + 18))
-  pages.forEach((pageRows, index) => {
-    if (index) pdf.addPage('legal', 'landscape')
-    drawAppointmentPage(pdf, pageRows, status, plantCode, index + 1, pages.length, signatories)
-  })
-  pdf.save(`${plantCode}-${status.toLowerCase()}-${pageCountLabel(rows.length)}.pdf`)
-}
-function pageCountLabel(rowCount) {
-  return `${rowCount}-employees`
+  const data = response.data?.data || response.data || {}
+  const namedServices = await resolveServiceNames(data.services || [])
+  return namedServices.map((service) => normalizeAppointmentService(service, data))
 }
 async function exportPlantCode(_event, row) {
-  selectedPlants.value = [row]
-  selected.value = []
-  loading.value = true
-  try {
-    const [rows, signatoryResponse] = await Promise.all([
-      fetchPlantCodeEmployees(row),
-      libraryService.getAppointment().catch(() => ({ data: {} })),
-    ])
-    const supported = ['CONTRACTUAL', 'HONORARIUM']
-    const groups = supported
-      .map((status) => ({
-        status,
-        rows: rows.filter((employee) => exportStatus(employee) === status),
-      }))
-      .filter((group) => group.rows.length)
-    if (!groups.length) {
-      $q.notify({
-        type: 'warning',
-        message: 'This plant code has no contractual or honorarium appointments to export.',
-      })
-      return
-    }
-    groups.forEach((group) =>
-      downloadAppointmentExport(
-        group.rows,
-        group.status,
-        row.plant_code,
-        signatoryResponse.data || {},
-      ),
-    )
-    $q.notify({
-      type: 'positive',
-      message: `${groups.length} appointment export${groups.length === 1 ? '' : 's'} downloaded.`,
-    })
-  } catch {
-    $q.notify({ type: 'negative', message: 'Unable to export this plant code.' })
-  } finally {
-    loading.value = false
+  const ready = await openPlantExportPreview(row)
+  if (filters.value.status !== 'CASUAL' && ready) {
+    await nextTick()
+    await appointmentExportPreview.value?.download()
   }
 }
 watch(
@@ -2070,6 +2293,7 @@ watch(
 watch(
   () => newAppointment.value.status,
   (status) => {
+    if (restoringDraft.value) return
     if (status === 'CASUAL') {
       newAppointment.value.charge = null
     }
@@ -2083,6 +2307,7 @@ watch(
 watch(
   () => employeeDetails.value.salaryGrade,
   () => {
+    if (restoringDraft.value) return
     if (!employeeStepOptions.value.includes(employeeDetails.value.step)) {
       employeeDetails.value.step = null
     }
@@ -2277,6 +2502,8 @@ onMounted(async () => {
   scrollbar-width: thin;
 }
 .active-filter {
+  display: inline-flex;
+  align-items: center;
   flex: 0 0 auto;
   padding: 3px 8px;
   border: 1px solid #cfe3d7;
@@ -2286,6 +2513,13 @@ onMounted(async () => {
   font-size: 11px;
   line-height: 16px;
   white-space: nowrap;
+}
+.active-filter-remove {
+  width: 18px;
+  min-width: 18px;
+  height: 18px;
+  margin-right: -5px;
+  color: #397756;
 }
 .workspace-actions {
   display: flex;
@@ -2433,6 +2667,9 @@ onMounted(async () => {
   width: 65vw;
   max-width: 65vw;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  max-height: 92vh;
   border-radius: 14px;
   box-shadow: 0 20px 56px rgba(15, 23, 42, 0.18);
 }
@@ -2454,6 +2691,8 @@ onMounted(async () => {
   background: #e4f1ff;
 }
 .add-content {
+  overflow-y: auto;
+  min-height: 0;
   display: grid;
   grid-template-columns: minmax(250px, 31%) minmax(0, 1fr);
   grid-template-areas:
@@ -2462,6 +2701,22 @@ onMounted(async () => {
   gap: 12px;
   align-items: start;
   background: #f7f9fb;
+}
+.add-dialog-header,
+.add-dialog > .q-card-actions {
+  flex-shrink: 0;
+}
+.casual-export-trigger {
+  flex-shrink: 0;
+  margin: 0 12px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid #cfe3d8;
+  border-radius: 9px;
+  background: #edf6f1;
+  color: #17623f;
+  font-size: 13px;
+  font-weight: 600;
 }
 .add-office-card,
 .add-employee-list-card,
@@ -2646,6 +2901,11 @@ onMounted(async () => {
   gap: 8px;
   margin-top: 7px;
 }
+.separation-label {
+  color: #243a4e;
+  font-size: 13px;
+  font-weight: 500;
+}
 .new-employees-table {
   overflow: hidden;
   min-height: 265px;
@@ -2716,6 +2976,36 @@ onMounted(async () => {
   padding: 14px;
   background: #fbfcfd;
 }
+
+.filters-grid {
+  grid-template-columns: minmax(150px, 0.85fr) minmax(190px, 1.15fr) repeat(3, minmax(145px, 1fr));
+  gap: 5px;
+}
+
+.filters-grid :deep(.q-field--outlined .q-field__control) {
+  min-height: 42px;
+  border-radius: 7px;
+  background: #fff;
+}
+
+.filters-grid :deep(.q-field--outlined .q-field__control:before) {
+  border-color: #dce6df;
+}
+
+.filters-grid :deep(.q-field--outlined:hover .q-field__control:before) {
+  border-color: #a9c5b3;
+}
+
+.filters-grid :deep(.q-field__label) {
+  color: #78877e;
+  font-size: 12px;
+}
+
+.filters-grid :deep(.q-field__native),
+.filters-grid :deep(.q-field__input) {
+  color: #2d4336;
+  font-size: 12px;
+}
 @media (max-width: 850px) {
   .filters-grid {
     grid-template-columns: 1fr 1fr;
@@ -2771,6 +3061,10 @@ onMounted(async () => {
   .add-dialog {
     width: 92vw;
     max-width: 92vw;
+  }
+  .casual-export-trigger {
+    margin: 0 6px;
+    padding: 0 8px;
   }
   .edit-card {
     width: 92vw !important;
