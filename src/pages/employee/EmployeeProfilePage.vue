@@ -129,36 +129,46 @@
         <!-- Actions Slot -->
         <template #body-cell-actions="props">
           <q-td :props="props" class="text-center">
-            <div class="row items-center no-wrap q-gutter-xs justify-center">
+            <div class="employee-actions row items-center no-wrap justify-center">
               <q-btn
-                flat
-                round
+                unelevated
                 dense
-                color="primary"
+                class="employee-action-btn action-profile"
                 icon="badge"
+                aria-label="View employee profile"
                 @click="openProfileModal(props.row.id)"
               >
                 <q-tooltip class="text-white">View Employee Profile</q-tooltip>
               </q-btn>
               <q-btn
-                flat
-                round
+                unelevated
                 dense
-                color="primary"
-                icon="contact_page"
+                class="employee-action-btn action-pds"
+                icon="description"
+                aria-label="Open personal data sheet"
                 @click="openPds(props.row)"
               >
                 <q-tooltip class="text-white">Open Personal Data Sheet</q-tooltip>
               </q-btn>
               <q-btn
-                flat
-                round
+                unelevated
                 dense
-                color="primary"
-                icon="folder_special"
+                class="employee-action-btn action-service-records"
+                icon="work_history"
+                aria-label="Open service records"
                 @click="openServiceRecords(props.row)"
               >
                 <q-tooltip class="text-white">Open Service Records</q-tooltip>
+              </q-btn>
+              <q-btn
+                unelevated
+                dense
+                class="employee-action-btn action-documents"
+                icon="folder_open"
+                aria-label="View and upload employee documents"
+                @click="openDocuments(props.row)"
+              >
+                <q-tooltip class="text-white">View and upload employee documents</q-tooltip>
               </q-btn>
             </div>
           </q-td>
@@ -204,6 +214,11 @@
 
     <!-- Employee Profile Modal -->
     <EmployeeProfileModal v-model="profileModalOpen" :profile-id="selectedProfileId" />
+    <EmployeeDocumentsDialog
+      v-model="documentsDialogOpen"
+      :profile-id="selectedDocumentProfile?.id"
+      :employee-name="selectedDocumentProfile?.name"
+    />
   </div>
 </template>
 
@@ -212,6 +227,7 @@ import { ref, watch, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import employeeProfileService from '@/services/employeeProfileService'
 import EmployeeProfileModal from '@/components/employee/EmployeeProfileModal.vue'
+import EmployeeDocumentsDialog from '@/components/employee/EmployeeDocumentsDialog.vue'
 import { EMPLOYMENT_PROFILE_COLUMNS } from '@/constants/columns/empProfileColumns'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
@@ -285,10 +301,22 @@ watch(officeFilter, () => {
 
 const profileModalOpen = ref(false)
 const selectedProfileId = ref(null)
+const documentsDialogOpen = ref(false)
+const selectedDocumentProfile = ref(null)
 
 function openProfileModal(profileId) {
   selectedProfileId.value = profileId
   profileModalOpen.value = true
+}
+
+function openDocuments(row) {
+  selectedDocumentProfile.value = {
+    id: row.id,
+    name:
+      EMPLOYMENT_PROFILE_COLUMNS.find((column) => column.name === 'name')?.field(row) ||
+      row.control_no,
+  }
+  documentsDialogOpen.value = true
 }
 
 function getPdsId(row) {
@@ -348,6 +376,36 @@ onMounted(async () => {
 
 :deep(.pds-table tbody td) {
   border-bottom: 1px solid rgba(0, 0, 0, 0.04);
+}
+
+.employee-actions {
+  gap: 6px;
+}
+
+.employee-action-btn {
+  width: 34px;
+  min-height: 34px;
+  color: #087443;
+  background: #ffffff;
+  border: 1px solid #dde5e0;
+  border-radius: 7px;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease,
+    color 0.18s ease;
+}
+
+.employee-action-btn:hover,
+.employee-action-btn:focus-visible {
+  background: #e8f4ed;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 5px rgba(8, 116, 67, 0.12);
+}
+
+.employee-action-btn:focus-visible {
+  outline: 2px solid #087443;
+  outline-offset: 1px;
 }
 
 :deep(.pds-pagination .q-btn) {
