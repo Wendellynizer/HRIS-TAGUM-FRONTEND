@@ -392,13 +392,50 @@ function formatAnnouncementDate(date) {
   }).format(new Date(year, month - 1, day))
 }
 
+function normalizeAnnouncementDate(value) {
+  if (!value) return null
+
+  const text = String(value).trim()
+  const isoDate = text.match(/^(\d{4})-(\d{2})-(\d{2})(?:$|T| )/)
+  const namedDate = text.match(/^([A-Za-z]+) (\d{1,2}), (\d{4})$/)
+  const months = [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ]
+  if (!isoDate && !namedDate) return null
+
+  const year = Number(isoDate ? isoDate[1] : namedDate[3])
+  const month = isoDate ? Number(isoDate[2]) : months.indexOf(namedDate[1]) + 1
+  const day = Number(isoDate ? isoDate[3] : namedDate[2])
+  const date = new Date(year, month - 1, day)
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null
+  }
+
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 function normalizeAnnouncement(item) {
   const attachment = item.img || item.attachment || item.document || ''
+  const announcement = item.Announcement ?? item.announcement ?? ''
+  const separatorIndex = announcement.indexOf(' - ')
+  const savedDate =
+    separatorIndex >= 0 ? normalizeAnnouncementDate(announcement.slice(0, separatorIndex)) : null
 
   return {
     id: item.ID ?? item.id,
-    announcement: item.Announcement ?? item.announcement ?? '',
-    date: item.announcement_date ?? item.date ?? null,
+    announcement: savedDate ? announcement.slice(separatorIndex + 3) : announcement,
+    date: normalizeAnnouncementDate(item.announcement_date ?? item.date) ?? savedDate,
     attachment,
     attachmentUrl: buildAttachmentUrl(attachment),
   }
@@ -447,8 +484,8 @@ async function submitAnnouncement() {
   }
 
   const payload = new FormData()
-  payload.append('Announcement', form.announcement.trim())
-  payload.append('announcement_date', form.date)
+  payload.append('announcement', form.announcement.trim())
+  payload.append('date', form.date)
   if (form.attachment) payload.append('img', form.attachment)
 
   submitting.value = true
@@ -465,7 +502,7 @@ async function submitAnnouncement() {
   } catch (error) {
     const errors = error.response?.data?.errors || {}
     formErrors.announcement = errors.Announcement?.[0] || errors.announcement?.[0] || ''
-    formErrors.date = errors.announcement_date?.[0] || ''
+    formErrors.date = errors.date?.[0] || errors.announcement_date?.[0] || ''
     formErrors.attachment = errors.img?.[0] || ''
     if (!formErrors.announcement && !formErrors.date && !formErrors.attachment) {
       notify('negative', error.response?.data?.message || 'Failed to save announcement.', 'error')
