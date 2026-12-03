@@ -8,6 +8,18 @@ export default {
   get(id) {
     return api.get(`${BASEURL.EMPLOYEE_PROFILE}/${id}`)
   },
+  listDocuments(id) {
+    return api.get(`${BASEURL.EMPLOYEE_PROFILE}/${id}/documents`)
+  },
+  uploadDocuments(id, payload) {
+    return api.post(`${BASEURL.EMPLOYEE_PROFILE}/${id}/documents`, payload)
+  },
+  renameDocument(id, documentId, payload) {
+    return api.patch(`${BASEURL.EMPLOYEE_PROFILE}/${id}/documents/${documentId}`, payload)
+  },
+  deleteDocument(id, documentId) {
+    return api.delete(`${BASEURL.EMPLOYEE_PROFILE}/${id}/documents/${documentId}`)
+  },
   update(id, payload) {
     return api.post(`${BASEURL.EMPLOYEE_PROFILE}/${id}`, payload)
   },
