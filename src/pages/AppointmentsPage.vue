@@ -469,6 +469,7 @@
                   <span class="employee-name"
                     >{{ employee.name }}<q-tooltip>{{ employee.name }}</q-tooltip></span
                   >
+                  <EmployeeAgeFlag :employee="employee" />
                 </td>
                 <td class="text-grey-3">
                   <q-btn
@@ -592,7 +593,7 @@
                 outlined
                 dense
                 label="SG"
-                @update:model-value="syncSelectedEmployeeDetails"
+                @update:model-value="updateSalaryFromSchedule"
               />
               <q-select
                 v-model="employeeDetails.step"
@@ -600,56 +601,68 @@
                 outlined
                 dense
                 label="Step"
-                @update:model-value="syncSelectedEmployeeDetails"
+                @update:model-value="updateSalaryFromSchedule"
               />
             </div>
             <div class="inline-details-grid q-mt-sm">
               <q-input
-                :model-value="formattedDailySalary"
+                v-model.number="employeeDetails.dailySalary"
                 outlined
                 dense
-                readonly
+                type="number"
+                min="0"
+                step="0.01"
                 label="Daily salary"
                 prefix="₱"
+                @update:model-value="syncSelectedEmployeeDetails"
               />
               <q-input
-                :model-value="formattedMonthlySalary"
+                v-model.number="employeeDetails.monthlySalary"
                 outlined
                 dense
-                readonly
+                type="number"
+                min="0"
+                step="0.01"
                 label="Monthly salary"
                 prefix="₱"
+                @update:model-value="syncSelectedEmployeeDetails"
               />
               <q-input
-                :model-value="formattedAnnualSalary"
+                v-model.number="employeeDetails.annualSalary"
                 outlined
                 dense
-                readonly
+                type="number"
+                min="0"
+                step="0.01"
                 label="Annual salary"
                 prefix="₱"
+                @update:model-value="syncSelectedEmployeeDetails"
               />
-              <q-input
-                :model-value="appointmentDateRangeLabel"
-                outlined
-                dense
-                readonly
-                clearable
-                label="Appointment period"
-                class="appointment-date-range"
-                @clear="clearAppointmentDateRange"
-              >
-                <template #append>
-                  <q-icon name="event" class="cursor-pointer">
-                    <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                      <q-date v-model="appointmentDateRange" range mask="YYYY-MM-DD">
-                        <div class="row items-center justify-end">
-                          <q-btn v-close-popup flat color="primary" label="Done" />
-                        </div>
-                      </q-date>
-                    </q-popup-proxy>
-                  </q-icon>
-                </template>
-              </q-input>
+              <div class="appointment-date-range appointment-period-inputs">
+                <q-input
+                  v-model="employeeDetails.appointmentFrom"
+                  outlined
+                  dense
+                  type="date"
+                  label="Appointment from"
+                  @update:model-value="updateAppointmentEndDate"
+                />
+                <q-input
+                  v-model="employeeDetails.appointmentTo"
+                  outlined
+                  dense
+                  type="date"
+                  label="To"
+                  :disable="!getAppointmentEndDate(employeeDetails.appointmentFrom)"
+                  :min="employeeDetails.appointmentFrom || undefined"
+                  :max="
+                    employeeDetails.appointmentFrom
+                      ? `${employeeDetails.appointmentFrom.slice(0, 4)}-12-31`
+                      : undefined
+                  "
+                  @update:model-value="syncSelectedEmployeeDetails"
+                />
+              </div>
               <div class="separation-fields">
                 <div class="separation-label">Separated from previous appointment</div>
                 <div class="separation-inputs">
@@ -823,7 +836,10 @@
                 />
               </td>
               <td class="text-grey-7">{{ employee.pmis }}</td>
-              <td class="text-weight-medium">{{ employee.name }}</td>
+              <td class="text-weight-medium">
+                {{ employee.name }}
+                <EmployeeAgeFlag :employee="employee" class="q-ml-sm" />
+              </td>
               <!-- <td>{{ employee.designation }}</td> -->
             </tr>
             <tr v-if="!loadingAvailableEmployees && !filteredAvailableEmployees.length">
@@ -880,6 +896,7 @@
             outlined
             dense
             label="Salary grade"
+            @update:model-value="updateSalaryFromSchedule"
           />
           <q-select
             v-model="employeeDetails.step"
@@ -887,53 +904,66 @@
             outlined
             dense
             label="Step increment"
+            @update:model-value="updateSalaryFromSchedule"
           />
           <q-input
-            :model-value="formattedDailySalary"
+            v-model.number="employeeDetails.dailySalary"
             outlined
             dense
-            readonly
+            type="number"
+            min="0"
+            step="0.01"
             label="Daily salary"
             prefix="₱"
+            @update:model-value="syncSelectedEmployeeDetails"
           />
           <q-input
-            :model-value="formattedMonthlySalary"
+            v-model.number="employeeDetails.monthlySalary"
             outlined
             dense
-            readonly
+            type="number"
+            min="0"
+            step="0.01"
             label="Monthly salary"
             prefix="₱"
+            @update:model-value="syncSelectedEmployeeDetails"
           />
           <q-input
-            :model-value="formattedAnnualSalary"
+            v-model.number="employeeDetails.annualSalary"
             outlined
             dense
-            readonly
+            type="number"
+            min="0"
+            step="0.01"
             label="Annual salary"
             prefix="₱"
+            @update:model-value="syncSelectedEmployeeDetails"
           />
-          <q-input
-            :model-value="appointmentDateRangeLabel"
-            outlined
-            dense
-            readonly
-            clearable
-            label="Appointment period"
-            class="details-wide"
-            @clear="clearAppointmentDateRange"
-          >
-            <template #append>
-              <q-icon name="event" class="cursor-pointer">
-                <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                  <q-date v-model="appointmentDateRange" range mask="YYYY-MM-DD">
-                    <div class="row items-center justify-end">
-                      <q-btn v-close-popup flat color="primary" label="Done" />
-                    </div>
-                  </q-date>
-                </q-popup-proxy>
-              </q-icon>
-            </template>
-          </q-input>
+          <div class="details-wide appointment-period-inputs">
+            <q-input
+              v-model="employeeDetails.appointmentFrom"
+              outlined
+              dense
+              type="date"
+              label="Appointment from"
+              @update:model-value="updateAppointmentEndDate"
+            />
+            <q-input
+              v-model="employeeDetails.appointmentTo"
+              outlined
+              dense
+              type="date"
+              label="To"
+              :disable="!getAppointmentEndDate(employeeDetails.appointmentFrom)"
+              :min="employeeDetails.appointmentFrom || undefined"
+              :max="
+                employeeDetails.appointmentFrom
+                  ? `${employeeDetails.appointmentFrom.slice(0, 4)}-12-31`
+                  : undefined
+              "
+              @update:model-value="syncSelectedEmployeeDetails"
+            />
+          </div>
         </div>
       </q-card-section>
       <q-card-actions align="right" class="q-px-md q-pb-md">
@@ -964,10 +994,13 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import AppointmentExportPreview from '@/components/appointments/AppointmentExportPreview.vue'
+import EmployeeAgeFlag from '@/components/appointments/EmployeeAgeFlag.vue'
+import { getEmployeeAgeData } from '@/utils/employeeAge'
 import draftService from '@/services/draftService'
 import appointmentService from '@/services/appointmentService'
 import libraryService from '@/services/libraryService'
 import lookupService from '@/services/lookupService'
+import { getAppointmentEndDate } from '@/utils/appointmentDates'
 
 const props = defineProps({
   mode: { type: String, default: 'appointment' },
@@ -1053,30 +1086,11 @@ const employeeDetails = ref({
   dailySalary: '',
   monthlySalary: '',
   annualSalary: '',
-  appointmentFrom: today,
+  appointmentFrom: '',
   appointmentTo: '',
   separatedFromPrevious: false,
   separationDate: '',
   separationCause: '',
-})
-const appointmentDateRange = computed({
-  get: () => {
-    const { appointmentFrom, appointmentTo } = employeeDetails.value
-    if (!appointmentFrom) return null
-    return { from: appointmentFrom, to: appointmentTo || appointmentFrom }
-  },
-  set: (range) => {
-    employeeDetails.value.appointmentFrom = range?.from || ''
-    employeeDetails.value.appointmentTo = range?.to || ''
-    syncSelectedEmployeeDetails()
-  },
-})
-const appointmentDateRangeLabel = computed(() => {
-  const { appointmentFrom, appointmentTo } = employeeDetails.value
-  if (!appointmentFrom) return ''
-  return appointmentTo
-    ? `${appointmentFrom} — ${appointmentTo}`
-    : `${appointmentFrom} — Select end date`
 })
 const plantColumns = [
   { name: 'plant_code', label: ' ', field: 'plant_code', align: 'left' },
@@ -1289,9 +1303,6 @@ const selectedSalaryRate = computed(() => {
 const calculatedDailySalary = computed(() => selectedSalaryRate.value / 22)
 const calculatedMonthlySalary = computed(() => selectedSalaryRate.value)
 const calculatedAnnualSalary = computed(() => selectedSalaryRate.value * 12)
-const formattedDailySalary = computed(() => formatSalary(calculatedDailySalary.value))
-const formattedMonthlySalary = computed(() => formatSalary(calculatedMonthlySalary.value))
-const formattedAnnualSalary = computed(() => formatSalary(calculatedAnnualSalary.value))
 const filteredAvailableEmployees = computed(() => {
   const search = employeeSearch.value.trim().toLowerCase()
   const addedIds = new Set(newEmployees.value.map((employee) => employee.id))
@@ -1321,12 +1332,6 @@ function employeeName(row) {
   return [row.surname, [row.firstname, row.middlename].filter(Boolean).join(' ')]
     .filter(Boolean)
     .join(', ')
-}
-function formatSalary(value) {
-  return Number(value || 0).toLocaleString('en-PH', {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
 }
 function filterOffices(value, update) {
   update(() => {
@@ -1760,6 +1765,7 @@ async function fetchAvailableEmployees(search = employeeSearch.value) {
     availableEmployees.value = rows
       .filter((employee) => employee.control_no)
       .map((employee) => ({
+        ...getEmployeeAgeData(employee),
         id: String(employee.control_no),
         pmis: String(employee.control_no),
         name: employeeLookupName(employee),
@@ -1795,6 +1801,7 @@ function makeAppointmentDraftPayload() {
     date_issued: newAppointment.value.dateIssued,
     selected_employee_id: selectedNewEmployee.value?.pmis || selectedNewEmployee.value?.id || null,
     appointments: newEmployees.value.map((employee) => ({
+      ...getEmployeeAgeData(employee),
       control_no: String(employee.pmis || employee.id),
       fullname: employee.name,
       designation: employee.designation,
@@ -1836,6 +1843,7 @@ function normaliseAppointmentDraft(draft) {
     officeAssignment: payload.office_assignment || '',
   }
   const employees = (payload.appointments || []).map((employee) => ({
+    ...getEmployeeAgeData(employee),
     id: employee.control_no,
     pmis: employee.control_no || '—',
     name: employee.fullname || '—',
@@ -1960,7 +1968,7 @@ function handleAddDialogHidden() {
     dailySalary: '',
     monthlySalary: '',
     annualSalary: '',
-    appointmentFrom: today,
+    appointmentFrom: '',
     appointmentTo: '',
     separatedFromPrevious: false,
     separationDate: '',
@@ -2013,7 +2021,7 @@ function removeEmployee(employee) {
     dailySalary: '',
     monthlySalary: '',
     annualSalary: '',
-    appointmentFrom: today,
+    appointmentFrom: '',
     appointmentTo: '',
     separatedFromPrevious: false,
     separationDate: '',
@@ -2026,38 +2034,52 @@ function selectNewEmployee(employee) {
     designation: employee.designation || '',
     salaryGrade: employee.salaryGrade || null,
     step: employee.step || null,
-    dailySalary: employee.dailySalary || '',
-    monthlySalary: employee.monthlySalary || '',
-    annualSalary: employee.annualSalary || '',
-    appointmentFrom: employee.appointmentFrom || today,
-    appointmentTo: employee.appointmentTo || '',
+    dailySalary: employee.dailySalary ?? '',
+    monthlySalary: employee.monthlySalary ?? '',
+    annualSalary: employee.annualSalary ?? '',
+    appointmentFrom: employee.appointmentFrom || '',
+    appointmentTo: employee.appointmentTo || getAppointmentEndDate(employee.appointmentFrom),
     separatedFromPrevious: employee.separatedFromPrevious || false,
     separationDate: employee.separationDate || '',
     separationCause: employee.separationCause || '',
   }
+  // Fill missing amounts without replacing saved manual salaries.
+  if (employeeDetails.value.dailySalary === '') {
+    employeeDetails.value.dailySalary = Number(calculatedDailySalary.value.toFixed(2))
+  }
+  if (employeeDetails.value.monthlySalary === '') {
+    employeeDetails.value.monthlySalary = Number(calculatedMonthlySalary.value.toFixed(2))
+  }
+  if (employeeDetails.value.annualSalary === '') {
+    employeeDetails.value.annualSalary = Number(calculatedAnnualSalary.value.toFixed(2))
+  }
+}
+function updateSalaryFromSchedule() {
+  if (!employeeStepOptions.value.includes(employeeDetails.value.step)) {
+    employeeDetails.value.step = null
+  }
+  employeeDetails.value.dailySalary = Number(calculatedDailySalary.value.toFixed(2))
+  employeeDetails.value.monthlySalary = Number(calculatedMonthlySalary.value.toFixed(2))
+  employeeDetails.value.annualSalary = Number(calculatedAnnualSalary.value.toFixed(2))
+  syncSelectedEmployeeDetails()
 }
 function syncSelectedEmployeeDetails() {
   const employee = selectedNewEmployee.value
   if (!employee) return
   Object.assign(employee, employeeDetails.value, {
-    dailySalary: calculatedDailySalary.value,
-    monthlySalary: calculatedMonthlySalary.value,
-    annualSalary: calculatedAnnualSalary.value,
     detailsComplete: Boolean(
       employeeDetails.value.designation && employeeDetails.value.salaryGrade,
     ),
   })
 }
-function clearAppointmentDateRange() {
-  appointmentDateRange.value = null
+function updateAppointmentEndDate(from) {
+  employeeDetails.value.appointmentTo = getAppointmentEndDate(from)
+  syncSelectedEmployeeDetails()
 }
 function saveEmployeeDetails() {
   const employee = selectedNewEmployee.value
   if (!employee) return
   Object.assign(employee, employeeDetails.value, {
-    dailySalary: calculatedDailySalary.value,
-    monthlySalary: calculatedMonthlySalary.value,
-    annualSalary: calculatedAnnualSalary.value,
     detailsComplete: Boolean(
       employeeDetails.value.designation && employeeDetails.value.salaryGrade,
     ),
@@ -2302,6 +2324,7 @@ watch(
       employeeDetails.value.salaryGrade = null
     }
     employeeDetails.value.step = null
+    updateSalaryFromSchedule()
   },
 )
 watch(
@@ -2878,6 +2901,11 @@ onMounted(async () => {
 .inline-details-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+}
+.appointment-period-inputs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 9px;
 }
 .appointment-date-range {
