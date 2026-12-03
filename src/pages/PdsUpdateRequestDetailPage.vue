@@ -46,6 +46,7 @@
                     v-if="employeeInfo?.profile_picture"
                     :src="employeeInfo.profile_picture"
                     alt="profile"
+                    @error="employeeInfo.profile_picture = ''"
                   />
                   <span v-else class="text-weight-bold text-h6">
                     {{ getInitials(employeeInfo?.fullname || employeeInfo?.name || '') }}
@@ -595,13 +596,32 @@ async function fetchData() {
   errorMessage.value = ''
   try {
     const [profileRes, requestsRes] = await Promise.all([
-      employeeProfileService.get(employee.value).catch(() => null),
+      employeeProfileService
+        .list({ control_no: employee.value, page: 1, perPage: 100 })
+        .catch(() => null),
       pdsService.listUpdateRequests(employee.value),
     ])
-    const profile = profileRes?.data?.data || profileRes?.data || profileRes || {}
+    const profiles = profileRes?.data?.data || profileRes?.data || []
+    // control_no is a prefix filter, so only use the exact employee's profile.
+    const profile = Array.isArray(profiles)
+      ? profiles.find((row) => row.control_no === employee.value)
+      : null
     const grouped = requestsRes.data || {}
 
     employeeInfo.value = profile
+      ? {
+          control_no: profile.control_no,
+          fullname: [
+            profile.surname,
+            [profile.firstname, profile.middlename].filter(Boolean).join(' '),
+          ]
+            .filter(Boolean)
+            .join(', '),
+          profile_picture: profile.profile_picture,
+          position: profile.services?.designation,
+          office: profile.services?.office,
+        }
+      : null
 
     const serverRows = flattenUpdateFields(grouped).map((row, index) => buildRow(row, index))
 

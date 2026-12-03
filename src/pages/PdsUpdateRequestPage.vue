@@ -56,7 +56,6 @@
           v-model:pagination="pagination"
           :rows-per-page-options="[5, 10, 20, 50]"
           no-data-label="No employees found."
-          @row-click="openRequests"
         >
           <template #body-cell-control_no="props">
             <q-td :props="props">
@@ -64,7 +63,7 @@
             </q-td>
           </template>
 
-          <template #body-cell-name="props">
+          <template #body-cell-name="props">  
             <q-td :props="props">
               <div class="row items-center no-wrap q-col-gutter-sm">
                 <div class="col-auto">
@@ -73,6 +72,7 @@
                       v-if="props.row.profile_picture"
                       :src="props.row.profile_picture"
                       alt="profile"
+                      @error="props.row.profile_picture = ''"
                     />
                     <span v-else class="text-weight-bold text-body2">
                       {{ getInitials(props.value) }}
@@ -161,7 +161,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import pdsService from '@/services/pdsService'
 import employeeProfileService from '@/services/employeeProfileService'
@@ -179,7 +179,9 @@ const historyError = ref('')
 const historyRows = ref([])
 
 const filteredEmployees = computed(() => {
-  const query = search.value.trim().toLowerCase()
+  const query = String(search.value || '')
+    .trim()
+    .toLowerCase()
   if (!query) return employees.value
   return employees.value.filter((row) =>
     [row.control_no, row.name, row.designation, row.office].some((value) =>
@@ -234,45 +236,30 @@ const historyColumns = [
   { name: 'remarks', label: 'Remarks', field: 'remarks', align: 'left' },
 ]
 
-function formatEmployeeName(row) {
-  const firstMiddle = [row.firstname, row.middlename].filter(Boolean).join(' ')
-  return [row.surname, firstMiddle].filter(Boolean).join(', ')
-}
-
 async function fetchEmployees() {
   const generation = ++fetchGeneration
   loading.value = true
   errorMessage.value = ''
   try {
-    const params = { perPage: 10000, per_page: 10000 }
-
-    const [allRows, pendingRows] = await Promise.all([
-      fetchAllEmployeeRows(params),
-      pdsService
-        .listEmployeesWithPendingUpdates()
-        .then((response) => (Array.isArray(response.data) ? response.data : []))
-        .catch(() => []),
-    ])
+    const response = await pdsService.listEmployeesWithPendingUpdates()
+    const pendingRows = Array.isArray(response.data) ? response.data : []
 
     if (generation !== fetchGeneration) return
 
-    const pendingSet = new Set(pendingRows.map((row) => row.control_no))
-
-    const rows = allRows
-      .map((row, index) => ({
-        rowKey: `${row.control_no}-${index}`,
+    employees.value = pendingRows
+      .map((row) => ({
+        rowKey: row.control_no,
         control_no: row.control_no,
-        name: formatEmployeeName(row),
-        office: row.services?.office || '—',
-        designation: row.services?.designation || '—',
+        name: row.fullname || row.control_no,
+        office: row.office || '—',
+        designation: row.designation || '—',
         profile_picture: row.profile_picture || '',
-        hasPending: pendingSet.has(row.control_no),
       }))
-      .filter((row) => row.hasPending)
+      .sort((a, b) => a.name.localeCompare(b.name))
 
-    if (generation !== fetchGeneration) return
-
-    employees.value = rows
+    // Pending requests can be reviewed while their office and photo details load.
+    loading.value = false
+    await loadPendingEmployeeDetails(employees.value, generation)
   } catch (error) {
     if (generation !== fetchGeneration) return
     errorMessage.value = error.response?.data?.message || 'Failed to load employees.'
@@ -281,34 +268,42 @@ async function fetchEmployees() {
   }
 }
 
-async function fetchAllEmployeeRows(params) {
-  const firstResponse = await employeeProfileService.list(params)
-  const firstBody = firstResponse.data || {}
-  const rows = [...extractRows(firstBody)]
-  const lastPage = getLastPage(firstBody)
+async function loadPendingEmployeeDetails(rows, generation) {
+  let nextIndex = 0
 
-  if (lastPage <= 1) return rows
+  async function loadNext() {
+    while (generation === fetchGeneration && nextIndex < rows.length) {
+      const row = rows[nextIndex++]
+      try {
+        const response = await employeeProfileService.list({
+          control_no: row.control_no,
+          page: 1,
+          perPage: 100,
+        })
+        if (generation !== fetchGeneration) return
 
-  const responses = await Promise.all(
-    Array.from({ length: lastPage - 1 }, (_, index) =>
-      employeeProfileService.list({ ...params, page: index + 2 }),
-    ),
-  )
+        // The backend control_no filter matches prefixes; select the exact employee.
+        const profile = extractRows(response.data || {}).find(
+          (profile) => profile.control_no === row.control_no,
+        )
+        if (profile) {
+          row.office = profile.services?.office || row.office
+          row.profile_picture = profile.profile_picture || row.profile_picture
+        }
+      } catch {
+        if (generation !== fetchGeneration) return
+        errorMessage.value =
+          'Some employee details could not be loaded. Pending requests are still available.'
+      }
+    }
+  }
 
-  responses.forEach((response) => {
-    rows.push(...extractRows(response.data || {}))
-  })
-
-  return rows
+  await Promise.all(Array.from({ length: Math.min(4, rows.length) }, () => loadNext()))
 }
 
 function extractRows(body) {
   if (Array.isArray(body)) return body
   return Array.isArray(body.data) ? body.data : []
-}
-
-function getLastPage(body) {
-  return Number(body.meta?.last_page ?? body.last_page ?? 1) || 1
 }
 
 function openRequests(row) {
@@ -346,6 +341,9 @@ function formatDate(value) {
 }
 
 onMounted(fetchEmployees)
+onBeforeUnmount(() => {
+  fetchGeneration++
+})
 </script>
 
 <style scoped>
