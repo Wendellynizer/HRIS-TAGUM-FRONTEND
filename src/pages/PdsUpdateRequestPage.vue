@@ -8,13 +8,7 @@
         </div>
       </div>
       <div class="col-12 col-md-auto">
-        <q-btn
-          outline
-          color="primary"
-          icon="history"
-          label="Accepted/Rejected History"
-          @click="openHistory"
-        />
+        <q-btn outline color="primary" icon="history" label="History" @click="openHistory" />
       </div>
       <!-- <div class="col-12 col-md-auto">
         <q-input
