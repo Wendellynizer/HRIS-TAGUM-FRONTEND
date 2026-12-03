@@ -143,13 +143,6 @@ const columns = [
     sortable: false,
   },
   {
-    name: 'log_name',
-    label: 'Module',
-    field: 'log_name',
-    align: 'left',
-    sortable: false,
-  },
-  {
     name: 'event',
     label: 'Event',
     field: 'event',
