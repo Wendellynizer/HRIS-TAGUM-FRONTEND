@@ -2,13 +2,13 @@
   <div class="q-pa-md">
     <div class="row justify-between items-start">
       <PageTitle
-        title="Notices of Salary Increment"
+        title="Notices of Step Increment"
         subtitle="Prepare NOSI notices for regular employees"
       />
       <div class="row q-gutter-sm items-center">
         <q-input v-model="period" outlined dense type="month" label="With increment for month" />
         <q-input v-model="asOfDate" outlined dense type="date" label="Date as of" />
-        <q-toggle v-model="autoUpdate" dense label="Auto update" @update:model-value="prepareAll" />
+        <!-- <q-toggle v-model="autoUpdate" dense label="Auto update" @update:model-value="prepareAll" /> -->
         <q-btn
           color="primary"
           icon="update"
@@ -189,12 +189,12 @@
 import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import PageTitle from '@/components/common/PageTitle.vue'
-import pdsService from '@/services/pdsService'
+import noticeService from '@/services/noticeService'
 const $q = useQuasar()
 const today = new Date().toISOString().slice(0, 10)
 const period = ref(today.slice(0, 7))
 const asOfDate = ref(today)
-const autoUpdate = ref(false)
+// const autoUpdate = ref(false)
 const search = ref('')
 const office = ref(null)
 const allOffices = ref([])
@@ -232,38 +232,36 @@ function blank() {
   }
 }
 function normalize(row) {
-  const s = row.services || {}
   return {
     ...row,
+    id: row.control_no,
     name: [[row.surname], [row.firstname, row.middlename].filter(Boolean).join(' ')]
       .flat()
       .filter(Boolean)
       .join(', '),
-    designation: s.designation || '—',
-    office: s.office || '—',
-    status: s.status || '',
+    designation: row.designation || '—',
+    office: row.office || '—',
+    status: row.status || 'REGULAR',
   }
 }
 async function load() {
   loading.value = true
   try {
-    const { data } = await pdsService.list({
-      per_page: 100,
-      search: search.value || undefined,
-      office: office.value || undefined,
-      increment_month: month.value,
-      increment_year: year.value,
+    const { data } = await noticeService.listNosi({
+      filter_date: `${month.value}-${year.value}`,
     })
-    rows.value = (data.data || [])
-      .map(normalize)
-      .filter((row) => String(row.status).toLowerCase().includes('regular'))
-    if (!rows.value.length) rows.value = demoRows()
+    rows.value = (Array.isArray(data) ? data : data.data || []).map(normalize).filter((row) => {
+      const matchesSearch =
+        !search.value || row.name.toLowerCase().includes(search.value.toLowerCase())
+      const matchesOffice = !office.value || row.office === office.value
+      return matchesSearch && matchesOffice
+    })
     allOffices.value = [...new Set(rows.value.map((row) => row.office).filter(Boolean))].sort()
     officeOptions.value = allOffices.value
   } catch (e) {
     console.error(e)
-    rows.value = demoRows()
-    $q.notify({ type: 'warning', message: 'Showing sample NOSI employees for testing.' })
+    rows.value = []
+    $q.notify({ type: 'negative', message: 'Unable to load NOSI employees. Please try again.' })
   } finally {
     loading.value = false
   }
@@ -275,31 +273,77 @@ function filterOffices(value, update) {
     )
   })
 }
-function open(row) {
+async function open(row) {
   active.value = row
-  const s = row.services || {}
-  form.value = drafts.value.get(row.id) || {
-    ...blank(),
-    pmisNo: row.control_no || row.pmid || '',
-    name: row.name,
-    heading: row.heading,
-    position: row.designation,
-    grade: s.plantilla || s.salary_grade || '',
-    fromStep: s.step || '',
-    previousSalary: s.salary || s.monthly_salary || '',
-    previousDate: s.last_increment_date || '',
-    effectivityDate: asOfDate.value,
+  const draft = drafts.value.get(row.id)
+  if (draft) {
+    form.value = { ...draft }
+    dialog.value = true
+    return
   }
-  dialog.value = true
+
+  loading.value = true
+  try {
+    const { data } = await noticeService.getNosiDetails(row.control_no)
+    form.value = {
+      ...blank(),
+      pmisNo: data.control_no || row.control_no,
+      name: data.fullname || row.name,
+      heading: data.heading || '',
+      position: data.position || row.designation,
+      grade: data.salary_grade || row.salary_grade || '',
+      fromStep: data.step || row.step || '',
+      toStep: data.next_step || '',
+      previousSalary: row.current_monthly_salary || '',
+      adjustedSalary: data.next_step_salary ?? '',
+      previousDate: row.from_date || '',
+      effectivityDate: asOfDate.value,
+    }
+    dialog.value = true
+  } catch (error) {
+    console.error('Unable to load NOSI employee details:', error)
+    $q.notify({ type: 'negative', message: 'Unable to load employee notice details.' })
+  } finally {
+    loading.value = false
+  }
 }
-function save() {
-  const next = new Map(drafts.value)
-  next.set(active.value.id, { ...form.value })
-  drafts.value = next
-  if (!selected.value.some((row) => row.id === active.value.id))
-    selected.value = [...selected.value, active.value]
-  dialog.value = false
-  $q.notify({ type: 'positive', message: 'NOSI details saved.' })
+async function save() {
+  const controlNo = active.value?.control_no
+  const newStep = Number(form.value.toStep)
+  if (!controlNo || !Number.isInteger(newStep) || newStep < 1 || newStep > 8) {
+    $q.notify({ type: 'warning', message: 'Enter a valid new salary step (1–8).' })
+    return
+  }
+  if (!form.value.previousDate || !form.value.effectivityDate) {
+    $q.notify({ type: 'warning', message: 'Previous and effectivity dates are required.' })
+    return
+  }
+
+  loading.value = true
+  try {
+    await noticeService.increaseNosiStep(controlNo, {
+      new_step: newStep,
+      item_no: form.value.itemNo || undefined,
+      previous_date: form.value.previousDate,
+      effectivity_date: form.value.effectivityDate,
+    })
+    const next = new Map(drafts.value)
+    next.set(active.value.id, { ...form.value })
+    drafts.value = next
+    if (!selected.value.some((row) => row.id === active.value.id))
+      selected.value = [...selected.value, active.value]
+    dialog.value = false
+    $q.notify({ type: 'positive', message: 'Step increment processed successfully.' })
+    await load()
+  } catch (error) {
+    console.error('Unable to save NOSI step increment:', error)
+    $q.notify({
+      type: 'negative',
+      message: error.response?.data?.message || 'Unable to process the step increment.',
+    })
+  } finally {
+    loading.value = false
+  }
 }
 function prepareAll(enabled = true) {
   if (enabled === false) return
@@ -308,31 +352,6 @@ function prepareAll(enabled = true) {
     type: 'positive',
     message: `${rows.value.length} regular employees prepared for NOSI.`,
   })
-}
-function demoRows() {
-  return [
-    {
-      id: 'nosi-demo-1',
-      control_no: 'DEMO-001',
-      name: 'DELA CRUZ, MARIA L.',
-      heading: 'MS. DELA CRUZ',
-      firstname: 'Maria',
-      designation: 'Administrative Officer IV',
-      office: 'Human Resource Management Office',
-      status: 'REGULAR',
-      services: { salary_grade: '15', step: '2', monthly_salary: '36119' },
-    },
-    {
-      id: 'nosi-demo-2',
-      control_no: 'DEMO-002',
-      name: 'SANTOS, JUAN P.',
-      firstname: 'Juan',
-      designation: 'Supervising Administrative Officer',
-      office: 'City Mayor’s Office',
-      status: 'REGULAR',
-      services: { salary_grade: '22', step: '4', monthly_salary: '61315' },
-    },
-  ]
 }
 watch(period, load)
 load()
