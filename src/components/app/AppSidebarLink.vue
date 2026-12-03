@@ -94,7 +94,15 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 const route = useRoute()
 
-const isActive = computed(() => Boolean(props.item.to && route.path === props.item.to))
+const isActive = computed(() => {
+  if (props.item.activePaths) {
+    return props.item.activePaths.some(
+      (path) => route.path === path || route.path.startsWith(`${path}/`),
+    )
+  }
+
+  return Boolean(props.item.to && route.path === props.item.to)
+})
 
 const isChildActive = computed(() => props.item.children?.some((child) => route.path === child.to))
 

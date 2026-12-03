@@ -146,6 +146,7 @@ const allMenuItems = [
     label: 'Employee Profile',
     icon: 'group',
     to: '/employee-profiles',
+    activePaths: ['/employee-profiles', '/pds', '/service-records'],
     module: 'employeesprofile',
   },
   {
