@@ -60,6 +60,7 @@
           :key="card.key"
           :is="card.key === 'all' ? 'div' : 'button'"
           :type="card.key === 'all' ? undefined : 'button'"
+          :disabled="card.key !== 'all' && overviewLoading"
           class="overview-card"
           :class="[
             `overview-card--${card.key}`,
@@ -73,7 +74,10 @@
           <span class="overview-card-copy">
             <span class="overview-card-label">{{ card.label }}</span>
           </span>
-          <span class="overview-card-count">{{ card.count }}</span>
+          <span class="overview-card-count">
+            <q-spinner v-if="overviewLoading" size="22px" />
+            <template v-else>{{ card.count }}</template>
+          </span>
           <q-icon
             v-if="card.key !== 'all'"
             name="arrow_forward"
@@ -137,8 +141,18 @@
             dense
             type="date"
             label="New appointment from"
+            @update:model-value="document.renewalTo = getAppointmentEndDate($event)"
           />
-          <q-input v-model="document.renewalTo" outlined dense type="date" label="To" />
+          <q-input
+            v-model="document.renewalTo"
+            outlined
+            dense
+            type="date"
+            label="To"
+            :disable="!getAppointmentEndDate(document.renewalFrom)"
+            :min="document.renewalFrom || undefined"
+            :max="document.renewalFrom ? `${document.renewalFrom.slice(0, 4)}-12-31` : undefined"
+          />
         </div>
       </aside>
       <main class="renewal-main">
@@ -241,6 +255,36 @@
                   : 'Employees for renewal'
               }}
             </div>
+            <q-btn
+              v-if="!overviewListActive && plantCodeContext"
+              unelevated
+              dense
+              no-caps
+              size="sm"
+              padding="2px 8px"
+              :color="plantCodePreviewError ? 'red-1' : 'green-1'"
+              :text-color="plantCodePreviewError ? 'negative' : 'primary'"
+              :icon="plantCodePreviewError ? 'refresh' : 'tag'"
+              :label="
+                plantCodePreview
+                  ? `New: ${plantCodePreview}`
+                  : plantCodePreviewError
+                    ? 'Retry code preview'
+                    : 'Plantilla preview'
+              "
+              :loading="plantCodePreviewLoading"
+              class="q-ml-sm"
+              aria-label="Refresh new plantilla code preview"
+              aria-live="polite"
+              @click="refreshPlantCodePreview"
+            >
+              <q-tooltip>
+                {{
+                  plantCodePreviewError ||
+                  'New plantilla code for the selected employees. Finalized when you save. Click to refresh.'
+                }}
+              </q-tooltip>
+            </q-btn>
             <q-space /><q-btn
               flat
               dense
@@ -298,7 +342,10 @@
                   />
                 </td>
                 <td>{{ employee.pmis }}</td>
-                <td class="text-weight-medium">{{ employee.name }}</td>
+                <td class="text-weight-medium">
+                  <div>{{ employee.name }}</div>
+                  <EmployeeAgeFlag :employee="employee" />
+                </td>
                 <td>{{ employee.office }}</td>
                 <td>{{ employee.designation }}</td>
                 <td>{{ employee.dateFrom }}</td>
@@ -443,7 +490,10 @@
                   />
                 </td>
                 <td>{{ employee.pmis }}</td>
-                <td>{{ employee.name }}</td>
+                <td>
+                  {{ employee.name }}
+                  <EmployeeAgeFlag :employee="employee" class="q-ml-sm" />
+                </td>
                 <td>{{ employee.designation }}</td>
               </tr>
             </tbody></q-markup-table
@@ -537,9 +587,14 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import lookupService from '@/services/lookupService'
 import renewalService from '@/services/renewalService'
+import appointmentService from '@/services/appointmentService'
 import draftService from '@/services/draftService'
 import libraryService from '@/services/libraryService'
+import { getAppointmentEndDate } from '@/utils/appointmentDates'
+import { getRenewalPlantCodePrefix, getNextRenewalPlantCode } from '@/utils/renewalPlantCode'
 import AppointmentExportPreview from '@/components/appointments/AppointmentExportPreview.vue'
+import EmployeeAgeFlag from '@/components/appointments/EmployeeAgeFlag.vue'
+import { getEmployeeAgeData } from '@/utils/employeeAge'
 const $q = useQuasar()
 const today = new Date().toISOString().slice(0, 10)
 const document = ref({
@@ -551,7 +606,7 @@ const document = ref({
   dateIssued: today,
   autoUpdate: false,
   officeAssignment: '',
-  renewalFrom: today,
+  renewalFrom: '',
   renewalTo: '',
 })
 const filters = ref({ status: null, charges: null, office: null, division: null, section: null })
@@ -588,6 +643,59 @@ const statusOptions = [
   { label: 'Contractual', value: 'CONTRACTUAL' },
   { label: 'Honorarium', value: 'HONORARIUM' },
 ]
+const plantCodePreview = ref('')
+const plantCodePreviewLoading = ref(false)
+const plantCodePreviewError = ref('')
+let plantCodePreviewRequest = 0
+const plantCodeContext = computed(() => {
+  if (overviewListActive.value || restoringDraft.value || !filters.value.status) return null
+
+  const office = findSavedOption(offices.value, filters.value.office)
+  const division = findSavedOption(office?.divisions, filters.value.division)
+  const section = findSavedOption(sections.value, filters.value.section)
+  const officeCode = itemCode(office)
+  const divisionCode = itemCode(division)
+  const sectionCode = itemCode(section)
+  const prefix = getRenewalPlantCodePrefix({
+    officeCode,
+    divisionCode,
+    sectionCode,
+    dateIssued: document.value.dateIssued,
+  })
+  if (!prefix) return null
+
+  return { status: filters.value.status, officeCode, divisionCode, sectionCode, prefix }
+})
+async function refreshPlantCodePreview() {
+  const requestId = ++plantCodePreviewRequest
+  const context = plantCodeContext.value
+  plantCodePreview.value = ''
+  plantCodePreviewError.value = ''
+  plantCodePreviewLoading.value = false
+  if (!context) return
+
+  plantCodePreviewLoading.value = true
+  try {
+    const response = await appointmentService.list({
+      status: context.status,
+      office: context.officeCode,
+      division: context.divisionCode,
+      section: context.sectionCode,
+    })
+    if (requestId !== plantCodePreviewRequest) return
+    const records = Array.isArray(response.data) ? response.data : response.data?.data
+    if (!Array.isArray(records)) throw new Error('Invalid plantilla code response')
+    plantCodePreview.value = getNextRenewalPlantCode(context.prefix, records)
+  } catch {
+    if (requestId === plantCodePreviewRequest) {
+      plantCodePreviewError.value =
+        'Unable to load the next plantilla code. Please refresh the preview.'
+    }
+  } finally {
+    if (requestId === plantCodePreviewRequest) plantCodePreviewLoading.value = false
+  }
+}
+watch(plantCodeContext, refreshPlantCodePreview, { immediate: true })
 const overviewCardConfig = {
   all: { label: 'Total due for renewal', icon: 'event_repeat' },
   casual: { label: 'Casual', icon: 'groups', status: 'CASUAL' },
@@ -803,6 +911,7 @@ async function loadRenewalOverview() {
     renewalOverview.value = response.data || { cards: [], period: null }
   } catch {
     renewalOverview.value = { cards: [], period: null }
+    $q.notify({ type: 'negative', message: 'Unable to load the renewal overview.' })
   } finally {
     overviewLoading.value = false
   }
@@ -817,12 +926,13 @@ function openRenewalOverview(card) {
   selectedOverviewKey.value = card.key
   selectedIds.value = []
   employeeRows.value = card.employees.map((employee) => ({
+    ...getEmployeeAgeData(employee),
     id: employee.id,
     pmis: employee.pmis || '—',
     name: employee.name || '—',
     office: employee.office || '—',
     designation: employee.designation || '—',
-    dateFrom: '—',
+    dateFrom: formatOverviewDate(employee.date_from),
     dateTo: formatOverviewDate(employee.date_to),
   }))
 }
@@ -890,6 +1000,7 @@ function makeRenewalDraftPayload() {
     new_appointment_to: document.value.renewalTo,
     control_no: selectedIds.value.map(String),
     employees: employeeRows.value.map((employee) => ({
+      ...getEmployeeAgeData(employee),
       control_no: String(employee.pmis || employee.id),
       fullname: employee.name,
       office: employee.office,
@@ -910,10 +1021,11 @@ function normaliseRenewalDraft(draft) {
     mayor: document.value.mayor,
     datePrepared: payload.date_prepared || today,
     dateIssued: payload.date_issued || today,
-    renewalFrom: payload.new_appointment_from || payload.appointment_from || today,
+    renewalFrom: payload.new_appointment_from || payload.appointment_from || '',
     renewalTo: payload.new_appointment_to || payload.appointment_to || '',
   }
   const employeeRows = (payload.employees || []).map((employee) => ({
+    ...getEmployeeAgeData(employee),
     id: employee.control_no,
     pmis: employee.control_no || '—',
     name: employee.fullname || '—',
@@ -1085,6 +1197,7 @@ async function loadAvailableEmployees() {
     availableEmployees.value = rows
       .filter((employee) => employee.control_no != null && employee.control_no !== '')
       .map((employee) => ({
+        ...getEmployeeAgeData(employee),
         id: String(employee.control_no),
         pmis: String(employee.control_no),
         name: employee.fullname || employee.name3 || '—',
@@ -1186,6 +1299,8 @@ async function saveRenewal() {
     currentDraftId.value = null
     await loadDrafts()
     await loadEmployees()
+    await refreshPlantCodePreview()
+    await loadRenewalOverview()
   } catch (err) {
     $q.notify({
       type: 'negative',
