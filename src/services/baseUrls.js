@@ -9,6 +9,14 @@ const BASEURL = {
   EMPLOYEE_PROFILE: '/employee-profile',
   SERVICE_RECORD: '/service-records',
   APPOINTMENTS: '/appointments',
+  APPOINTMENT: (plantCodeId) => `/appointments/${plantCodeId}`,
+  APPOINTMENT_DELETE: (plantCodeId) => `/appointments/${plantCodeId}/delete`,
+  RENEWALS: '/renewals',
+  RENEWALS_OVERVIEW: '/renewals/overview',
+  RENEWALS_RENEW: '/renewals/renew',
+  DRAFTS: '/drafts',
+  DRAFT: (id) => `/drafts/${id}`,
+  DRAFT_DELETE: (id) => `/drafts/${id}/delete`,
   SERVICE: (serviceId) => `/service-records/services/${serviceId}`,
   LOOKUP: {
     REGION: '/lookups/regions',
@@ -25,6 +33,7 @@ const BASEURL = {
     MODULES: '/lookups/modules',
 
     ACTIVE_EMPLOYEES: '/lookups/active-employees',
+    EMPLOYEES: '/lookups/employees',
   },
   LOOKUPS_SECTIONS: '/lookups/sections',
   LOOKUPS_STATUS: '/lookups/status',
