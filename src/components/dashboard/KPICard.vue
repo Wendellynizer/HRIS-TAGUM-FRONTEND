@@ -9,18 +9,18 @@
     @keyup.space.prevent="$emit('select', item)"
   >
     <q-card-section>
-      <div class="row items-center justify-between">
-        <div>
-          <div class="text-caption text-grey-6">
+      <div class="kpi-content">
+        <div class="kpi-copy">
+          <div class="kpi-label text-caption text-grey-6">
             {{ item.label }}
           </div>
 
-          <div class="text-h4 text-weight-bold q-mt-sm">
+          <div class="kpi-value text-h4 text-weight-bold q-mt-sm">
             {{ item.value }}
           </div>
         </div>
 
-        <q-avatar :icon="item.icon" size="46px" class="kpi-icon" />
+        <q-avatar :icon="item.icon" size="32px" class="kpi-icon" />
       </div>
 
       <!-- <div class="text-caption text-grey-6 q-mt-xs">{{ item.caption || 'Active employees' }}</div> -->
@@ -49,7 +49,6 @@ defineEmits(['select'])
 
 <style scoped>
 .kpi-card {
-  height: 105px;
   min-height: 105px;
   transition:
     transform 0.2s ease,
@@ -57,12 +56,37 @@ defineEmits(['select'])
 }
 
 .kpi-card :deep(.q-card__section) {
-  padding: 14px 16px 12px;
+  padding: 12px;
   height: 100%;
 }
 
+.kpi-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  height: 100%;
+}
+
+.kpi-copy {
+  display: contents;
+}
+
+.kpi-label {
+  grid-column: 1 / -1;
+}
+
+.kpi-value {
+  margin-top: 0;
+}
+
+.kpi-label,
+.kpi-value {
+  overflow-wrap: anywhere;
+}
+
 .kpi-card :deep(.text-h4) {
-  font-size: 2rem;
+  font-size: 1.75rem;
   line-height: 1.1;
 }
 
@@ -81,10 +105,8 @@ defineEmits(['select'])
 }
 
 .kpi-icon {
+  flex-shrink: 0;
   background: #e6f3eb;
   color: #006430;
-  width: 60px;
-  height: 60px;
-  min-width: 60px;
 }
 </style>

@@ -47,6 +47,14 @@
       </q-card>
     </div>
 
+    <q-banner v-if="loadError" class="bg-red-1 text-negative" rounded>
+      {{ loadError }}
+      <template #action>
+        <q-btn flat label="Retry" @click="fetchDashboard" />
+      </template>
+    </q-banner>
+    <q-linear-progress v-if="loading" indeterminate color="primary" />
+
     <div class="kpi-grid">
       <KPICard v-for="item in kpiCards" :key="item.label" :item="item" @select="handleKpiSelect" />
     </div>
@@ -63,7 +71,7 @@
                   </q-avatar>
 
                   <div class="col q-gutter-none">
-                    <div class="text-h6 text-weight-bold">Workforce Demographics</div>
+                    <div class="text-subtitle1 text-weight-bold">Workforce Demographics</div>
                     <div class="text-caption text-grey-6">Age and gender distribution</div>
                   </div>
                 </div>
@@ -75,7 +83,7 @@
                 dense
                 label="As of date"
                 readonly
-                style="min-width: 180px"
+                style="max-width: 180px"
               >
                 <template #append>
                   <q-icon name="event" class="cursor-pointer">
@@ -152,20 +160,20 @@
 
       <div class="monitoring-stack">
         <q-card class="card monitoring-card shadow-1">
-          <q-card-section class="monitoring-section">
+          <q-card-section class="monitoring-section monitoring-section--retirement">
             <div class="row items-center q-gutter-sm">
               <q-avatar size="36px" class="section-icon warning">
                 <q-icon name="hourglass_bottom" size="20px" />
               </q-avatar>
               <div class="col">
                 <div class="row items-center justify-between">
-                  <div class="text-h6 text-weight-bold">Approaching Retirement</div>
-                  <q-chip dense color="warning" text-color="white" size="sm">
-                    {{ retirementSoon.length }}
-                  </q-chip>
+                  <div class="text-subtitle1 text-weight-bold">Approaching Retirement</div>
+                  <span class="monitoring-count monitoring-count--retirement">
+                    {{ dashboard.approaching_retirement?.total ?? 0 }}
+                  </span>
                 </div>
                 <div class="text-caption text-grey-6">
-                  {{ retirementSoon.length }} turning 65 within 6 months
+                  {{ dashboard.approaching_retirement?.total ?? 0 }} turning 65 within 6 months
                 </div>
               </div>
             </div>
@@ -174,7 +182,8 @@
           <q-table
             dense
             flat
-            :rows="retirementSoon.slice(0, 5)"
+            :rows="retirementSoon"
+            :loading="loading || loadingPage === 'approaching_retirement'"
             :columns="retirementColumns"
             row-key="id"
             :rows-per-page-options="[0]"
@@ -182,23 +191,45 @@
             class="monitoring-table employee-monitoring-table"
             no-data-label="No employees approaching retirement"
           />
+          <q-card-actions align="right">
+            <q-btn
+              flat
+              round
+              dense
+              icon="chevron_left"
+              color="primary"
+              aria-label="Previous page of approaching retirement"
+              :disable="loading || !!loadingPage || !dashboard.approaching_retirement?.prev_cursor"
+              @click="changePage('approaching_retirement', 'retirement_cursor', 'prev')"
+            />
+            <q-btn
+              flat
+              round
+              dense
+              icon="chevron_right"
+              color="primary"
+              aria-label="Next page of approaching retirement"
+              :disable="loading || !!loadingPage || !dashboard.approaching_retirement?.next_cursor"
+              @click="changePage('approaching_retirement', 'retirement_cursor', 'next')"
+            />
+          </q-card-actions>
         </q-card>
 
         <q-card class="card monitoring-card">
-          <q-card-section class="monitoring-section">
+          <q-card-section class="monitoring-section monitoring-section--senior">
             <div class="row items-center q-gutter-sm">
               <q-avatar size="36px" class="section-icon danger">
                 <q-icon name="elderly" size="20px" />
               </q-avatar>
               <div class="col">
                 <div class="row items-center justify-between">
-                  <div class="text-h6 text-weight-bold">Employees 65+</div>
-                  <q-chip dense color="red" text-color="white" size="sm">
-                    {{ seniorEmployees.length }}
-                  </q-chip>
+                  <div class="text-subtitle1 text-weight-bold">Employees 65+</div>
+                  <span class="monitoring-count monitoring-count--senior">
+                    {{ dashboard.senior_employees?.total ?? 0 }}
+                  </span>
                 </div>
                 <div class="text-caption text-grey-6">
-                  {{ seniorEmployees.length }} currently aged 65 and above
+                  {{ dashboard.senior_employees?.total ?? 0 }} currently aged 65 and above
                 </div>
               </div>
             </div>
@@ -207,7 +238,8 @@
           <q-table
             dense
             flat
-            :rows="seniorEmployees.slice(0, 5)"
+            :rows="seniorEmployees"
+            :loading="loading || loadingPage === 'senior_employees'"
             :columns="seniorColumns"
             row-key="id"
             :rows-per-page-options="[0]"
@@ -215,161 +247,177 @@
             class="monitoring-table employee-monitoring-table"
             no-data-label="No employees aged 65 and above"
           />
+          <q-card-actions align="right">
+            <q-btn
+              flat
+              round
+              dense
+              icon="chevron_left"
+              color="primary"
+              aria-label="Previous page of employees aged 65 and above"
+              :disable="loading || !!loadingPage || !dashboard.senior_employees?.prev_cursor"
+              @click="changePage('senior_employees', 'seniors_cursor', 'prev')"
+            />
+            <q-btn
+              flat
+              round
+              dense
+              icon="chevron_right"
+              color="primary"
+              aria-label="Next page of employees aged 65 and above"
+              :disable="loading || !!loadingPage || !dashboard.senior_employees?.next_cursor"
+              @click="changePage('senior_employees', 'seniors_cursor', 'next')"
+            />
+          </q-card-actions>
         </q-card>
       </div>
 
-      <q-card class="card contracts-ending-card">
-        <q-card-section class="contracts-section">
-          <div class="contracts-heading">
-            <q-avatar size="36px" class="section-icon accent">
-              <q-icon name="timer" size="20px" />
-            </q-avatar>
-            <div class="col">
-              <div class="text-h6 text-weight-bold">Contracts Ending Soon</div>
-              <div class="text-caption text-grey-6">
-                Casual & Job Order ending within 2 months from {{ displaySelectedDate }}
+      <div class="dashboard-side-stack">
+        <q-card class="card contracts-ending-card">
+          <q-card-section class="contracts-section">
+            <div class="contracts-heading">
+              <q-avatar size="36px" class="section-icon accent">
+                <q-icon name="timer" size="20px" />
+              </q-avatar>
+              <div class="col">
+                <div class="text-subtitle1 text-weight-bold">Contracts Ending Soon</div>
+                <!-- <div class="text-caption text-grey-6">
+                    Contracts expiring within the next 2 months (as of
+                  {{ displaySelectedDate }} )
+                </div> -->
+                <div class="text-caption text-grey-6">
+                  Contracts expiring within the next 2 months
+                </div>
               </div>
             </div>
             <div class="contract-counts">
-              <div v-for="item in contractSummary" :key="item.label" class="contract-count-card">
-                <!-- <q-avatar size="32px" :class="['contract-icon', item.tone]">
-                  <q-icon :name="item.icon" size="17px" />
-                </q-avatar> -->
-                <div>
-                  <div class="count-label">{{ item.label }}</div>
-                  <div class="count-value">{{ item.value }}</div>
-                </div>
-              </div>
-              <!-- <q-chip dense color="primary" text-color="white" size="sm">
-                {{ contractsEndingSoon.length }} total
-              </q-chip> -->
-            </div>
-          </div>
-        </q-card-section>
-
-        <q-table
-          flat
-          :rows="contractsEndingSoon"
-          :columns="contractColumns"
-          row-key="id"
-          :rows-per-page-options="[5]"
-          class="monitoring-table"
-          no-data-label="No contracts ending soon"
-        />
-      </q-card>
-
-      <q-card class="card announcement-card shadow-1">
-        <q-card-section class="announcement-section">
-          <div class="row items-center q-gutter-sm q-mb-sm">
-            <q-avatar size="34px" class="section-icon info">
-              <q-icon name="campaign" size="18px" />
-            </q-avatar>
-            <div class="text-subtitle1 text-weight-bold">Announcements</div>
-          </div>
-
-          <q-separator class="q-mb-md" />
-
-          <div v-if="announcements.length" class="announcement-display">
-            <div class="announcement-media">
-              <div
-                v-if="currentAnnouncement?.image || currentAnnouncement?.documentUrl"
-                class="announcement-asset"
+              <router-link
+                v-for="item in contractSummary"
+                :key="item.label"
+                class="contract-count-card"
+                :to="{ path: '/employee-profiles', query: { status: item.status } }"
+                :aria-label="`${item.label}: ${item.value} contracts ending soon. View employees.`"
               >
-                <img
-                  v-if="currentAnnouncement.image"
-                  :src="currentAnnouncement.image"
-                  alt="Announcement media"
-                />
-                <div v-else class="announcement-document-card">
-                  <q-icon name="description" size="32px" />
-                  <span>{{ currentAnnouncement.documentLabel || 'Announcement document' }}</span>
-                  <q-btn
-                    v-if="currentAnnouncement.documentUrl"
-                    dense
-                    flat
-                    color="primary"
-                    icon="open_in_new"
-                    label="Open file"
-                    :href="currentAnnouncement.documentUrl"
-                    target="_blank"
+                <div class="count-label">{{ item.label }}</div>
+                <div class="count-value">{{ item.value.toLocaleString('en-US') }}</div>
+              </router-link>
+            </div>
+          </q-card-section>
+        </q-card>
+
+        <q-card class="card announcement-card shadow-1">
+          <q-card-section class="announcement-section">
+            <div class="row items-center q-gutter-sm q-mb-sm">
+              <q-avatar size="34px" class="section-icon info">
+                <q-icon name="campaign" size="18px" />
+              </q-avatar>
+              <div class="text-subtitle1 text-weight-bold">Announcements</div>
+            </div>
+
+            <q-separator class="q-mb-md" />
+
+            <div v-if="announcements.length" class="announcement-display">
+              <div class="announcement-media">
+                <div
+                  v-if="currentAnnouncement?.image || currentAnnouncement?.documentUrl"
+                  class="announcement-asset"
+                >
+                  <img
+                    v-if="currentAnnouncement.image"
+                    :src="currentAnnouncement.image"
+                    alt="Announcement media"
                   />
+                  <div v-else class="announcement-document-card">
+                    <q-icon name="description" size="32px" />
+                    <span>{{ currentAnnouncement.documentLabel || 'Announcement document' }}</span>
+                    <q-btn
+                      v-if="currentAnnouncement.documentUrl"
+                      dense
+                      flat
+                      color="primary"
+                      icon="open_in_new"
+                      label="Open file"
+                      :href="currentAnnouncement.documentUrl"
+                      target="_blank"
+                    />
+                  </div>
+                </div>
+
+                <div v-else class="announcement-default-illustration">
+                  <q-icon name="campaign" size="38px" />
+                  <div class="text-caption text-grey-6">Latest announcement</div>
                 </div>
               </div>
 
-              <div v-else class="announcement-default-illustration">
-                <q-icon name="campaign" size="38px" />
-                <div class="text-caption text-grey-6">Latest announcement</div>
-              </div>
-            </div>
-
-            <div class="announcement-copy">
-              <div class="row items-start justify-between q-gutter-sm">
-                <div class="text-subtitle2 text-weight-bold text-uppercase">
-                  {{ currentAnnouncement.title }}
+              <div class="announcement-copy">
+                <div class="row items-start justify-between q-gutter-sm">
+                  <div class="text-subtitle2 text-weight-bold text-uppercase">
+                    {{ currentAnnouncement.title }}
+                  </div>
+                  <div class="text-caption text-grey-6">{{ currentAnnouncement.date }}</div>
                 </div>
-                <div class="text-caption text-grey-6">{{ currentAnnouncement.date }}</div>
+                <div
+                  v-if="currentAnnouncement.content"
+                  class="text-body2 text-grey-7 q-mt-sm text-capitalize"
+                >
+                  {{ currentAnnouncement.content }}
+                </div>
               </div>
+
               <div
-                v-if="currentAnnouncement.content"
-                class="text-body2 text-grey-7 q-mt-sm text-capitalize"
+                v-if="announcements.length > 1"
+                class="announcement-controls row items-center justify-center q-mt-none"
               >
-                {{ currentAnnouncement.content }}
-              </div>
-            </div>
-
-            <div
-              v-if="announcements.length > 1"
-              class="announcement-controls row items-center justify-center q-mt-none"
-            >
-              <div class="row items-center q-gutter-xs">
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="chevron_left"
-                  color="grey-7"
-                  @click="showPreviousAnnouncement"
-                />
                 <div class="row items-center q-gutter-xs">
                   <q-btn
-                    v-for="(announcement, index) in announcements"
-                    :key="`${announcement.id}-dot`"
+                    flat
                     round
                     dense
-                    :size="currentAnnouncementIndex === index ? 'sm' : 'xs'"
-                    :color="currentAnnouncementIndex === index ? 'primary' : 'grey-5'"
-                    class="announcement-dot"
-                    @click="goToAnnouncement(index)"
+                    icon="chevron_left"
+                    color="grey-7"
+                    @click="showPreviousAnnouncement"
+                  />
+                  <div class="row items-center q-gutter-xs">
+                    <q-btn
+                      v-for="(announcement, index) in announcements"
+                      :key="`${announcement.id}-dot`"
+                      round
+                      dense
+                      :size="currentAnnouncementIndex === index ? 'sm' : 'xs'"
+                      :color="currentAnnouncementIndex === index ? 'primary' : 'grey-5'"
+                      class="announcement-dot"
+                      @click="goToAnnouncement(index)"
+                    />
+                  </div>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    icon="chevron_right"
+                    color="grey-7"
+                    @click="showNextAnnouncement"
                   />
                 </div>
-                <q-btn
-                  flat
-                  round
-                  dense
-                  icon="chevron_right"
-                  color="grey-7"
-                  @click="showNextAnnouncement"
-                />
-              </div>
-            </div>
-          </div>
-
-          <div v-else class="announcement-display">
-            <div class="announcement-media">
-              <div class="announcement-default-illustration">
-                <q-icon name="campaign" size="38px" />
-                <div class="text-caption text-grey-6">No announcements available</div>
               </div>
             </div>
 
-            <div class="announcement-copy">
-              <div class="row items-start justify-between q-gutter-sm">
-                <div class="text-subtitle2 text-weight-bold">No announcements available</div>
+            <div v-else class="announcement-display">
+              <div class="announcement-media">
+                <div class="announcement-default-illustration">
+                  <q-icon name="campaign" size="38px" />
+                  <div class="text-caption text-grey-6">No announcements available</div>
+                </div>
+              </div>
+
+              <div class="announcement-copy">
+                <div class="row items-start justify-between q-gutter-sm">
+                  <div class="text-subtitle2 text-weight-bold">No announcements available</div>
+                </div>
               </div>
             </div>
-          </div>
-        </q-card-section>
-      </q-card>
+          </q-card-section>
+        </q-card>
+      </div>
     </div>
   </div>
 </template>
@@ -379,8 +427,14 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import KPICard from '@/components/dashboard/KPICard.vue'
-import announcementService from '@/services/announcementService'
-import employeeProfileService from '@/services/employeeProfileService'
+import dashboardService from '@/services/dashboardService'
+import {
+  countDashboardRows,
+  dashboardKpis,
+  dashboardAges,
+  dashboardGenders,
+  dashboardEmployee,
+} from '@/utils/dashboardData'
 import { useUserStore } from '@/stores/userStore.js'
 import { useRequestCountsStore } from '@/stores/requestCountsStore'
 
@@ -389,9 +443,12 @@ const userStore = useUserStore()
 const requestCountsStore = useRequestCountsStore()
 const { firstname } = storeToRefs(userStore)
 
-const employees = ref([])
+const dashboard = ref({})
+const loadError = ref('')
+const loadingPage = ref('')
+let requestVersion = 0
 const loading = ref(false)
-const selectedDate = ref(new Date().toISOString().slice(0, 10))
+const selectedDate = ref(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
 const currentAnnouncementIndex = ref(0)
 let announcementRotationTimer = null
 const announcements = ref([])
@@ -440,18 +497,6 @@ function normalizeAnnouncement(item) {
     image: isImageAttachment(attachment) ? attachmentUrl : '',
     documentUrl: !isImageAttachment(attachment) ? attachmentUrl : '',
     documentLabel: attachment ? String(attachment).split('/').pop() : '',
-  }
-}
-
-async function fetchAnnouncements() {
-  try {
-    const response = await announcementService.list()
-    const payload = response?.data
-    const rows = Array.isArray(payload) ? payload : (payload?.data ?? [])
-    announcements.value = rows.map(normalizeAnnouncement)
-  } catch (error) {
-    console.error('Failed to load announcements:', error)
-    announcements.value = []
   }
 }
 
@@ -506,7 +551,6 @@ watch(
 
 onMounted(() => {
   startAnnouncementRotation()
-  fetchAnnouncements()
   requestCountsStore.fetchCounts()
 })
 
@@ -516,30 +560,6 @@ onBeforeUnmount(() => {
     announcementRotationTimer = null
   }
 })
-
-const statusOrder = [
-  'PERMANENT',
-  'REGULAR',
-  'CASUAL',
-  'CONTRACTUAL',
-  'JOB ORDER',
-  'HONORARIUM',
-  'CO-TERMINOUS',
-  'ELECTIVE',
-  'APPOINTED',
-]
-
-const statusIcons = {
-  PERMANENT: 'badge',
-  REGULAR: 'verified_user',
-  CASUAL: 'schedule',
-  CONTRACTUAL: 'description',
-  'JOB ORDER': 'assignment_ind',
-  HONORARIUM: 'payments',
-  'CO-TERMINOUS': 'handshake',
-  ELECTIVE: 'how_to_reg',
-  APPOINTED: 'person_add',
-}
 
 const formattedToday = computed(() => {
   const now = new Date()
@@ -551,69 +571,12 @@ const formattedToday = computed(() => {
   })
 })
 
-const asOfDate = computed(() => parseDate(selectedDate.value) || new Date())
-const displaySelectedDate = computed(() => formatDate(asOfDate.value))
+// const asOfDate = computed(() => parseDate(selectedDate.value) || new Date())
+// const displaySelectedDate = computed(() => formatDate(asOfDate.value))
 
-const normalizedEmployees = computed(() =>
-  employees.value.map((employee, index) => normalizeEmployee(employee, index)),
-)
-
-const totalEmployees = computed(() => normalizedEmployees.value.length)
-
-const genderSummary = computed(() => {
-  const counts = normalizedEmployees.value.reduce(
-    (result, employee) => {
-      if (employee.sex === 'MALE') result.male += 1
-      else if (employee.sex === 'FEMALE') result.female += 1
-      else result.unspecified += 1
-      return result
-    },
-    { male: 0, female: 0, unspecified: 0 },
-  )
-
-  return [
-    { label: 'Male', value: counts.male, tone: 'male', color: 'blue-6' },
-    { label: 'Female', value: counts.female, tone: 'female', color: 'pink-6' },
-    { label: 'Unspecified', value: counts.unspecified, tone: 'unspecified', color: 'blue-grey-5' },
-  ].map((item) => ({
-    ...item,
-    percent: totalEmployees.value ? Math.round((item.value / totalEmployees.value) * 1000) / 10 : 0,
-  }))
-})
-
-const statusCounts = computed(() => {
-  const counts = new Map()
-
-  normalizedEmployees.value.forEach((employee) => {
-    const status = employee.status || 'UNSPECIFIED'
-    counts.set(status, (counts.get(status) || 0) + 1)
-  })
-
-  return counts
-})
-
-const kpiCards = computed(() => {
-  const statusCards = [...statusCounts.value.entries()]
-    .sort(([left], [right]) => statusRank(left) - statusRank(right) || left.localeCompare(right))
-    .map(([status, value]) => ({
-      label: titleCase(status),
-      value,
-      icon: statusIcons[status] || 'groups',
-      // caption: 'Filter employee profiles',
-      status,
-    }))
-
-  return [
-    {
-      label: 'Total Active',
-      value: totalEmployees.value,
-      icon: 'groups',
-      caption: 'View all profiles',
-      status: null,
-    },
-    ...statusCards,
-  ]
-})
+const totalEmployees = computed(() => dashboard.value.total_active_employees ?? 0)
+const genderSummary = computed(() => dashboardGenders(dashboard.value))
+const kpiCards = computed(() => dashboardKpis(dashboard.value))
 
 const requestCards = computed(() => [
   {
@@ -630,85 +593,21 @@ const requestCards = computed(() => [
   },
 ])
 
-const ageBrackets = computed(() => {
-  const brackets = [
-    { label: '18 - Below', min: 0, max: 17, value: 0 },
-    { label: '18 - 30', min: 18, max: 30, value: 0 },
-    { label: '31 - 40', min: 31, max: 40, value: 0 },
-    { label: '41 - 50', min: 41, max: 50, value: 0 },
-    { label: '51 - 60', min: 51, max: 60, value: 0 },
-    { label: '61 - 64', min: 61, max: 64, value: 0 },
-    { label: '65 - 68', min: 65, max: 68, value: 0 },
-    { label: '69+', min: 69, max: Infinity, value: 0 },
-  ]
-
-  normalizedEmployees.value.forEach((employee) => {
-    if (employee.age === null) return
-    const bracket = brackets.find((item) => employee.age >= item.min && employee.age <= item.max)
-    if (bracket) bracket.value += 1
-  })
-
-  return brackets
-})
-
-const retirementSoon = computed(() => {
-  const sixMonthsFromNow = addMonths(asOfDate.value, 6)
-
-  return normalizedEmployees.value
-    .filter((employee) => {
-      if (!employee.birthdate || employee.age === null || employee.age >= 65) return false
-      const retirementDate = addYears(employee.birthdate, 65)
-      return retirementDate >= asOfDate.value && retirementDate <= sixMonthsFromNow
-    })
-    .map((employee) => ({
-      ...employee,
-      birthdateDisplay: formatDate(employee.birthdate),
-      retirementDateDisplay: formatDate(addYears(employee.birthdate, 65)),
-    }))
-    .sort((left, right) => addYears(left.birthdate, 65) - addYears(right.birthdate, 65))
-})
-
-const seniorEmployees = computed(() =>
-  normalizedEmployees.value
-    .filter((employee) => employee.age !== null && employee.age >= 65)
-    .sort((left, right) => right.age - left.age || left.name.localeCompare(right.name)),
+const ageBrackets = computed(() => dashboardAges(dashboard.value))
+const retirementSoon = computed(() =>
+  (dashboard.value.approaching_retirement?.data ?? []).map(dashboardEmployee),
 )
-
-const contractsEndingSoon = computed(() => {
-  const twoMonthsFromNow = addMonths(asOfDate.value, 2)
-
-  return normalizedEmployees.value
-    .filter((employee) => {
-      if (!employee.contractEnd) return false
-      return employee.contractEnd >= asOfDate.value && employee.contractEnd <= twoMonthsFromNow
-    })
-    .map((employee) => ({
-      ...employee,
-      contractEndDisplay: formatDate(employee.contractEnd),
-    }))
-    .sort((left, right) => left.contractEnd - right.contractEnd)
-})
-
-const contractSummary = computed(() => {
-  const counts = {
-    casual: contractsEndingSoon.value.filter((e) => e.status.includes('CASUAL')).length,
-    jobOrder: contractsEndingSoon.value.filter((e) => e.status.includes('JOB ORDER')).length,
-  }
-  return [
-    {
-      label: 'Casual',
-      value: counts.casual,
-      icon: 'schedule',
-      tone: 'casual',
-    },
-    {
-      label: 'Job Order',
-      value: counts.jobOrder,
-      icon: 'assignment_ind',
-      tone: 'job-order',
-    },
-  ]
-})
+const seniorEmployees = computed(() =>
+  (dashboard.value.senior_employees?.data ?? []).map(dashboardEmployee),
+)
+const contractSummary = computed(() => [
+  { label: 'Casual', status: 'CASUAL', value: dashboard.value.contract_monitoring?.casual ?? 0 },
+  {
+    label: 'JO / Contractual (Program)',
+    status: 'CONTRACTUAL',
+    value: dashboard.value.contract_monitoring?.contractual ?? 0,
+  },
+])
 
 const retirementColumns = [
   { name: 'name', label: 'Employee Name', field: 'name', align: 'left', sortable: true },
@@ -742,97 +641,6 @@ const seniorColumns = [
   { name: 'status', label: 'Status', field: 'displayStatus', align: 'left', sortable: true },
 ]
 
-const contractColumns = [
-  { name: 'name', label: 'Employee', field: 'name', align: 'left', sortable: true },
-  { name: 'status', label: 'Status', field: 'displayStatus', align: 'left', sortable: true },
-  { name: 'end', label: 'End Date', field: 'contractEndDisplay', align: 'left', sortable: true },
-]
-
-function normalizeEmployee(employee, index) {
-  const service = primaryService(employee)
-  const birthdate = parseDate(
-    valueFor(employee, ['birthdate', 'birth_date', 'BirthDate']) ||
-      valueFor(employee?.personal_info, ['birthdate', 'birth_date', 'BirthDate']),
-  )
-  const rawStatus =
-    displayValue(
-      valueFor(service, ['status', 'employment_status', 'appointment_status', 'Status']),
-    ) || displayValue(valueFor(employee, ['appointment_status', 'employment_status', 'status']))
-  const status = normalizeText(rawStatus)
-
-  return {
-    id: employee.id ?? employee.pmid ?? employee.control_no ?? index,
-    name: employee.fullname || formatName(employee),
-    status: status || 'UNSPECIFIED',
-    displayStatus: titleCase(status || 'UNSPECIFIED'),
-    sex: normalizeText(
-      valueFor(employee, ['sex', 'gender', 'Sex']) || valueFor(employee?.personal_addt, ['gender']),
-    ),
-    birthdate,
-    age: birthdate ? calculateAge(birthdate, asOfDate.value) : null,
-    contractEnd: parseDate(valueFor(service, ['to_date', 'ToDate', 'end_date', 'contract_end'])),
-  }
-}
-
-function primaryService(employee) {
-  const service =
-    employee?.services ??
-    employee?.service ??
-    employee?.current_service ??
-    employee?.latest_service ??
-    employee?.Services
-
-  if (!Array.isArray(service)) return service || {}
-
-  return [...service].sort((left, right) => {
-    const leftCurrent = !valueFor(left, ['to_date', 'ToDate'])
-    const rightCurrent = !valueFor(right, ['to_date', 'ToDate'])
-    if (leftCurrent !== rightCurrent) return leftCurrent ? -1 : 1
-
-    const leftDate = parseDate(valueFor(left, ['to_date', 'ToDate', 'from_date', 'FromDate']))
-    const rightDate = parseDate(valueFor(right, ['to_date', 'ToDate', 'from_date', 'FromDate']))
-    return (rightDate?.getTime() || 0) - (leftDate?.getTime() || 0)
-  })[0]
-}
-
-function valueFor(source, keys) {
-  if (!source) return null
-
-  for (const key of keys) {
-    const value = source[key]
-    if (value !== null && value !== undefined && value !== '') return value
-  }
-
-  return null
-}
-
-function displayValue(value) {
-  if (!value || typeof value !== 'object') return value
-  return value.description ?? value.name ?? value.status_name ?? value.code ?? null
-}
-
-function formatName(employee) {
-  const firstMiddle = [employee.firstname, employee.middlename].filter(Boolean).join(' ')
-  return [employee.surname, firstMiddle].filter(Boolean).join(', ').toUpperCase()
-}
-
-function normalizeText(value) {
-  return String(displayValue(value) || '')
-    .trim()
-    .toUpperCase()
-}
-
-function titleCase(value) {
-  return String(value || '')
-    .toLowerCase()
-    .replace(/\b\w/g, (char) => char.toUpperCase())
-}
-
-function statusRank(status) {
-  const index = statusOrder.indexOf(status)
-  return index === -1 ? statusOrder.length : index
-}
-
 function parseDate(value) {
   if (!value) return null
   const parsed = new Date(value)
@@ -847,30 +655,6 @@ function formatDate(value) {
     day: 'numeric',
   })
 }
-
-function calculateAge(birthdate, referenceDate) {
-  let age = referenceDate.getFullYear() - birthdate.getFullYear()
-  const monthDiff = referenceDate.getMonth() - birthdate.getMonth()
-  if (monthDiff < 0 || (monthDiff === 0 && referenceDate.getDate() < birthdate.getDate())) age -= 1
-  return age
-}
-
-function addYears(dateValue, years) {
-  const date = new Date(dateValue)
-  date.setFullYear(date.getFullYear() + years)
-  return date
-}
-
-function addMonths(dateValue, months) {
-  const date = new Date(dateValue)
-  date.setMonth(date.getMonth() + months)
-  return date
-}
-
-// function percent(value, total) {
-//   if (!total) return 0
-//   return Math.round((value / total) * 1000) / 10
-// }
 
 function progressValue(value) {
   if (!totalEmployees.value) return 0
@@ -889,41 +673,107 @@ function handleKpiSelect(item = {}) {
   })
 }
 
-async function fetchEmployees() {
+async function fetchDashboard() {
+  const version = ++requestVersion
   loading.value = true
+  loadingPage.value = ''
+  loadError.value = ''
+  dashboard.value = {}
+  announcements.value = []
   try {
-    const perPage = 100
-    let page = 1
-    let lastPage = 1
-    const rows = []
-
-    do {
-      const response = await employeeProfileService.list({
-        page,
-        perPage,
-        per_page: perPage,
-        sortBy: 'name',
-        sortByDirection: 'asc',
-      })
-      const data = response?.data || {}
-      rows.push(...(Array.isArray(data.data) ? data.data : Array.isArray(data) ? data : []))
-      lastPage = Number(data.last_page || data.meta?.last_page || 1)
-      page += 1
-    } while (page <= lastPage && page <= 50)
-
-    employees.value = rows
+    const response = await dashboardService.get({ as_of_date: selectedDate.value, per_page: 6 })
+    if (version !== requestVersion) return
+    const data = response.data.data
+    const totals = await Promise.all(
+      [
+        ['approaching_retirement', 'retirement_cursor'],
+        ['senior_employees', 'seniors_cursor'],
+      ].map(async ([section, cursorParameter]) => {
+        const total = await countDashboardRows(
+          data[section],
+          async (cursor) => {
+            const next = await dashboardService.get({
+              as_of_date: data.as_of_date,
+              per_page: 100,
+              [cursorParameter]: cursor,
+            })
+            return next.data.data[section]
+          },
+          () => version === requestVersion,
+        )
+        return [section, total]
+      }),
+    )
+    if (version !== requestVersion) return
+    for (const [section, total] of totals) data[section].total = total
+    dashboard.value = data
+    announcements.value = (dashboard.value.announcements ?? []).map(normalizeAnnouncement)
   } catch (error) {
-    console.error('Failed to load dashboard employees:', error)
-    employees.value = []
+    if (version !== requestVersion) return
+    console.error('Failed to load dashboard:', error)
+    loadError.value = 'Unable to load dashboard data. Please try again.'
   } finally {
-    loading.value = false
+    if (version === requestVersion) loading.value = false
   }
 }
 
-onMounted(fetchEmployees)
+async function changePage(section, cursorParameter, direction) {
+  const cursor = dashboard.value[section]?.[`${direction}_cursor`]
+  if (!cursor || loadingPage.value || loading.value) return
+  const version = requestVersion
+  loadingPage.value = section
+  loadError.value = ''
+  try {
+    const response = await dashboardService.get({
+      as_of_date: selectedDate.value,
+      per_page: 6,
+      [cursorParameter]: cursor,
+    })
+    if (version !== requestVersion) return
+    const page = response.data.data[section]
+    dashboard.value[section] = { ...page, total: dashboard.value[section].total }
+  } catch (error) {
+    if (version !== requestVersion) return
+    console.error('Failed to load dashboard page:', error)
+    loadError.value = 'Unable to load the employee page. Please try again.'
+  } finally {
+    if (version === requestVersion) loadingPage.value = ''
+  }
+}
+
+watch(selectedDate, fetchDashboard, { immediate: true })
 </script>
 
 <style scoped>
+.monitoring-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  min-width: 44px;
+  min-height: 32px;
+  margin-left: 10px;
+  padding: 4px 12px;
+  border: 1px solid;
+  border-radius: 10px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.monitoring-count--retirement {
+  color: #946200;
+  background: #fff6dc;
+  border-color: #f3dda0;
+}
+
+.monitoring-count--senior {
+  color: #bd354c;
+  background: #fff0f3;
+  border-color: #f5cbd3;
+}
+
 .dashboard-page {
   display: flex;
   flex-direction: column;
@@ -1075,9 +925,17 @@ onMounted(fetchEmployees)
 }
 
 .kpi-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 12px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-width: 0;
+  overflow-x: auto;
+  padding: 4px;
+}
+
+.kpi-grid > * {
+  flex: 1 0 140px;
+  min-width: 140px;
 }
 
 .dashboard-overview-grid {
@@ -1086,11 +944,8 @@ onMounted(fetchEmployees)
      viewport, while keeping every row fully visible. */
   flex: 0 0 auto;
   grid-template-columns: minmax(245px, 0.95fr) minmax(360px, 1.45fr) minmax(210px, 0.65fr);
-  grid-template-areas:
-    'demographics monitoring announcements'
-    'demographics monitoring announcements'
-    'demographics contracts .';
-  grid-template-rows: auto auto auto;
+  grid-template-areas: 'demographics monitoring sidebar';
+  align-items: start;
   gap: 12px;
   min-height: 0;
 }
@@ -1123,7 +978,7 @@ onMounted(fetchEmployees)
   grid-area: monitoring;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  grid-template-rows: repeat(2, minmax(0, 1fr));
+  grid-template-rows: repeat(2, auto);
   gap: 12px;
   min-height: 0;
   min-width: 0;
@@ -1139,11 +994,27 @@ onMounted(fetchEmployees)
 .monitoring-card {
   display: flex;
   flex-direction: column;
+  min-height: 339px;
+  max-height: 360px;
+  overflow: hidden;
+}
+
+.monitoring-card .monitoring-section {
+  flex-shrink: 0;
+}
+
+.monitoring-section--retirement {
+  background: linear-gradient(110deg, #fff8e5 0%, #fffcf4 55%, #ffffff 100%);
+}
+
+.monitoring-section--senior {
+  background: linear-gradient(110deg, #fff0f4 0%, #fff8fa 55%, #ffffff 100%);
 }
 
 .monitoring-card .monitoring-table {
+  flex: 1 1 auto;
   min-height: 0;
-  overflow: auto;
+  overflow: hidden;
 }
 
 .gender-card-section {
@@ -1154,14 +1025,6 @@ onMounted(fetchEmployees)
   border: 0;
   padding: 0;
 }
-
-/* .monitoring-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-content: start;
-  gap: 16px;
-  max-height: 280px;
-} */
 
 .demographics-header,
 .demographics-body,
@@ -1198,7 +1061,7 @@ onMounted(fetchEmployees)
 .section-kicker {
   color: #334155;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -1300,8 +1163,12 @@ onMounted(fetchEmployees)
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.contracts-ending-card {
-  grid-area: contracts;
+.dashboard-side-stack {
+  grid-area: sidebar;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
 }
 
 .summary-card {
@@ -1348,7 +1215,8 @@ onMounted(fetchEmployees)
 }
 
 .employee-monitoring-table :deep(.q-table__middle) {
-  max-height: 152px;
+  flex: 1 1 auto;
+  min-height: 0;
   overflow-y: auto;
 }
 
@@ -1579,37 +1447,51 @@ onMounted(fetchEmployees)
 }
 
 .contract-counts {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-  align-items: center;
-  gap: 10px;
-  margin-left: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  margin-top: 14px;
 }
 
 .contract-count-card {
-  min-width: 116px;
-  border: 1px solid #e8edf4;
-  border-radius: 8px;
-  background: #f8fafc;
-  padding: 8px 10px;
+  min-width: 0;
+  min-height: 58px;
+  border: 1px solid #e2ebe6;
+  border-radius: 10px;
+  background: #f7faf8;
+  padding: 12px 14px;
   display: flex;
   align-items: center;
-  gap: 9px;
+  gap: 16px;
+  justify-content: space-between;
+  color: inherit;
+  text-decoration: none;
+}
+
+.contract-count-card:hover,
+.contract-count-card:focus-visible {
+  background: #e6f3eb;
+  outline: 2px solid #006430;
+  outline-offset: 2px;
 }
 
 .count-label {
-  color: #64748b;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.1;
+  min-width: 0;
+  color: #52665a;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.4;
 }
 
 .count-value {
-  color: #172033;
-  font-size: 20px;
-  font-weight: 850;
-  line-height: 1;
+  flex-shrink: 0;
+  margin-left: auto;
+  color: #006430;
+  font-size: 24px;
+  font-weight: 800;
+  line-height: 1.2;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
 .contract-icon.incoming {
@@ -1675,8 +1557,7 @@ onMounted(fetchEmployees)
     grid-template-areas:
       'demographics'
       'monitoring'
-      'contracts'
-      'announcements';
+      'sidebar';
     grid-template-rows: auto;
   }
 
@@ -1687,7 +1568,7 @@ onMounted(fetchEmployees)
   .contract-counts {
     width: 100%;
     justify-content: flex-start;
-    margin-left: 48px;
+    margin-left: 0;
   }
 
   .summary-card {
@@ -1709,7 +1590,7 @@ onMounted(fetchEmployees)
     grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
     grid-template-areas:
       'demographics monitoring'
-      'contracts announcements';
+      'demographics sidebar';
     grid-template-rows: auto auto;
   }
 }
