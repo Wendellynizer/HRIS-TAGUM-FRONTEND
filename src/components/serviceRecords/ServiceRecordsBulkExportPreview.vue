@@ -119,7 +119,7 @@
                       <td>{{ value(row, ['office', 'Office', 'off_code'], 'LGU-TAGUM') }}</td>
                       <td>{{ money(salary(row)) }}</td>
                       <td>{{ gradeStep(row) }}</td>
-                      <td>{{ value(row, ['status', 'Status', 'stat_code']) }}</td>
+                      <td>{{ shortServiceStatus(row) }}</td>
                     </tr>
                   </tbody>
                 </table>
@@ -232,13 +232,30 @@
                           </td>
                           <td>{{ row.__filler ? '' : shortDate(row.to_date || row.ToDate) }}</td>
                           <td>{{ value(row, ['designation', 'Designation', 'desig_code']) }}</td>
-                          <td>{{ value(row, ['status', 'Status', 'stat_code']) }}</td>
+                          <td>{{ shortServiceStatus(row) }}</td>
                           <td>{{ money(salary(row)) }}</td>
                           <td>{{ value(row, ['office', 'Office', 'off_code']) }}</td>
                           <td>{{ value(row, ['branch', 'Branch', 'bran_code']) }}</td>
                           <td>{{ value(row, ['lv_remarks', 'LVRemarks']) }}</td>
-                          <td>{{ row.__filler ? '' : shortDate(row.sep_date || row.SepDate) }}</td>
-                          <td>{{ value(row, ['sep_cause', 'SepCause']) }}</td>
+                          <td>
+                            {{
+                              row.__filler
+                                ? ''
+                                : shortDate(
+                                    value(row, [
+                                      'separation_date',
+                                      'sep_date',
+                                      'SepDate',
+                                      'sepDate',
+                                    ]),
+                                  )
+                            }}
+                          </td>
+                          <td>
+                            {{
+                              value(row, ['separation_cause', 'sep_cause', 'SepCause', 'sepCause'])
+                            }}
+                          </td>
                         </tr>
                       </tbody>
                     </table>
@@ -291,9 +308,15 @@ import { computed, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
+import { serviceRecordRates } from '@/utils/serviceRecordRates'
 import { api } from '@/boot/api'
 import BASEURL from '@/services/baseUrls'
 import tagumLogo from '@/assets/tagumlogo.png'
+import {
+  serviceEmployeeMiddleName,
+  chronologicalServiceRows,
+  shortServiceStatus,
+} from '@/utils/serviceRecordExport'
 
 const props = defineProps({ modelValue: Boolean, employees: { type: Array, default: () => [] } })
 const emit = defineEmits(['update:modelValue'])
@@ -325,8 +348,9 @@ const previewPages = computed(() => {
   const rowsPerPage = template.value === 'official' ? 21 : 42
   return prepared.value.flatMap((employee) => {
     const chunks = []
+    const sortedServices = chronologicalServiceRows(employee.services)
     for (let start = 0; start < employee.services.length; start += rowsPerPage)
-      chunks.push(employee.services.slice(start, start + rowsPerPage))
+      chunks.push(sortedServices.slice(start, start + rowsPerPage))
     const pages = chunks.length ? chunks : [[]]
     return pages.map((services, index) => ({
       ...employee,
@@ -409,7 +433,7 @@ async function loadEmployees() {
           services,
           surname: profile?.surname || profile?.Surname || '',
           givenName: profile?.firstname || profile?.Firstname || '',
-          middleName: profile?.middlename || profile?.Middlename || '',
+          middleName: serviceEmployeeMiddleName(profile),
           birthdate: profile?.birthdate || profile?.BirthDate || profile?.birthDate || '',
           birthplace: profile?.birth_place || profile?.BirthPlace || profile?.birthPlace || '',
           maidenName:
@@ -451,12 +475,8 @@ function value(row, fields, fallback = '') {
   )
 }
 function salary(row) {
-  const map = {
-    day: ['daily_rate', 'rate_day', 'daily'],
-    month: ['monthly_rate', 'rate_mon', 'rate_month', 'salary'],
-    year: ['annual_rate', 'rate_year', 'rate_annual'],
-  }
-  return value(row, map[salaryBasis.value])
+  const key = { day: 'daily_rate', month: 'monthly_rate', year: 'annual_rate' }[salaryBasis.value]
+  return serviceRecordRates(row)[key]
 }
 function money(amount) {
   const number = Number(amount)
