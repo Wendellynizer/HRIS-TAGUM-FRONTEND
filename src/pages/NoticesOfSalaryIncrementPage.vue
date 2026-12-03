@@ -7,7 +7,7 @@
       />
       <div class="row q-gutter-sm items-center">
         <q-input v-model="period" outlined dense type="month" label="With increment for month" />
-        <q-input v-model="asOfDate" outlined dense type="date" label="Date as of" />
+        <!-- <q-input v-model="asOfDate" outlined dense type="date" label="Date as of" /> -->
         <!-- <q-toggle v-model="autoUpdate" dense label="Auto update" @update:model-value="prepareAll" /> -->
         <q-btn
           color="primary"
