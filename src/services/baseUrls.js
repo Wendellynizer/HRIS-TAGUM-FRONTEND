@@ -5,6 +5,7 @@
 
 const BASEURL = {
   PDS: '/pds',
+  DASHBOARD: '/dashboard',
   ANNOUNCEMENTS: '/announcements',
   EMPLOYEE_PROFILE: '/employee-profile',
   SERVICE_RECORD: '/service-records',
@@ -12,7 +13,6 @@ const BASEURL = {
   APPOINTMENT: (plantCodeId) => `/appointments/${plantCodeId}`,
   APPOINTMENT_DELETE: (plantCodeId) => `/appointments/${plantCodeId}/delete`,
   RENEWALS: '/renewals',
-  RENEWALS_OVERVIEW: '/renewals/overview',
   RENEWALS_RENEW: '/renewals/renew',
   DRAFTS: '/drafts',
   DRAFT: (id) => `/drafts/${id}`,
@@ -37,6 +37,7 @@ const BASEURL = {
   },
   LOOKUPS_SECTIONS: '/lookups/sections',
   LOOKUPS_STATUS: '/lookups/status',
+  LOOKUPS_SEPARATION_CAUSES: '/lookups/separation-causes',
   LOOKUPS_SALARY_SCHEDULES: '/lookups/salary-schedules',
 
   SERVICE_CHANGE_REQUESTS: '/service-change-requests',
