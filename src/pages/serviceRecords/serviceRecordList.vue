@@ -760,14 +760,25 @@
                 <span v-if="isFieldPending('SepCause')" class="pds-field-was"
                   >Was: {{ previousValueFor('SepCause') }}</span
                 >
-                <q-input
+                <q-select
                   v-model="serviceForm.SepCause"
                   outlined
                   dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
                   label="Sep. Cause"
+                  :input-value="comboInputs.SepCause"
+                  :options="filteredSeparationCauseOptions"
                   class="pds-field"
                   :class="{ 'pds-field-pending': isFieldPending('SepCause') }"
                   :readonly="!isFormEditable"
+                  @input-value="setComboInput('SepCause', $event)"
+                  @update:model-value="selectComboOption('SepCause', $event)"
+                  @blur="commitComboInput('SepCause')"
+                  @popup-hide="commitComboInput('SepCause')"
                 />
               </div>
 
@@ -805,14 +816,25 @@
                 <span v-if="isFieldPending('charges')" class="pds-field-was"
                   >Was: {{ previousValueFor('charges') }}</span
                 >
-                <q-input
+                <q-select
                   v-model="serviceForm.charges"
                   outlined
                   dense
+                  use-input
+                  hide-selected
+                  fill-input
+                  input-debounce="0"
+                  new-value-mode="add-unique"
                   label="Charges"
+                  :input-value="comboInputs.charges"
+                  :options="filteredChargesOptions"
                   class="pds-field"
                   :class="{ 'pds-field-pending': isFieldPending('charges') }"
                   :readonly="!isFormEditable"
+                  @input-value="setComboInput('charges', $event)"
+                  @update:model-value="selectComboOption('charges', $event)"
+                  @blur="commitComboInput('charges')"
+                  @popup-hide="commitComboInput('charges')"
                 />
               </div>
             </div>
@@ -927,6 +949,7 @@ import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 import { getInitials } from '@/utils/stringUtils'
+import { serviceRecordRates } from '@/utils/serviceRecordRates'
 // import {usePaginatedTable} from '@/composables/usePaginatedTable'
 import ServiceRecordExportDialog from '@/components/serviceRecords/ServiceRecordExportPreview.vue'
 
@@ -1007,6 +1030,8 @@ const originalSnapshot = ref(null)
 const confirmEditOpen = ref(false)
 const pendingPayload = ref(null)
 const comboInputs = reactive({
+  SepCause: '',
+  charges: '',
   branch: '',
   office: '',
   status: '',
@@ -1132,12 +1157,39 @@ const isFormEditable = computed(() => isCreate.value || isEdit.value)
 
 const branchOptions = computed(() => serviceRecordsStore.lookups.branches.map((b) => b.description))
 const officeOptions = computed(() => serviceRecordsStore.lookups.offices.map((o) => o.description))
-const statusOptions = computed(() => serviceRecordsStore.lookups.statuses.map((s) => s.description))
+function uniqueOptions(values) {
+  const options = new Map()
+  for (const value of values) {
+    const label = String(value ?? '')
+      .trim()
+      .replace(/\s+/g, ' ')
+    const key = normalizeComparisonText(label)
+    if (label && !options.has(key)) options.set(key, label)
+  }
+  return [...options.values()]
+}
+
+const statusOptions = computed(() =>
+  uniqueOptions(serviceRecordsStore.lookups.statuses.map((s) => s.description)),
+)
+const separationCauseOptions = computed(() =>
+  uniqueOptions([...serviceRecordsStore.lookups.separationCauses, serviceForm.SepCause]),
+)
+const chargesOptions = computed(() =>
+  uniqueOptions([
+    ...mergedServiceRows.value.map((row) => serviceFieldValue(row, 'charges')),
+    serviceForm.charges,
+  ]),
+)
 const designationOptions = computed(() => {
-  const selectedStatus = serviceRecordsStore.lookups.statuses.find(
-    (s) => s.description === serviceForm.status,
+  return uniqueOptions(
+    serviceRecordsStore.lookups.statuses
+      .filter(
+        (s) =>
+          normalizeComparisonText(s.description) === normalizeComparisonText(serviceForm.status),
+      )
+      .flatMap((s) => (s.designations ?? []).map((d) => d.description)),
   )
-  return (selectedStatus?.designations ?? []).map((d) => d.description)
 })
 const serviceRowsMatchingOtherFilters = computed(() => {
   const query = (serviceSearchQuery.value || '').toLowerCase().trim()
@@ -1611,9 +1663,7 @@ function fillServiceForm(row = {}) {
     app_code: stringCode(row.app_code),
     salary_grade: serviceFieldValue(row, 'salary_grade') || '',
     step: serviceFieldValue(row, 'step') || '',
-    daily_rate: serviceFieldValue(row, 'daily_rate') ?? 0,
-    monthly_rate: serviceFieldValue(row, 'monthly_rate') ?? 0,
-    annual_rate: serviceFieldValue(row, 'annual_rate') ?? 0,
+    ...serviceRecordRates(row),
     SepDate: normalizeDate(serviceFieldValue(row, 'SepDate')),
     SepCause: serviceFieldValue(row, 'SepCause') || '',
     LVRemarks: serviceFieldValue(row, 'LVRemarks') || '',
@@ -2017,6 +2067,8 @@ const filteredOfficeOptions = makeFilteredOptions(officeOptions, 'office')
 const filteredDivisionOptions = makeFilteredOptions(divisionOptions, 'division')
 const filteredSectionOptions = makeFilteredOptions(sectionOptions, 'section')
 const filteredStatusOptions = makeFilteredOptions(statusOptions, 'status')
+const filteredSeparationCauseOptions = makeFilteredOptions(separationCauseOptions, 'SepCause')
+const filteredChargesOptions = makeFilteredOptions(chargesOptions, 'charges')
 const filteredDesignationOptions = makeFilteredOptions(designationOptions, 'designation')
 const filteredSalaryGradeOptions = makeFilteredOptions(salaryGradeOptions, 'salary_grade')
 const filteredStepOptions = makeFilteredOptions(stepOptions, 'step')
@@ -2817,7 +2869,7 @@ watch(filteredServiceRows, () => {
 }
 
 .pds-modal-header {
-  background: linear-gradient(135deg, #1976d2, #1565c0);
+  background: linear-gradient(135deg, #1b8a3e, #44b868);
   flex-shrink: 0;
 }
 
@@ -2891,7 +2943,7 @@ watch(filteredServiceRows, () => {
   align-items: center;
   gap: 7px;
   padding: 10px 14px;
-  color: #1976d2;
+  color: #004d25;
   background: #eaeff6;
   border-bottom: 1px solid #f2f4f8;
   font-size: 13px;

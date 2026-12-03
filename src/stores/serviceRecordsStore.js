@@ -218,6 +218,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       branches: [],
       offices: [],
       statuses: [],
+      separationCauses: [],
       salarySchedules: [],
       sections: [],
     },
@@ -494,25 +495,28 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         api.get(BASEURL.LOOKUP.OFFICE),
         api.get(BASEURL.LOOKUPS_STATUS),
         api.get(BASEURL.LOOKUPS_SALARY_SCHEDULES),
+        api.get(BASEURL.LOOKUPS_SEPARATION_CAUSES),
       ])
 
-      const [branches, offices, statuses, salarySchedules] = results
+      const [branches, offices, statuses, salarySchedules, separationCauses] = results
       if (branches.status === 'fulfilled') this.lookups.branches = branches.value.data
       if (offices.status === 'fulfilled') this.lookups.offices = offices.value.data
       if (statuses.status === 'fulfilled') this.lookups.statuses = statuses.value.data
       if (salarySchedules.status === 'fulfilled')
         this.lookups.salarySchedules = salarySchedules.value.data
+      if (separationCauses.status === 'fulfilled')
+        this.lookups.separationCauses = separationCauses.value.data
 
       results.forEach((r, i) => {
         if (r.status === 'rejected') {
           console.error(
-            `Lookup [${['branches', 'offices', 'statuses', 'salarySchedules'][i]}] failed:`,
+            `Lookup [${['branches', 'offices', 'statuses', 'salarySchedules', 'separationCauses'][i]}] failed:`,
             r.reason,
           )
         }
       })
 
-      this.lookupsLoaded = true
+      this.lookupsLoaded = results.every((result) => result.status === 'fulfilled')
     },
 
     // async fetchBranches() {
