@@ -224,7 +224,7 @@
 
 <script setup>
 import { ref, watch, computed, onMounted } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import employeeProfileService from '@/services/employeeProfileService'
 import EmployeeProfileModal from '@/components/employee/EmployeeProfileModal.vue'
 import EmployeeDocumentsDialog from '@/components/employee/EmployeeDocumentsDialog.vue'
@@ -244,9 +244,17 @@ defineProps({
 
 const lookupStore = useLookupStore()
 const router = useRouter()
+const route = useRoute()
 
-const statusFilter = ref(null)
+const statusFilter = ref(typeof route.query.status === 'string' ? route.query.status : null)
 const officeFilter = ref(null)
+
+watch(
+  () => route.query.status,
+  (status) => {
+    statusFilter.value = typeof status === 'string' ? status : null
+  },
+)
 
 const statusOptions = computed(() =>
   lookupStore.employmentStatus.map((s) =>
