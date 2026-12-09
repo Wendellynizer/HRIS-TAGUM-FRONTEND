@@ -91,6 +91,7 @@ export const createBasePDS = () => ({
     gender: 'MAN',
     citizenship_status: 'byBirth',
     birth_country: '',
+    philsys_no: '',
   },
   pwd: {
     chronic: '0',
