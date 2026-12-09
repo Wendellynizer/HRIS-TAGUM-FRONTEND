@@ -60,6 +60,7 @@
               }
             "
             hide-bottom-space
+            :rules="[(val) => !!val || 'Field required']"
           >
             <template #no-option>
               <q-item
