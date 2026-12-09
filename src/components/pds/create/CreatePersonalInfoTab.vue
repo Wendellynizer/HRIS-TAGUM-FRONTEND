@@ -465,6 +465,17 @@
             class="pds-field upper-field"
           />
         </div>
+
+        <div class="col-12 col-md-4">
+          <q-input
+            v-model="modelValue.personal_addt.philsys_no"
+            label="PhilSys No."
+            mask="####-####-####-####"
+            outlined
+            dense
+            class="pds-field upper-field"
+          />
+        </div>
       </div>
 
       <q-separator />

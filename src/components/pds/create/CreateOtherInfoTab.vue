@@ -198,19 +198,19 @@
             before the last election to promote/actively campaign for a national or local candidate?
           </div>
           <div class="row q-gutter-md q-my-sm items-center">
-            <q-radio v-model="modelValue.local" val="YES" label="Yes" dense />
-            <q-radio v-model="modelValue.local" val="NO" label="No" dense />
+            <q-radio v-model="modelValue.personal_addt.local" val="YES" label="Yes" dense />
+            <q-radio v-model="modelValue.personal_addt.local" val="NO" label="No" dense />
           </div>
-          <div v-if="modelValue.local === 'YES'" class="q-mt-sm">
+          <div v-if="modelValue.personal_addt.local === 'YES'" class="q-mt-sm">
             <q-input
-              v-model="modelValue.rlocal"
+              v-model="modelValue.personal_addt.localdetails"
               outlined
               dense
               autofocus
               placeholder="If YES, give details"
               class="conditional-input upper-field"
               @update:model-value="
-                (val) => (modelValue.localdetails = val ? val.toUpperCase() : val)
+                (val) => (modelValue.personal_addt.localdetails = val ? val.toUpperCase() : val)
               "
               :rules="[(val) => !!val || 'Field is required']"
             />
@@ -226,19 +226,19 @@
             country?
           </div>
           <div class="row q-gutter-md q-my-sm items-center">
-            <q-radio v-model="modelValue.country" val="YES" label="Yes" dense />
-            <q-radio v-model="modelValue.country" val="NO" label="No" dense />
+            <q-radio v-model="modelValue.personal_addt.country" val="YES" label="Yes" dense />
+            <q-radio v-model="modelValue.personal_addt.country" val="NO" label="No" dense />
           </div>
-          <div v-if="modelValue.country === 'YES'" class="q-mt-sm">
+          <div v-if="modelValue.personal_addt.country === 'YES'" class="q-mt-sm">
             <q-input
-              v-model="modelValue.countrydetails"
+              v-model="modelValue.personal_addt.countrydetails"
               outlined
               dense
               autofocus
               placeholder="If YES, give details"
               class="conditional-input upper-field"
               @update:model-value="
-                (val) => (modelValue.countrydetails = val ? val.toUpperCase() : val)
+                (val) => (modelValue.personal_addt.countrydetails = val ? val.toUpperCase() : val)
               "
               :rules="[(val) => !!val || 'Field is required']"
             />
@@ -409,7 +409,7 @@ DECLARATION_KEYS.forEach((key) => {
 })
 
 if (props.modelValue.personal_addt) {
-  ;['ip', 'pwd', 'solo_p'].forEach((key) => {
+  ;['ip', 'pwd', 'solo_p', 'local', 'country'].forEach((key) => {
     if (
       props.modelValue.personal_addt[key] === null ||
       props.modelValue.personal_addt[key] === undefined ||

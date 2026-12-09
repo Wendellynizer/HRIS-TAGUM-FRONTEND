@@ -245,6 +245,17 @@
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
+          <InlineTextField
+            v-model="personalInfo.personal_addt.philsys_no"
+            label="PhilSys No."
+            field-name="personal_addt.philsys_no"
+            mask="####-####-####-####"
+            :record-id="recordId"
+            :save-handler="updateField"
+            mono
+          />
+        </div>
+        <div class="col-12 col-sm-6 col-md-4">
           <div class="data-field">
             <span class="field-label">Agency Employee No.</span>
             <p class="field-value font-mono">{{ personalInfo.control_no || '-' }}</p>
