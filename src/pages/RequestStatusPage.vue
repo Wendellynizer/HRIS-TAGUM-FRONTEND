@@ -114,7 +114,8 @@
           :columns="pendingColumns"
           row-key="requestKey"
           :loading="pendingLoading || requestLoading"
-          :pagination="pendingPagination"
+          v-model:pagination="pendingPagination"
+          :rows-per-page-options="[5, 10, 25, 50]"
           @request="onPendingRequest"
           class="request-table"
           no-data-label="No pending requests found"
@@ -144,34 +145,6 @@
               </q-btn>
             </q-td>
           </template>
-          <template #bottom>
-            <div class="row items-center justify-between full-width q-pa-sm">
-              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
-                <span>Records per page:</span>
-                <q-select
-                  :model-value="pendingPagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
-                  dense
-                  outlined
-                  options-dense
-                  class="rows-per-page-select"
-                  @update:model-value="onPendingRowsPerPageChange"
-                />
-                <span
-                  >{{ pendingRecords.from }}-{{ pendingRecords.to }} of
-                  {{ pendingRecords.total }}</span
-                >
-              </div>
-              <q-pagination
-                v-model="pendingPagination.page"
-                :max="pendingRecords.last_page || 1"
-                :max-pages="6"
-                boundary-numbers
-                direction-links
-                @update:model-value="fetchPendingRecords"
-              />
-            </div>
-          </template>
         </q-table>
       </q-card-section>
     </q-card>
@@ -192,7 +165,8 @@
           :columns="completedColumns"
           row-key="requestKey"
           :loading="completedLoading || requestLoading"
-          :pagination="completedPagination"
+          v-model:pagination="completedPagination"
+          :rows-per-page-options="[5, 10, 25, 50]"
           @request="onCompletedRequest"
           class="request-table"
           no-data-label="No approved or rejected requests found"
@@ -224,34 +198,6 @@
                 <q-tooltip>View Request</q-tooltip>
               </q-btn>
             </q-td>
-          </template>
-          <template #bottom>
-            <div class="row items-center justify-between full-width q-pa-sm">
-              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
-                <span>Records per page:</span>
-                <q-select
-                  :model-value="completedPagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
-                  dense
-                  outlined
-                  options-dense
-                  class="rows-per-page-select"
-                  @update:model-value="onCompletedRowsPerPageChange"
-                />
-                <span
-                  >{{ completedRecords.from }}-{{ completedRecords.to }} of
-                  {{ completedRecords.total }}</span
-                >
-              </div>
-              <q-pagination
-                v-model="completedPagination.page"
-                :max="completedRecords.last_page || 1"
-                :max-pages="6"
-                boundary-numbers
-                direction-links
-                @update:model-value="fetchCompletedRecords"
-              />
-            </div>
           </template>
         </q-table>
       </q-card-section>
@@ -305,6 +251,7 @@ import { storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
+import { useRequestCountsStore } from '@/stores/requestCountsStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 import ServiceRecordReviewDialog from '@/components/serviceRecords/ServiceRecordReviewDialog.vue'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
@@ -312,6 +259,7 @@ import { usePaginatedTable } from '@/composables/usePaginatedTable'
 const router = useRouter()
 const $q = useQuasar()
 const authStore = useAuthStore()
+const requestCountsStore = useRequestCountsStore()
 const serviceRecordsStore = useServiceRecordsStore()
 
 // const isSuperadmin = computed(
@@ -339,9 +287,9 @@ const filters = reactive({
 })
 
 const typeFilterOptions = [
-  { label: 'Addition', value: 'create' },
+  { label: 'Create', value: 'create' },
   { label: 'Edit', value: 'edit' },
-  { label: 'Deletion', value: 'delete' },
+  { label: 'Delete', value: 'delete' },
 ]
 
 const statusFilterOptions = [
@@ -356,7 +304,6 @@ const {
   searchQuery: pendingSearchQuery,
   fetchRecords: fetchPendingRecords,
   onRequest: onPendingRequest,
-  onRowsPerPageChange: onPendingRowsPerPageChange,
 } = usePaginatedTable((params) => paginateRequestRows(filteredPendingRequests.value, params), {
   initialPagination: { page: 1, rowsPerPage: 10, sortBy: 'requestedAt', descending: true },
   immediate: false,
@@ -369,7 +316,6 @@ const {
   searchQuery: completedSearchQuery,
   fetchRecords: fetchCompletedRecords,
   onRequest: onCompletedRequest,
-  onRowsPerPageChange: onCompletedRowsPerPageChange,
 } = usePaginatedTable((params) => paginateRequestRows(filteredCompletedRequests.value, params), {
   initialPagination: { page: 1, rowsPerPage: 10, sortBy: 'modifiedAt', descending: true },
   immediate: false,
@@ -585,7 +531,8 @@ const filteredCompletedRequests = computed(() =>
 )
 
 function paginateRequestRows(sourceRows, params) {
-  const sortBy = params.sortBy
+  const sortBy = params.sort_by ?? params.sortBy
+  const sortDirection = params.sort_direction ?? params.sortByDirection
   const sortedRows = sortBy
     ? [...sourceRows].sort((left, right) => {
         const leftValue = left?.[sortBy]
@@ -594,10 +541,10 @@ function paginateRequestRows(sourceRows, params) {
           numeric: true,
           sensitivity: 'base',
         })
-        return params.sortByDirection === 'desc' ? -result : result
+        return sortDirection === 'desc' ? -result : result
       })
     : sourceRows
-  const perPage = Math.max(1, Number(params.perPage) || 10)
+  const perPage = Math.max(1, Number(params.per_page ?? params.perPage) || 10)
   const total = sortedRows.length
   const lastPage = Math.max(1, Math.ceil(total / perPage))
   const currentPage = Math.min(Math.max(1, Number(params.page) || 1), lastPage)
@@ -832,6 +779,7 @@ async function approveSelected() {
     await serviceRecordsStore.approveChangeRequest(id)
     notify('positive', 'Request approved.', 'check_circle')
     viewDialogOpen.value = false
+    requestCountsStore.fetchCounts({ force: true })
     await refreshForRole()
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to approve request.', 'error')
@@ -849,6 +797,7 @@ async function confirmReject() {
     notify('info', 'Request rejected.', 'cancel')
     rejectDialogOpen.value = false
     viewDialogOpen.value = false
+    requestCountsStore.fetchCounts({ force: true })
     await refreshForRole()
   } catch (err) {
     notify('negative', err.response?.data?.message || 'Failed to reject request.', 'error')
