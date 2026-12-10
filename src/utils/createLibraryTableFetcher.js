@@ -1,5 +1,6 @@
 function paginateRows(rows, params) {
-  const sortBy = params.sortBy
+  const sortBy = params.sort_by ?? params.sortBy
+  const sortDirection = params.sort_direction ?? params.sortByDirection
   const sortedRows = sortBy
     ? [...rows].sort((left, right) => {
         const result = String(left?.[sortBy] ?? '').localeCompare(
@@ -7,10 +8,10 @@ function paginateRows(rows, params) {
           undefined,
           { numeric: true, sensitivity: 'base' },
         )
-        return params.sortByDirection === 'desc' ? -result : result
+        return sortDirection === 'desc' ? -result : result
       })
     : rows
-  const perPage = Math.max(1, Number(params.perPage) || 10)
+  const perPage = Math.max(1, Number(params.per_page ?? params.perPage) || 10)
   const total = sortedRows.length
   const lastPage = Math.max(1, Math.ceil(total / perPage))
   const currentPage = Math.min(Math.max(1, Number(params.page) || 1), lastPage)

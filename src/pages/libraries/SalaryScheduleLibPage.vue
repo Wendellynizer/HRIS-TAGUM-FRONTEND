@@ -136,6 +136,7 @@
           :columns="columns"
           row-key="row_key"
           v-model:pagination="tablePagination"
+          :rows-per-page-options="[5, 10, 25, 50]"
           :loading="loading"
           binary-state-sort
           class="pds-table"
@@ -204,41 +205,6 @@
                 <q-tooltip>Delete Salary Schedule</q-tooltip>
               </q-btn> -->
             </q-td>
-          </template>
-
-          <!-- Custom Pagination Slot -->
-          <template #bottom>
-            <div class="row items-center justify-between full-width q-pt-md">
-              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
-                <span class="text-weight-medium">Records per page:</span>
-                <q-select
-                  :model-value="tablePagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
-                  dense
-                  outlined
-                  options-dense
-                  class="rows-per-page-select"
-                  @update:model-value="onRowsPerPageChange"
-                />
-                <span class="q-ml-sm text-grey-7">
-                  {{ records.from }}-{{ records.to }} of {{ records.total }}
-                </span>
-              </div>
-
-              <q-pagination
-                v-model="tablePagination.page"
-                :max="records.last_page || 1"
-                :max-pages="6"
-                boundary-numbers
-                direction-links
-                color="grey-8"
-                active-color="primary"
-                active-text-color="white"
-                gutter="4px"
-                class="pds-pagination"
-                @update:model-value="fetchRecords"
-              />
-            </div>
           </template>
         </q-table>
       </q-card-section>
@@ -839,10 +805,10 @@ const fetchScheduleRows = createLibraryTableFetcher({
       )
     })
   },
-  shouldFilter: ({ search, status, grade, tranche, sortBy, sortByDirection }) =>
+  shouldFilter: ({ search, status, grade, tranche, sort_by, sort_direction }) =>
     Boolean(search?.trim() || status || grade || tranche) ||
-    sortBy !== 'salary_grade' ||
-    sortByDirection === 'desc',
+    sort_by !== 'salary_grade' ||
+    sort_direction === 'desc',
 })
 
 const {
@@ -853,7 +819,6 @@ const {
   searchQuery,
   fetchRecords,
   onRequest,
-  onRowsPerPageChange,
 } = usePaginatedTable(fetchScheduleRows, {
   initialPagination: { sortBy: 'salary_grade', descending: false, page: 1, rowsPerPage: 10 },
   immediate: false,
@@ -906,7 +871,7 @@ async function fetchSchedules({ refresh = false } = {}) {
 
 async function fetchScheduleOptions() {
   try {
-    const response = await libraryService.getSalarySchedules({ page: 1, perPage: 100 })
+    const response = await libraryService.getSalarySchedules({ page: 1, per_page: 100 })
     const payload = response.data
     const paginated = payload?.data ?? payload
     const rows = Array.isArray(paginated) ? paginated : (paginated?.data ?? [])
@@ -936,7 +901,7 @@ async function fetchScheduleOptions() {
 async function fetchStatuses() {
   statusesLoading.value = true
   try {
-    const response = await libraryService.getEmployeeStatuses({ page: 1, perPage: 100 })
+    const response = await libraryService.getEmployeeStatuses({ page: 1, per_page: 100 })
     const payload = response.data
     const rows = Array.isArray(payload) ? payload : (payload?.data ?? [])
     allStatuses.value = rows.map(mapStatus)
@@ -1504,55 +1469,6 @@ watch(
 
 .search-input :deep(.q-field__control) {
   border-radius: 8px;
-}
-
-.rows-per-page-select {
-  width: 80px;
-}
-
-.rows-per-page-select :deep(.q-field__control) {
-  min-height: 36px;
-  height: 36px;
-  border-radius: 4px;
-  background: #f8fafc;
-  padding: 0 4px 0 10px;
-}
-
-.rows-per-page-select :deep(.q-field__marginal) {
-  height: 36px;
-}
-
-.rows-per-page-select :deep(.q-field__native) {
-  min-height: 36px;
-  font-weight: 600;
-  color: #334155;
-  padding: 0;
-}
-
-:deep(.pds-pagination .q-btn) {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  border-radius: 4px !important;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-  transition: all 0.2s ease;
-}
-
-:deep(.pds-pagination .q-btn:hover) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-:deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1976d2) !important;
-  color: #ffffff !important;
-  border-color: var(--q-primary, #1976d2) !important;
-  box-shadow: 0 2px 4px rgba(27, 138, 62, 0.25);
 }
 
 .control-badge {
