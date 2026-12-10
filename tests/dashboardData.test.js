@@ -5,6 +5,7 @@ import {
   dashboardAges,
   dashboardGenders,
   dashboardEmployee,
+  normalizeLeaveBreakdown,
 } from '../src/utils/dashboardData.js'
 
 test('preserves backend status order while hiding zero-count statuses', () => {
@@ -136,4 +137,45 @@ test('counts all cursor pages rather than treating the displayed page as the tot
     ),
     null,
   )
+})
+
+test('normalizes array and object leave breakdowns with color coding and remainder fallback', () => {
+  const fromArray = normalizeLeaveBreakdown({
+    on_leave_count: 5,
+    leave_breakdown: [
+      { leave_type: 'Vacation Leave', count: 2 },
+      { leave_type: 'SICK_LEAVE', count: 2 },
+      { leave_type: 'Maternity Leave', count: 0 },
+    ],
+  })
+  assert.deepEqual(
+    fromArray.map(({ label, count, percent }) => [label, count, percent]),
+    [
+      ['Vacation Leave', 2, 40],
+      ['Sick Leave', 2, 40],
+      ['Other / Unspecified', 1, 20],
+    ],
+  )
+  assert.notEqual(fromArray[0].color, fromArray[1].color)
+  assert.notEqual(fromArray[1].color, fromArray[2].color)
+
+  const fromObject = normalizeLeaveBreakdown({
+    on_leave_count: 3,
+    on_leave_breakdown: { ON_LEAVE_AM: 1, VL: 2, SL: 0 },
+  })
+  assert.deepEqual(
+    fromObject.map(({ label, count }) => [label, count]),
+    [
+      ['On Leave (AM)', 1],
+      ['Vacation Leave', 2],
+    ],
+  )
+
+  const fallbackOnly = normalizeLeaveBreakdown({ on_leave_count: 2 })
+  assert.equal(fallbackOnly.length, 1)
+  assert.equal(fallbackOnly[0].label, 'Unspecified Leave')
+  assert.equal(fallbackOnly[0].count, 2)
+  assert.equal(fallbackOnly[0].isFallback, true)
+
+  assert.deepEqual(normalizeLeaveBreakdown({ on_leave_count: 0 }), [])
 })
