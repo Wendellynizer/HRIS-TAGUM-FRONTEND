@@ -352,6 +352,7 @@ import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
+import { useRequestCountsStore } from '@/stores/requestCountsStore'
 import pdsService from '@/services/pdsService'
 import employeeProfileService from '@/services/employeeProfileService'
 import { getInitials } from '@/utils/stringUtils'
@@ -361,6 +362,7 @@ const $q = useQuasar()
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const requestCountsStore = useRequestCountsStore()
 
 const canReview = computed(() => authStore.can('employeesPDS', 'edit'))
 
@@ -597,7 +599,7 @@ async function fetchData() {
   try {
     const [profileRes, requestsRes] = await Promise.all([
       employeeProfileService
-        .list({ control_no: employee.value, page: 1, perPage: 100 })
+        .list({ control_no: employee.value, page: 1, per_page: 100 })
         .catch(() => null),
       pdsService.listUpdateRequests(employee.value),
     ])
@@ -606,7 +608,11 @@ async function fetchData() {
     const profile = Array.isArray(profiles)
       ? profiles.find((row) => row.control_no === employee.value)
       : null
-    const grouped = requestsRes.data || {}
+    const rawPayload = requestsRes?.data
+    const grouped =
+      rawPayload?.data && typeof rawPayload.data === 'object' && !Array.isArray(rawPayload.data)
+        ? rawPayload.data
+        : rawPayload || {}
 
     employeeInfo.value = profile
       ? {
@@ -646,6 +652,7 @@ async function acceptRecord(row) {
     await pdsService.acceptUpdateRequest(row.section, row.id)
     processedState.set(key, 'accepted')
     rememberProcessedRow(row, 'accepted')
+    requestCountsStore.fetchCounts({ force: true })
     $q.notify({ type: 'positive', message: 'Update approved.' })
   } catch (error) {
     $q.notify({
@@ -680,6 +687,7 @@ async function acceptAll(section) {
     }
   }
   bulkBusy.value = null
+  if (ok > 0) requestCountsStore.fetchCounts({ force: true })
   $q.notify({
     type: fail ? 'warning' : 'positive',
     message: `${ok} approved${fail ? `, ${fail} failed` : ''}.`,
@@ -730,6 +738,7 @@ async function confirmDeny() {
     bulkBusy.value = null
     denyAllSection.value = null
     denyDialogOpen.value = false
+    if (ok > 0) requestCountsStore.fetchCounts({ force: true })
     $q.notify({
       type: fail ? 'warning' : 'negative',
       message: `${ok} denied${fail ? `, ${fail} failed` : ''}.`,
@@ -747,6 +756,7 @@ async function confirmDeny() {
     await pdsService.denyUpdateRequest(row.section, row.id, remarks)
     processedState.set(key, 'denied')
     rememberProcessedRow(row, 'denied', remarks)
+    requestCountsStore.fetchCounts({ force: true })
     denyDialogOpen.value = false
     denyTarget.value = null
     $q.notify({ type: 'negative', message: 'Update denied.' })
@@ -763,7 +773,11 @@ async function confirmDeny() {
 
 function openDocument(row) {
   if (!row.img) return
-  documentSrc.value = row.img
+  const raw = String(row.img).trim()
+  documentSrc.value =
+    raw.startsWith('data:') || raw.startsWith('http') || raw.startsWith('/')
+      ? raw
+      : `data:image/jpeg;base64,${raw}`
   documentDialogOpen.value = true
 }
 

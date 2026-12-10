@@ -615,7 +615,8 @@ export function expandRecordFields(record) {
     target: record.target || null,
     status: record.status ?? null,
     remarks: record.remarks ?? null,
-    requestDate: record.RequestDate || record.request_date || null,
+    requestDate:
+      record.RequestDate || record.request_date || record.created_at || record.submitted_at || null,
     img: record.img || null,
     hasImg: Boolean(record.img),
   }
