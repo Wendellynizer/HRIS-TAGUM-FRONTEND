@@ -1,6 +1,9 @@
 <template>
   <div class="q-pa-md dashboard-page">
-    <div class="dashboard-header-row">
+    <div
+      class="dashboard-header-row"
+      :class="{ 'dashboard-header-row--single': !requestCards.length }"
+    >
       <div class="dashboard-hero">
         <div class="hero-copy">
           <h1>Hello, {{ firstname || 'Guest User' }}</h1>
@@ -9,13 +12,39 @@
 
         <div class="hero-meta">
           <div class="hero-date">
-            <q-icon name="calendar_today" size="18px" />
-            {{ formattedToday }}
+            <!-- <q-icon name="calendar_today" size="18px" />
+            {{ formattedToday }} -->
+            <q-input
+              v-model="selectedDate"
+              outlined
+              dense
+              label="As of date"
+              readonly
+              style="max-width: 180px"
+            >
+              <template #append>
+                <q-icon name="event" class="cursor-pointer">
+                  <q-popup-proxy cover transition-show="scale" transition-hide="scale">
+                    <q-date
+                      v-model="selectedDate"
+                      mask="YYYY-MM-DD"
+                      today-btn
+                      :options="isNonFutureDate"
+                      :navigation-max-year-month="maxAsOfYearMonth"
+                    >
+                      <div class="row items-center justify-end">
+                        <q-btn v-close-popup label="Close" color="primary" flat />
+                      </div>
+                    </q-date>
+                  </q-popup-proxy>
+                </q-icon>
+              </template>
+            </q-input>
           </div>
         </div>
       </div>
 
-      <q-card class="card request-summary-card">
+      <q-card v-if="requestCards.length" class="card request-summary-card">
         <q-card-section class="request-summary-section">
           <div class="request-summary-heading">
             <q-avatar size="30px" class="request-summary-avatar">
@@ -27,7 +56,10 @@
             </div>
           </div>
 
-          <div class="request-summary-items">
+          <div
+            class="request-summary-items"
+            :class="{ 'request-summary-items--single': requestCards.length === 1 }"
+          >
             <button
               v-for="item in requestCards"
               :key="item.label"
@@ -55,48 +87,35 @@
     </q-banner>
     <q-linear-progress v-if="loading" indeterminate color="primary" />
 
-    <div class="kpi-grid">
-      <KPICard v-for="item in kpiCards" :key="item.label" :item="item" @select="handleKpiSelect" />
+    <div v-if="kpiCards.length" class="kpi-grid">
+      <KPICard
+        v-for="item in kpiCards"
+        :key="item.label"
+        :item="item"
+        :clickable="canViewEmployeeProfiles"
+        @select="handleKpiSelect"
+      />
     </div>
 
-    <div class="dashboard-overview-grid">
+    <div class="dashboard-overview-grid" :class="overviewGridClass">
       <div class="demographics-stack">
-        <q-card class="card workforce-card shadow-2">
+        <DailyManpowerCard :date="selectedDate" :data="dashboard.dtr_today" />
+
+        <q-card v-if="showWorkforceCard" class="card workforce-card shadow-2">
           <q-card-section class="demographics-header">
             <div class="row items-center justify-between q-col-gutter-md">
               <div class="row items-center justify-between q-mb-none q-col-gutter-sm">
                 <div class="row items-center q-gutter-sm">
-                  <q-avatar size="38px" class="section-icon info">
-                    <q-icon name="people" size="20px" />
+                  <q-avatar size="32px" class="section-icon info">
+                    <q-icon name="people" size="18px" />
                   </q-avatar>
 
                   <div class="col q-gutter-none">
                     <div class="text-subtitle1 text-weight-bold">Workforce Demographics</div>
-                    <div class="text-caption text-grey-6">Age and gender distribution</div>
+                    <div class="text-caption text-grey-6">{{ workforceSubtitle }}</div>
                   </div>
                 </div>
               </div>
-
-              <q-input
-                v-model="selectedDate"
-                outlined
-                dense
-                label="As of date"
-                readonly
-                style="max-width: 180px"
-              >
-                <template #append>
-                  <q-icon name="event" class="cursor-pointer">
-                    <q-popup-proxy cover transition-show="scale" transition-hide="scale">
-                      <q-date v-model="selectedDate" mask="YYYY-MM-DD" today-btn>
-                        <div class="row items-center justify-end">
-                          <q-btn v-close-popup label="Close" color="primary" flat />
-                        </div>
-                      </q-date>
-                    </q-popup-proxy>
-                  </q-icon>
-                </template>
-              </q-input>
             </div>
           </q-card-section>
 
@@ -106,28 +125,29 @@
             <q-inner-loading :showing="loading" color="primary" />
 
             <div class="demographics-grid">
-              <section class="age-distribution-panel">
+              <section v-if="canViewDemographics" class="age-distribution-panel">
                 <div class="section-kicker q-mb-sm">Age Distribution</div>
 
-                <div v-for="item in ageBrackets" :key="item.label" class="age-row">
-                  <div class="row justify-between">
-                    <span>{{ item.label }}</span>
-                    <span class="text-weight-bold">{{ item.value }}</span>
-                  </div>
+                <div class="age-rows-grid">
+                  <div v-for="item in ageBrackets" :key="item.label" class="age-row">
+                    <div class="row justify-between">
+                      <span>{{ item.label }}</span>
+                      <span class="text-weight-bold">{{ item.value }}</span>
+                    </div>
 
-                  <q-linear-progress
-                    :value="progressValue(item.value)"
-                    rounded
-                    size="7p  x"
-                    class="q-mt-xs"
-                  />
+                    <q-linear-progress
+                      :value="progressValue(item.value)"
+                      rounded
+                      size="4px"
+                      class="age-progress"
+                    />
+                  </div>
                 </div>
               </section>
 
-              <section class="gender-distribution-panel">
-                <div class="row items-center justify-between q-mb-md">
+              <section v-if="canViewGender" class="gender-distribution-panel">
+                <div class="row items-center justify-between q-mb-sm">
                   <div class="section-kicker">Gender Distribution</div>
-                  <div class="text-caption text-grey-6">{{ totalEmployees }} total employees</div>
                 </div>
 
                 <div class="gender-summary compact">
@@ -145,10 +165,10 @@
                     <q-linear-progress
                       :value="item.percent / 100"
                       rounded
-                      size="7px"
+                      size="4px"
                       :color="item.color"
                       track-color="grey-3"
-                      class="q-mt-sm"
+                      class="q-mt-xs"
                     />
                   </div>
                 </div>
@@ -158,8 +178,8 @@
         </q-card>
       </div>
 
-      <div class="monitoring-stack">
-        <q-card class="card monitoring-card shadow-1">
+      <div v-if="showMonitoringStack" class="monitoring-stack">
+        <q-card v-if="canViewRetiring" class="card monitoring-card shadow-1">
           <q-card-section class="monitoring-section monitoring-section--retirement">
             <div class="row items-center q-gutter-sm">
               <q-avatar size="36px" class="section-icon warning">
@@ -215,7 +235,7 @@
           </q-card-actions>
         </q-card>
 
-        <q-card class="card monitoring-card">
+        <q-card v-if="canViewSenior" class="card monitoring-card">
           <q-card-section class="monitoring-section monitoring-section--senior">
             <div class="row items-center q-gutter-sm">
               <q-avatar size="36px" class="section-icon danger">
@@ -272,8 +292,8 @@
         </q-card>
       </div>
 
-      <div class="dashboard-side-stack">
-        <q-card class="card contracts-ending-card">
+      <div v-if="showSideStack" class="dashboard-side-stack">
+        <q-card v-if="canViewContracts" class="card contracts-ending-card">
           <q-card-section class="contracts-section">
             <div class="contracts-heading">
               <q-avatar size="36px" class="section-icon accent">
@@ -291,21 +311,29 @@
               </div>
             </div>
             <div class="contract-counts">
-              <router-link
+              <component
+                :is="canViewServiceRecords ? 'router-link' : 'div'"
                 v-for="item in contractSummary"
                 :key="item.label"
                 class="contract-count-card"
-                :to="{ path: '/employee-profiles', query: { status: item.status } }"
-                :aria-label="`${item.label}: ${item.value} contracts ending soon. View employees.`"
+                :class="{ 'contract-count-card--static': !canViewServiceRecords }"
+                v-bind="
+                  canViewServiceRecords
+                    ? {
+                        to: '/renewals',
+                        'aria-label': `${item.label}: ${item.value} contracts ending soon. View renewals.`,
+                      }
+                    : {}
+                "
               >
                 <div class="count-label">{{ item.label }}</div>
                 <div class="count-value">{{ item.value.toLocaleString('en-US') }}</div>
-              </router-link>
+              </component>
             </div>
           </q-card-section>
         </q-card>
 
-        <q-card class="card announcement-card shadow-1">
+        <q-card v-if="canViewAnnouncements" class="card announcement-card shadow-1">
           <q-card-section class="announcement-section">
             <div class="row items-center q-gutter-sm q-mb-sm">
               <q-avatar size="34px" class="section-icon info">
@@ -427,6 +455,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useRouter } from 'vue-router'
 import KPICard from '@/components/dashboard/KPICard.vue'
+import DailyManpowerCard from '@/components/dashboard/DailyManpowerCard.vue'
 import dashboardService from '@/services/dashboardService'
 import {
   countDashboardRows,
@@ -437,18 +466,79 @@ import {
 } from '@/utils/dashboardData'
 import { useUserStore } from '@/stores/userStore.js'
 import { useRequestCountsStore } from '@/stores/requestCountsStore'
+import { usePermissions } from '@/composables/usePermissions'
 
 const router = useRouter()
 const userStore = useUserStore()
 const requestCountsStore = useRequestCountsStore()
+const { can, canAny } = usePermissions()
 const { firstname } = storeToRefs(userStore)
+
+const KPI_STATUS_PERMISSIONS = {
+  TOTAL: ['dashTotalActive'],
+  ELECTIVE: ['dashElectiveActive'],
+  APPOINTED: ['dashAppointedActive'],
+  'CO-TERMINOUS': ['dashCoterminousActive'],
+  REGULAR: ['dashPermanentActive'],
+  PERMANENT: ['dashPermanentActive'],
+  CASUAL: ['dashCasualActive'],
+  CONTRACTUAL: ['dashContractualActive', 'dashJobOrderActive'],
+  'JOB ORDER': ['dashContractualActive', 'dashJobOrderActive'],
+  HONORARIUM: ['dashHonorariumActive'],
+}
+
+const canViewEmployeeProfiles = computed(() => can('employeesprofile', 'view'))
+const canViewServiceRecords = computed(() => can('servicerecords', 'view'))
+const canViewPds = computed(() => can('employeesPDS', 'view'))
+
+const canViewDemographics = computed(() => can('dashDemographic', 'view'))
+const canViewGender = computed(() => can('dashGender', 'view'))
+const canViewRetiring = computed(() => can('dashRetiring', 'view'))
+const canViewSenior = computed(() => can('dashSenior', 'view'))
+const canViewContracts = computed(() => canAny(['dashContractMonitoring', 'dashContractExpiring']))
+const canViewAnnouncements = computed(() => can('dashAnnouncement', 'view'))
+
+const showWorkforceCard = computed(() => canViewDemographics.value || canViewGender.value)
+const workforceSubtitle = computed(() => {
+  if (canViewDemographics.value && canViewGender.value) return 'Age and gender distribution'
+  if (canViewDemographics.value) return 'Age distribution'
+  return 'Gender distribution'
+})
+
+const showMonitoringStack = computed(() => canViewRetiring.value || canViewSenior.value)
+const showSideStack = computed(() => canViewContracts.value || canViewAnnouncements.value)
+
+const overviewGridClass = computed(() => {
+  if (!showMonitoringStack.value && !showSideStack.value) {
+    return 'dashboard-overview-grid--only-demographics'
+  }
+  if (!showSideStack.value) return 'dashboard-overview-grid--no-sidebar'
+  if (!showMonitoringStack.value) return 'dashboard-overview-grid--no-monitoring'
+  return ''
+})
+
+function canViewKpi(item) {
+  const statusKey = item.status ? String(item.status).trim().toUpperCase() : 'TOTAL'
+  const mkeys = KPI_STATUS_PERMISSIONS[statusKey]
+  if (!mkeys) return true
+  return canAny(mkeys)
+}
 
 const dashboard = ref({})
 const loadError = ref('')
 const loadingPage = ref('')
 let requestVersion = 0
 const loading = ref(false)
-const selectedDate = ref(new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }))
+function getTodayManilaDate() {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' })
+}
+
+const selectedDate = ref(getTodayManilaDate())
+const maxAsOfYearMonth = computed(() => getTodayManilaDate().slice(0, 7).replace('-', '/'))
+
+function isNonFutureDate(date) {
+  return date <= getTodayManilaDate().replaceAll('-', '/')
+}
 const currentAnnouncementIndex = ref(0)
 let announcementRotationTimer = null
 const announcements = ref([])
@@ -561,37 +651,41 @@ onBeforeUnmount(() => {
   }
 })
 
-const formattedToday = computed(() => {
-  const now = new Date()
-  return now.toLocaleDateString('en-US', {
-    weekday: 'long',
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-  })
-})
+// const formattedToday = computed(() => {
+//   const now = new Date()
+//   return now.toLocaleDateString('en-US', {
+//     weekday: 'long',
+//     year: 'numeric',
+//     month: 'long',
+//     day: 'numeric',
+//   })
+// })
 
 // const asOfDate = computed(() => parseDate(selectedDate.value) || new Date())
 // const displaySelectedDate = computed(() => formatDate(asOfDate.value))
 
 const totalEmployees = computed(() => dashboard.value.total_active_employees ?? 0)
 const genderSummary = computed(() => dashboardGenders(dashboard.value))
-const kpiCards = computed(() => dashboardKpis(dashboard.value))
+const kpiCards = computed(() => dashboardKpis(dashboard.value).filter(canViewKpi))
 
-const requestCards = computed(() => [
-  {
-    label: 'Service Record Requests',
-    value: requestCountsStore.servicePending,
-    icon: 'pending_actions',
-    route: '/request-status',
-  },
-  {
-    label: 'PDS Update Requests',
-    value: requestCountsStore.pdsPending,
-    icon: 'edit_note',
-    route: '/request-status/pds-requests',
-  },
-])
+const requestCards = computed(() =>
+  [
+    {
+      label: 'Service Record Requests',
+      value: requestCountsStore.servicePending,
+      icon: 'pending_actions',
+      route: '/request-status',
+      visible: canViewServiceRecords.value,
+    },
+    {
+      label: 'PDS Update Requests',
+      value: requestCountsStore.pdsPending,
+      icon: 'edit_note',
+      route: '/request-status/pds-requests',
+      visible: canViewPds.value,
+    },
+  ].filter((item) => item.visible),
+)
 
 const ageBrackets = computed(() => dashboardAges(dashboard.value))
 const retirementSoon = computed(() =>
@@ -667,9 +761,14 @@ function handleKpiSelect(item = {}) {
     return
   }
 
+  if (!canViewEmployeeProfiles.value) return
+
   router.push({
     path: '/employee-profiles',
-    query: item.status ? { status: item.status } : {},
+    query: {
+      is_active: '1',
+      ...(item.status ? { status: item.status } : {}),
+    },
   })
 }
 
@@ -684,11 +783,12 @@ async function fetchDashboard() {
     const response = await dashboardService.get({ as_of_date: selectedDate.value, per_page: 6 })
     if (version !== requestVersion) return
     const data = response.data.data
+    const countSections = [
+      ...(canViewRetiring.value ? [['approaching_retirement', 'retirement_cursor']] : []),
+      ...(canViewSenior.value ? [['senior_employees', 'seniors_cursor']] : []),
+    ]
     const totals = await Promise.all(
-      [
-        ['approaching_retirement', 'retirement_cursor'],
-        ['senior_employees', 'seniors_cursor'],
-      ].map(async ([section, cursorParameter]) => {
+      countSections.map(async ([section, cursorParameter]) => {
         const total = await countDashboardRows(
           data[section],
           async (cursor) => {
@@ -741,7 +841,18 @@ async function changePage(section, cursorParameter, direction) {
   }
 }
 
-watch(selectedDate, fetchDashboard, { immediate: true })
+watch(
+  selectedDate,
+  (newDate) => {
+    const today = getTodayManilaDate()
+    if (newDate && newDate > today) {
+      selectedDate.value = today
+      return
+    }
+    fetchDashboard()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>
@@ -778,7 +889,7 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 100px);
-  gap: 16px;
+  gap: 8px;
 }
 
 .dashboard-hero {
@@ -790,7 +901,8 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   border: 1px solid rgba(101, 184, 125, 0.34);
   border-radius: 8px;
   padding: 14px 24px;
-  background: linear-gradient(135deg, #e6f3eb 0%, #c2e0cc 45%, #8fc7a2 100%);
+  /* background: linear-gradient(135deg, #e6f3eb 0%, #c2e0cc 45%, #8fc7a2 100%); */
+  background: linear-gradient(135deg, #8fc7a2 0%, #c2e0cc 45%, #e6f3eb 100%);
   box-shadow: 0 20px 46px rgba(0, 100, 48, 0.13);
 }
 
@@ -798,6 +910,10 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   display: grid;
   grid-template-columns: minmax(0, 7fr) minmax(320px, 3fr);
   gap: 12px;
+}
+
+.dashboard-header-row--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .request-summary-card {
@@ -836,6 +952,10 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
+}
+
+.request-summary-items--single {
+  grid-template-columns: minmax(0, 1fr);
 }
 
 .request-summary-item {
@@ -930,7 +1050,7 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   gap: 10px;
   min-width: 0;
   overflow-x: auto;
-  padding: 4px;
+  padding: 0 4px;
 }
 
 .kpi-grid > * {
@@ -943,16 +1063,72 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   /* Size rows from their content instead of stretching empty tables to the
      viewport, while keeping every row fully visible. */
   flex: 0 0 auto;
-  grid-template-columns: minmax(245px, 0.95fr) minmax(360px, 1.45fr) minmax(210px, 0.65fr);
+  grid-template-columns: minmax(300px, 1.2fr) minmax(320px, 1.2fr) minmax(210px, 0.65fr);
   grid-template-areas: 'demographics monitoring sidebar';
   align-items: start;
   gap: 12px;
   min-height: 0;
 }
 
+.dashboard-overview-grid--no-sidebar {
+  grid-template-columns: minmax(300px, 1fr) minmax(320px, 1fr);
+  grid-template-areas: 'demographics monitoring';
+}
+
+.dashboard-overview-grid--no-monitoring {
+  grid-template-columns: minmax(300px, 1.35fr) minmax(240px, 0.85fr);
+  grid-template-areas: 'demographics sidebar';
+}
+
+.dashboard-overview-grid--only-demographics {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-areas: 'demographics';
+}
+
+.age-rows-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 16px;
+  row-gap: 8px;
+}
+
+.age-rows-grid .age-row {
+  margin-bottom: 8px;
+}
+
 .age-row {
-  margin-bottom: 13px;
-  font-size: 14px;
+  margin-bottom: 6px;
+  font-size: 12px;
+  line-height: 1.3;
+}
+
+.age-progress {
+  margin-top: 2px;
+}
+
+.workforce-card .demographics-header {
+  padding: 14px 12px;
+}
+
+.workforce-card .demographics-body {
+  padding: 10px 12px;
+}
+
+.workforce-card .demographics-grid {
+  gap: 8px;
+}
+
+.workforce-card .age-distribution-panel,
+.workforce-card .gender-distribution-panel {
+  padding: 8px 10px;
+}
+
+.workforce-card .gender-summary.compact {
+  gap: 6px;
+}
+
+.workforce-card .gender-summary-row .text-body2 {
+  font-size: 12px;
 }
 
 .age-row:last-child {
@@ -1097,9 +1273,9 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   background: #d81b60;
 }
 
-.gender-marker.unspecified {
+/* .gender-marker.unspecified {
   background: #607d8b;
-}
+} */
 
 .gender-card {
   width: 100%;
@@ -1475,6 +1651,12 @@ watch(selectedDate, fetchDashboard, { immediate: true })
   outline-offset: 2px;
 }
 
+.contract-count-card--static:hover,
+.contract-count-card--static:focus-visible {
+  background: #f7faf8;
+  outline: none;
+}
+
 .count-label {
   min-width: 0;
   color: #52665a;
@@ -1554,11 +1736,14 @@ watch(selectedDate, fetchDashboard, { immediate: true })
 
   .dashboard-overview-grid {
     grid-template-columns: 1fr;
-    grid-template-areas:
-      'demographics'
-      'monitoring'
-      'sidebar';
+    grid-template-areas: none;
     grid-template-rows: auto;
+  }
+
+  .demographics-stack,
+  .monitoring-stack,
+  .dashboard-side-stack {
+    grid-area: auto;
   }
 
   .contracts-heading {
@@ -1586,7 +1771,9 @@ watch(selectedDate, fetchDashboard, { immediate: true })
 }
 
 @media (min-width: 961px) and (max-width: 1100px) {
-  .dashboard-overview-grid {
+  .dashboard-overview-grid:not(.dashboard-overview-grid--no-sidebar):not(
+      .dashboard-overview-grid--no-monitoring
+    ):not(.dashboard-overview-grid--only-demographics) {
     grid-template-columns: minmax(0, 1fr) minmax(280px, 0.9fr);
     grid-template-areas:
       'demographics monitoring'
