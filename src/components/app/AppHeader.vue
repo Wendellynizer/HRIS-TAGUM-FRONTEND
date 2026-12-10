@@ -144,7 +144,7 @@
 </template>
 
 <script setup>
-import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useQuasar } from 'quasar'
 import { useRouter } from 'vue-router'
@@ -175,7 +175,6 @@ const {
   loaded: notifsLoaded,
 } = storeToRefs(notificationStore)
 
-let pollTimer = null
 const markingAll = ref(false)
 
 function refreshNotifications() {
@@ -251,9 +250,6 @@ async function markAllRead() {
 
 onMounted(() => {
   notificationStore.fetchRecent({ limit: 8 })
-  pollTimer = setInterval(() => {
-    if (authStore.isAuthenticated) notificationStore.fetchRecent({ limit: 8, force: true })
-  }, 60000)
 })
 
 watch(
@@ -263,10 +259,6 @@ watch(
     else notificationStore.reset()
   },
 )
-
-onUnmounted(() => {
-  if (pollTimer) clearInterval(pollTimer)
-})
 
 const userInitials = computed(() => {
   const firstInitial = firstname.value?.charAt(0) || ''

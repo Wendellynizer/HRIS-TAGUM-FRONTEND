@@ -178,7 +178,8 @@ export const useAuthStore = defineStore('auth', () => {
 
     return PERMISSION_ACTIONS.reduce((acc, action) => {
       // The API exposes DB-style columns (`tview`); PermissionService uses `view`.
-      acc[action] = Boolean(flags[action] ?? flags[`t${action}`])
+      const raw = flags[action] ?? flags[`t${action}`]
+      acc[action] = raw === true || Number(raw) === 1
       return acc
     }, {})
   }
