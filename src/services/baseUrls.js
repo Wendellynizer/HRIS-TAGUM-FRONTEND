@@ -13,6 +13,8 @@ const BASEURL = {
   APPOINTMENT: (plantCodeId) => `/appointments/${plantCodeId}`,
   APPOINTMENT_DELETE: (plantCodeId) => `/appointments/${plantCodeId}/delete`,
   RENEWALS: '/renewals',
+  RENEWALS_EXPIRING_COUNTS: '/renewals/expiring-counts',
+  RENEWALS_EXPIRING_EMPLOYEES: '/renewals/expiring-employees',
   RENEWALS_RENEW: '/renewals/renew',
   DRAFTS: '/drafts',
   DRAFT: (id) => `/drafts/${id}`,
@@ -52,11 +54,16 @@ const BASEURL = {
   SERVICE_CHANGE_REQUEST_REQUEST_DELETE: (serviceId) =>
     `/service-change-requests/request-delete/${serviceId}`,
 
-  PDS_UPDATE_REQUESTS: (employee) => `pds/request-updates/${employee}`,
+  PDS_UPDATE_REQUESTS: (employee) => `/pds/request-updates/${encodeURIComponent(employee)}`,
   PDS_UPDATE_REQUESTS_EMPLOYEES: '/pds/request-updates/employees',
   PDS_UPDATE_REQUESTS_HISTORY: '/pds/request-updates/history',
-  PDS_UPDATE_REQUEST_APPROVE: (section, id) => `pds/request-updates/${section}/${id}/approve`,
-  PDS_UPDATE_REQUEST_REJECT: (section, id) => `pds/request-updates/${section}/${id}/reject`,
+  PDS_UPDATE_REQUESTS_HISTORY_EMPLOYEES: '/pds/request-updates/history/employees',
+  PDS_UPDATE_REQUESTS_EMPLOYEE_HISTORY: (controlNo) =>
+    `/pds/request-updates/history/employees/${encodeURIComponent(controlNo)}`,
+  PDS_UPDATE_REQUEST_APPROVE: (section, id) =>
+    `/pds/request-updates/${encodeURIComponent(section)}/${encodeURIComponent(id)}/approve`,
+  PDS_UPDATE_REQUEST_REJECT: (section, id) =>
+    `/pds/request-updates/${encodeURIComponent(section)}/${encodeURIComponent(id)}/reject`,
 
   NOTIFICATIONS: '/notifications',
   NOTIFICATIONS_PREVIEW: '/notifications/preview',
