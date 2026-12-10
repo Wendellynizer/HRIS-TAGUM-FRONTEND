@@ -1,7 +1,6 @@
 <template>
   <q-dialog
     :model-value="modelValue"
-    maximized
     transition-show="slide-up"
     transition-hide="slide-down"
     @update:model-value="emit('update:modelValue', $event)"
@@ -111,7 +110,7 @@
               <div class="preview-subtitle">( To be accomplished by employer )</div>
 
               <div class="bio-grid">
-                <div class="bio-label text-[11px]">NAME</div>
+                <div class="bio-label">NAME</div>
                 <div class="bio-line">{{ settings.surname }}</div>
                 <div class="bio-line">{{ settings.givenName }}</div>
                 <div class="bio-line">{{ settings.middleName }}</div>
@@ -123,7 +122,7 @@
               <div class="bio-desc1">*If married woman give also full maiden name</div>
 
               <div class="bio-birth">
-                <div class="bio-label text-[11px]">BIRTH</div>
+                <div class="bio-label">BIRTH</div>
                 <div class="bio-line">{{ exportEmployee.birthdate }}</div>
                 <div class="bio-line">{{ exportEmployee.birthplace }}</div>
                 <div></div>
@@ -154,79 +153,115 @@
                     </colgroup>
                     <thead>
                       <tr>
-                        <th colspan="2">SERVICE<br /><span>Inclusive Dates</span></th>
+                        <th colspan="2">SERVICE</th>
                         <th colspan="3">RECORD OF APPOINTMENT</th>
                         <th colspan="2">OFFICE/ENTITY/DIVISION</th>
                         <th>LV/ABS</th>
                         <th colspan="2">SEPARATION</th>
                       </tr>
                       <tr>
-                        <th>From</th>
-                        <th>To</th>
+                        <th colspan="2">Inclusive Dates</th>
                         <th>Designation</th>
                         <th>Status</th>
                         <th>{{ salaryColumnLabel }}</th>
-                        <th>Station/Place</th>
+                        <th rowspan="2">Station/Place<br />of Assignment</th>
                         <th>Branch</th>
                         <th>W/o Pay</th>
                         <th>Date</th>
                         <th>Cause</th>
                       </tr>
+                      <tr>
+                        <th>From</th>
+                        <th>To</th>
+                        <th colspan="3"></th>
+                        <th></th>
+                        <th></th>
+                        <th colspan="2"></th>
+                      </tr>
                     </thead>
                     <tbody>
-                      <tr
+                      <template
                         v-for="(row, idx) in pageRows"
                         :key="row.__filler ? `filler-${pageIdx}-${idx}` : getServiceRowKey(row)"
-                        :class="{ 'filler-row': row.__filler }"
                       >
-                        <td>
-                          {{
-                            row.__filler
-                              ? ''
-                              : shortDate(serviceValue(row, ['from_date', 'FromDate']))
-                          }}
-                        </td>
-                        <td>
-                          {{
-                            row.__filler ? '' : shortDate(serviceValue(row, ['to_date', 'ToDate']))
-                          }}
-                        </td>
-                        <td>
-                          {{
-                            cellValue(row, [
-                              'designation',
-                              'Designation',
-                              'desig_code',
-                              'DesigCode',
-                            ])
-                          }}
-                        </td>
-                        <td>
-                          {{ cellValue(row, ['status', 'Status', 'stat_code', 'StatCode']) }}
-                        </td>
-                        <td class="text-right text-weight-bold">
-                          {{ rowSalary(row) }}
-                        </td>
-                        <td>
-                          {{ cellValue(row, ['office', 'Office', 'off_code', 'OffCode']) }}
-                        </td>
-                        <td>
-                          {{ cellValue(row, ['branch', 'Branch', 'bran_code', 'BranCode']) }}
-                        </td>
-                        <td>
-                          {{
-                            cellValue(row, ['lv_remarks', 'LVRemarks'], row.__filler ? '' : 'NONE')
-                          }}
-                        </td>
-                        <td>
-                          {{
-                            row.__filler
-                              ? ''
-                              : shortDate(serviceValue(row, ['sep_date', 'SepDate']))
-                          }}
-                        </td>
-                        <td>{{ cellValue(row, ['sep_cause', 'SepCause']) }}</td>
-                      </tr>
+                        <tr :class="{ 'filler-row': row.__filler }">
+                          <td>
+                            {{
+                              row.__filler
+                                ? ''
+                                : shortDate(serviceValue(row, ['from_date', 'FromDate']))
+                            }}
+                          </td>
+                          <td>
+                            {{
+                              row.__filler
+                                ? ''
+                                : shortDate(serviceValue(row, ['to_date', 'ToDate']))
+                            }}
+                          </td>
+                          <td>
+                            {{
+                              cellValue(row, [
+                                'designation',
+                                'Designation',
+                                'desig_code',
+                                'DesigCode',
+                              ])
+                            }}
+                          </td>
+                          <td class="status-cell">{{ shortServiceStatus(row) }}</td>
+                          <td class="text-right text-weight-bold">
+                            {{ rowSalary(row) }}
+                          </td>
+                          <td>
+                            {{ cellValue(row, ['office', 'Office', 'off_code', 'OffCode']) }}
+                          </td>
+                          <td>
+                            {{ cellValue(row, ['branch', 'Branch', 'bran_code', 'BranCode']) }}
+                          </td>
+                          <td>
+                            {{
+                              cellValue(
+                                row,
+                                ['lv_remarks', 'LVRemarks'],
+                                row.__filler ? '' : 'NONE',
+                              )
+                            }}
+                          </td>
+                          <td>
+                            {{
+                              row.__filler || serviceTermNote(row)
+                                ? ''
+                                : shortDate(
+                                    serviceValue(row, [
+                                      'separation_date',
+                                      'sep_date',
+                                      'SepDate',
+                                      'sepDate',
+                                    ]),
+                                  )
+                            }}
+                          </td>
+                          <td>
+                            {{
+                              serviceTermNote(row)
+                                ? ''
+                                : cellValue(row, [
+                                    'separation_cause',
+                                    'sep_cause',
+                                    'SepCause',
+                                    'sepCause',
+                                  ])
+                            }}
+                          </td>
+                        </tr>
+                        <tr v-if="serviceTermNote(row)" class="term-row">
+                          <td v-for="column in 7" :key="column"></td>
+                          <td colspan="3">
+                            <span>{{ serviceTermNote(row) }}</span>
+                          </td>
+                        </tr>
+                      </template>
                     </tbody>
                   </table>
                 </div>
@@ -278,7 +313,14 @@ import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
+import { serviceRecordRates } from '@/utils/serviceRecordRates'
 import tagumLogo from '@/assets/tagumlogo.png'
+import {
+  serviceEmployeeMiddleName,
+  chronologicalServiceRows,
+  shortServiceStatus,
+  serviceTermNote,
+} from '@/utils/serviceRecordExport'
 
 const props = defineProps({
   modelValue: {
@@ -357,17 +399,27 @@ watch(
     if (isOpen) {
       previewScale.value = 1
       settings.givenName = props.employee?.Firstname || props.employee?.firstname || ''
-      settings.middleName = props.employee?.Middlename || props.employee?.middlename || ''
+      settings.middleName = serviceEmployeeMiddleName(props.employee)
       settings.surname = props.employee?.Surname || props.employee?.surname || ''
     }
   },
 )
 
-const exportRows = computed(() => (settings.useFilteredRows ? props.filteredRows : props.allRows))
+// Employee details can arrive after the dialog has opened.
+watch(
+  () => serviceEmployeeMiddleName(props.employee),
+  (middleName) => {
+    if (props.modelValue) settings.middleName = middleName
+  },
+)
+
+const exportRows = computed(() =>
+  chronologicalServiceRows(settings.useFilteredRows ? props.filteredRows : props.allRows),
+)
 const exportEmployee = computed(() => ({
   surname: props.employee?.Surname || props.employee?.surname || '',
   givenName: props.employee?.Firstname || props.employee?.firstname || '',
-  middleName: props.employee?.Middlename || props.employee?.middlename || '',
+  middleName: serviceEmployeeMiddleName(props.employee),
   birthdate: longDate(
     props.employee?.birthdate || props.employee?.BirthDate || props.employee?.birthDate || '',
   ),
@@ -375,26 +427,46 @@ const exportEmployee = computed(() => ({
     props.employee?.birth_place || props.employee?.BirthPlace || props.employee?.birthPlace || '',
 }))
 
-// repeats the exact same header/note/footer/page-number layout.
+// Reserve room for wrapped cells on the Letter form, including the footer.
 const ROWS_PER_PAGE = 21
+const BODY_HEIGHT = 420
 
-// Splits the export rows into fixed-size pages.
+function estimatedRowHeight(row) {
+  const columns = [
+    [['designation', 'Designation', 'desig_code', 'DesigCode'], 24],
+    [['office', 'Office', 'off_code', 'OffCode'], 19],
+    [['branch', 'Branch', 'bran_code', 'BranCode'], 12],
+    [['lv_remarks', 'LVRemarks'], 8],
+    [['separation_cause', 'sep_cause', 'SepCause', 'sepCause'], 11],
+  ]
+  const lines = Math.max(
+    ...columns.map(([fields, width]) =>
+      Math.ceil(String(serviceValue(row, fields) || '').length / width),
+    ),
+  )
+  return Math.max(20, lines * 11 + 6) + (serviceTermNote(row) ? 26 : 0)
+}
+
+// Keep short records compact while allowing long appointments to wrap.
 const pages = computed(() => {
   const rows = exportRows.value
   const chunks = []
-
-  if (rows.length === 0) {
-    chunks.push([])
-  } else {
-    for (let i = 0; i < rows.length; i += ROWS_PER_PAGE) {
-      chunks.push(rows.slice(i, i + ROWS_PER_PAGE))
+  let chunk = []
+  let usedHeight = 0
+  for (const row of rows) {
+    const height = estimatedRowHeight(row)
+    if (chunk.length && (usedHeight + height > BODY_HEIGHT || chunk.length === ROWS_PER_PAGE)) {
+      chunks.push(chunk)
+      chunk = []
+      usedHeight = 0
     }
+    chunk.push(row)
+    usedHeight += height
   }
-
+  if (chunk.length || !chunks.length) chunks.push(chunk)
   return chunks.map((chunk) => {
-    const fillerCount = ROWS_PER_PAGE - chunk.length
-    const fillers = Array.from({ length: fillerCount }, () => ({ __filler: true }))
-    return [...chunk, ...fillers]
+    // One flexible blank row extends the column rules to the bottom of the form.
+    return [...chunk, { __filler: true }]
   })
 })
 
@@ -403,7 +475,7 @@ const totalPages = computed(() => pages.value.length)
 function createDefaultSettings() {
   return {
     givenName: props.employee?.Firstname || props.employee?.firstname || '',
-    middleName: props.employee?.Middlename || props.employee?.middlename || '',
+    middleName: serviceEmployeeMiddleName(props.employee),
     surname: props.employee?.Surname || props.employee?.surname || '',
     reportDate: new Date().toISOString().split('T')[0],
     purpose: 'RECORDS UPDATE',
@@ -423,20 +495,16 @@ function closePreview() {
   emit('update:modelValue', false)
 }
 
-const SALARY_FIELD_MAP = {
-  day: ['daily_rate', 'rate_day', 'daily', 'rateDay', 'RateDay'],
-  month: ['monthly_rate', 'rate_mon', 'rate_month', 'monthly', 'salary', 'RateMon'],
-  year: ['annual_rate', 'rate_year', 'rate_annual', 'annual', 'RateYear'],
-}
-
 const salaryColumnLabel = computed(() => {
   return { day: 'Salary/Day', month: 'Salary/Month', year: 'Salary/Year' }[settings.salaryBasis]
 })
 
 function rowSalary(row) {
   if (row?.__filler) return ''
-  const fields = SALARY_FIELD_MAP[settings.salaryBasis] || SALARY_FIELD_MAP.year
-  return moneyLabel(serviceValue(row, fields))
+  const key = { day: 'daily_rate', month: 'monthly_rate', year: 'annual_rate' }[
+    settings.salaryBasis
+  ]
+  return moneyLabel(serviceRecordRates(row)[key])
 }
 
 async function downloadExportPdf() {
@@ -463,7 +531,7 @@ async function downloadExportPdf() {
     const pdf = new jsPDF({
       orientation: 'portrait',
       unit: 'mm',
-      format: 'a4',
+      format: 'letter',
     })
 
     // Render every page in the stack (same structure/spacing/margins as the
@@ -472,12 +540,11 @@ async function downloadExportPdf() {
       const source = sources[i]
       const clone = source.cloneNode(true)
 
-      // The preview is fixed to A4 portrait CSS dimensions.
-      clone.style.width = '794px'
-      clone.style.height = '1123px'
-      clone.style.minHeight = '1123px'
+      // Match the reference's US Letter page at 96 CSS pixels per inch.
+      clone.style.width = '816px'
+      clone.style.height = '1056px'
+      clone.style.minHeight = '1056px'
       clone.style.margin = '0'
-      clone.style.padding = '35px 40px 22px'
       clone.style.zoom = '1'
       clone.style.boxShadow = 'none'
       clone.style.position = 'absolute'
@@ -489,6 +556,7 @@ async function downloadExportPdf() {
       let canvas
       try {
         document.body.appendChild(clone)
+        await document.fonts.ready
 
         // Wait for the cloned logo/images to finish loading before rendering.
         const images = Array.from(clone.querySelectorAll('img'))
@@ -504,13 +572,13 @@ async function downloadExportPdf() {
         )
 
         canvas = await html2canvas(clone, {
-          scale: 2,
+          scale: 3,
           useCORS: true,
           backgroundColor: '#ffffff',
-          width: 794,
-          height: 1123,
-          windowWidth: 794,
-          windowHeight: 1123,
+          width: 816,
+          height: 1056,
+          windowWidth: 816,
+          windowHeight: 1056,
           logging: false,
         })
       } finally {
@@ -520,9 +588,9 @@ async function downloadExportPdf() {
       const imageData = canvas.toDataURL('image/png', 1.0)
 
       if (i > 0) {
-        pdf.addPage('a4', 'portrait')
+        pdf.addPage('letter', 'portrait')
       }
-      pdf.addImage(imageData, 'PNG', 0, 0, 210, 297, undefined, 'FAST')
+      pdf.addImage(imageData, 'PNG', 0, 0, 215.9, 279.4, undefined, 'FAST')
     }
 
     const employeeName = [
@@ -573,7 +641,7 @@ function serviceValue(row, fields) {
   const fieldList = Array.isArray(fields) ? fields : [fields]
   return fieldList
     .map((field) => row?.[field])
-    .find((value) => value !== null && value !== undefined)
+    .find((value) => value !== null && value !== undefined && value !== '')
 }
 
 // Wraps serviceValue so filler rows always render blank instead of falling
@@ -619,10 +687,17 @@ function moneyLabel(value) {
 
 <style scoped>
 .export-modal {
+  width: 1280px;
+  max-width: calc(100vw - 48px);
+  height: 90vh;
+  max-height: calc(100vh - 48px);
+  border-radius: 12px;
+  overflow: hidden;
   background: #eef2f7;
 }
 
 .export-modal-header {
+  flex-shrink: 0;
   min-height: 64px;
   border-bottom: 1px solid #d7dde7;
   background: #ffffff;
@@ -646,7 +721,7 @@ function moneyLabel(value) {
 }
 
 .settings-title {
-  color: #1976d2;
+  color: #004d25;
   font-size: 12px;
   font-weight: 800;
   text-transform: uppercase;
@@ -694,327 +769,310 @@ function moneyLabel(value) {
   gap: 28px;
 }
 
+/* US Letter, matching the supplied service-record form. */
 .service-record-preview {
-  width: 794px;
-  height: 1123px;
-  min-height: 1123px;
+  box-sizing: border-box;
+  width: 816px;
+  height: 1056px;
+  min-height: 1056px;
   flex-shrink: 0;
   margin: 0 auto;
-  padding: 35px 40px 22px;
-  color: #000000;
-  background: #ffffff;
+  padding: 27px 54px 28px 75px;
+  color: #000;
+  background: #fff;
   box-shadow: 0 8px 28px rgba(15, 23, 42, 0.16);
   font-family: Arial, Helvetica, sans-serif;
   font-size: 10px;
+  line-height: 1.2;
+  display: flex;
+  flex-direction: column;
 }
-
 .preview-header {
   position: relative;
-  height: 115px;
+  height: 51px;
+  flex-shrink: 0;
 }
-
 .preview-seal {
   position: absolute;
-  left: 50px;
-  top: -5px;
+  left: 34px;
+  top: 0;
   z-index: 2;
-  width: 98px;
-  height: 98px;
+  width: 76px;
+  height: 76px;
   object-fit: contain;
-  background: #ffffff;
-  border-radius: 0%;
-  box-sizing: border-box;
+  background: #fff;
 }
-
 .preview-heading {
-  position: relative;
-  z-index: 2;
-  margin-left: 160px;
-  padding-top: 15px;
-  width: auto;
+  margin-left: 118px;
+  padding-top: 4px;
 }
-
 .small-green {
   color: #008000;
-  font-size: 9px;
-  line-height: 1.1;
+  font-size: 10.5px;
+  line-height: 1.5;
 }
-
 .city-title {
   color: #008000;
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 900;
   line-height: 1;
 }
-
 .office-bar {
-  position: relative;
-  z-index: 1;
-  height: 27px;
-  margin-top: -59px;
-  padding-left: 160px;
+  flex-shrink: 0;
+  height: 23px;
+  margin-right: -30px;
+  padding-left: 118px;
   display: flex;
   align-items: center;
   background: #008000;
-  color: #ffffff;
-  font-size: 17px;
+  color: #fff;
+  font-size: 19px;
   font-weight: 900;
   line-height: 1;
+  white-space: nowrap;
 }
-
 .preview-title {
-  margin-top: 10px;
+  margin-top: 11px;
   text-align: center;
-  font-size: 18px;
+  font-size: 21px;
   font-weight: 900;
 }
-
 .preview-subtitle {
-  margin-bottom: 12px;
+  margin-top: 4px;
+  margin-bottom: 14px;
   text-align: center;
-  font-size: 10px;
+  font-size: 12px;
 }
-
-.bio-desc {
-  align-items: right;
-  right: 0;
-  align-items: end;
-  font-weight: 500;
-  margin-left: 43%;
-  font-size: 9px;
-}
-
-.bio-desc1 {
-  align-items: right;
-  right: 0;
-  align-items: end;
-  font-weight: 500;
-  margin-left: 73%;
-  font-size: 9px;
-}
-
-.bio-grid {
-  display: grid;
-  grid-template-columns: 40px 1fr 1fr 1fr;
-  gap: 4px 8px;
-  align-items: end;
-  font-weight: 700;
-}
-
+.bio-grid,
 .bio-birth {
   display: grid;
-  grid-template-columns: 40px 1fr 1fr;
-  gap: 4px 8px;
   align-items: end;
+  font-size: 11px;
   font-weight: 700;
 }
-
-.bio-line {
-  min-height: 15px;
-  border-bottom: 1px solid #000000;
-  text-align: center;
-  text-transform: uppercase;
-  font-size: 11px;
+.bio-grid {
+  grid-template-columns: 40px repeat(3, minmax(0, 1fr));
+  column-gap: 8px;
 }
-
+.bio-birth {
+  grid-template-columns: 40px repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+  margin-top: 3px;
+}
+.bio-line {
+  min-height: 20px;
+  border-bottom: 0.5px solid #000;
+  text-align: center;
+}
+.bio-line {
+  text-transform: uppercase;
+}
 .bio-caption {
   text-align: center;
   font-weight: 400;
   font-size: 11px;
+  padding-top: 5px;
 }
-
+.bio-desc1 {
+  text-align: right;
+  font-size: 9px;
+  font-weight: 400;
+  white-space: nowrap;
+  padding-top: 4px;
+}
+.bio-desc {
+  font-size: 9px;
+  font-weight: 400;
+  text-align: right;
+  line-height: 1.4;
+  padding-top: 3px;
+}
+.export-table td.status-cell {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  font-size: 8px;
+}
+.export-table tbody tr.term-row {
+  height: 26px;
+}
+.term-row span {
+  background: white;
+  font-size: 9px;
+  line-height: 1.4;
+}
 .cert-text {
-  width: 98%;
-  margin: 0 auto 5px;
-  text-align: justify;
+  margin: 21px 0 9px;
+  text-align: left;
   font-weight: 700;
-  line-height: 1.3;
-  text-indent: 40px;
-  font-size: 11px;
+  line-height: 1.35;
+  text-indent: 17px;
+  font-size: 13px;
 }
-
 .record-content {
   display: flex;
   flex-direction: column;
-  height: 750px;
-  min-height: 740px;
-}
-
-.table-wrap {
-  flex: 1 1 auto;
+  flex: 1;
   min-height: 0;
 }
-
+.table-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+}
 .export-table {
   width: 100%;
-  max-height: 70%;
-  border-collapse: collapse;
+  height: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
   table-layout: fixed;
+  border: 0.5px solid #000;
 }
-
-.col-from {
-  width: 6.5%;
-}
+.col-from,
 .col-to {
-  width: 6.5%;
+  width: 8.25%;
 }
 .col-designation {
-  width: 25%;
+  width: 19%;
 }
 .col-status {
-  width: 7%;
+  width: 4.75%;
 }
 .col-salary {
-  width: 10%;
+  width: 12%;
 }
 .col-station {
-  width: 18%;
+  width: 15.5%;
 }
 .col-branch {
-  width: 12%;
-}
-.col-wopay {
   width: 10%;
 }
+.col-wopay {
+  width: 6.75%;
+}
 .col-sepdate {
-  width: 6.5%;
+  width: 6.25%;
 }
 .col-sepcause {
-  width: 12%;
+  width: 9.25%;
 }
-
-.export-table th {
-  padding: 2px 1.5px;
-  text-align: center;
-  vertical-align: middle;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-
+/* Draw each edge once: collapsed borders are doubled by html2canvas. */
+.export-table th,
 .export-table td {
-  padding: -4px 1px;
+  border: 0;
+  border-right: 0.5px solid #000;
   text-align: center;
   vertical-align: middle;
-  line-height: 1;
   overflow-wrap: anywhere;
 }
-
-/* Keep the complete grid in the table header. */
+.export-table tr > :last-child {
+  border-right: 0;
+}
 .export-table thead th {
-  border: 1px solid #000000;
+  border-bottom: 0.5px solid #000;
+  padding: 1px;
+  font-family: 'Times New Roman', serif;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  height: 15px;
 }
-
-/* Service-record body: vertical column lines only.
-   No horizontal lines between individual records. */
 .export-table tbody td {
-  border-left: 1px solid #000000;
-  border-right: 1px solid #000000;
-  border-top: 0;
-  border-bottom: 0;
+  padding: 2px 1px;
+  font-size: 8.5px;
+  line-height: 1.15;
 }
-
-/* Close the bottom of the table without adding row separators. */
-.export-table tbody tr:last-child td {
-  border-bottom: 1px solid #000000;
-}
-
-.export-table thead {
-  height: 30px;
-}
-
 .export-table tbody tr {
-  height: 24px;
+  height: 20px;
 }
-
-.export-table th {
-  font-size: 8px;
-  font-weight: 900;
+.export-table tbody tr.filler-row {
+  height: auto;
 }
-
-.export-table th span,
-.export-table td {
-  font-size: 8px;
-}
-
 .circular-note {
-  flex: 0 0 auto;
-  margin-top: 8px;
+  margin-top: 7px;
   text-align: left;
-  text-indent: 40px;
-  font-size: 11px;
-  line-height: 1.25;
+  text-indent: 77px;
+  font-size: 13px;
+  line-height: 1.4;
   font-weight: 700;
 }
-
 .preview-footer {
-  flex: 0 0 auto;
+  position: relative;
   display: grid;
-  gap: 15px;
-  margin-top: 8px;
+  grid-template-columns: 1fr 220px;
+  column-gap: 90px;
+  row-gap: 12px;
+  margin-top: 14px;
   font-size: 10px;
 }
-
 .footer-left {
   min-width: 0;
+  line-height: 1.2;
 }
-
+.footer-left strong {
+  font-weight: 400;
+}
+.certified-heading {
+  position: absolute;
+  top: 8px;
+  left: 260px;
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
 .purpose-row {
   grid-column: 1;
   grid-row: 2;
   display: grid;
-  margin-top: 8px;
-  font-weight: 900;
+  grid-template-columns: auto 1fr;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 700;
 }
-
 .purpose-row span {
   display: block;
-  border-bottom: 1px solid #000000;
   text-align: center;
 }
-
+.purpose-row strong {
+  display: block;
+  border-bottom: 0.5px solid #000;
+  padding-bottom: 2px;
+}
 .purpose-row em {
   display: block;
-  margin-top: 4px;
-  padding-top: 2px;
-  border-top: 1px solid #000000;
+  border-bottom: 0.5px solid #000;
+  padding: 2px 0;
   font-style: normal;
 }
-
-.certified-heading {
-  grid-column: 2;
-  grid-row: 1;
-  text-align: left;
-  margin-top: 25px;
-  font-size: 11px;
-  font-weight: 900;
-}
-
 .certifier-block {
   grid-column: 2;
+  grid-row: 2;
   text-align: center;
-  font-weight: 900;
+  font-size: 13px;
+  font-weight: 700;
 }
-
 .certifier-block strong {
   display: block;
-  margin-top: 22px;
-  border-bottom: 1px solid #000000;
+  border-bottom: 0.5px solid #000;
+  padding-bottom: 2px;
+  margin-bottom: 5px;
 }
-
 .certifier-block span {
   display: block;
-  font-size: 10px;
+  font-size: 12px;
+  line-height: 1.1;
 }
-
 .page-number {
-  flex: 0 0 auto;
-  margin-top: 14px;
-  text-align: center;
-  font-size: 10px;
-  font-weight: 700;
+  margin-top: 20px;
+  text-align: right;
+  font-size: 9px;
 }
 
 @media (max-width: 700px) {
+  .export-modal {
+    max-width: calc(100vw - 32px);
+    max-height: calc(100vh - 48px);
+  }
+
   .export-modal-body {
     flex-direction: column;
   }
@@ -1031,9 +1089,9 @@ function moneyLabel(value) {
   }
 
   .service-record-preview {
-    width: 794px;
-    height: 1123px;
-    min-height: 1123px;
+    width: 816px;
+    height: 1056px;
+    min-height: 1056px;
     margin: 0;
   }
 }

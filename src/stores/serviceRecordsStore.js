@@ -218,6 +218,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       branches: [],
       offices: [],
       statuses: [],
+      separationCauses: [],
       salarySchedules: [],
       sections: [],
     },
@@ -404,15 +405,13 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       return api.get(BASEURL.SERVICE_RECORD, {
         params: {
           page: params.page,
-          perPage: params.perPage,
-          per_page: params.perPage,
+          per_page: params.per_page ?? params.perPage,
           search: params.search,
           office_code: params.officeCode,
           division_code: params.divisionCode,
           status: params.status,
-          sortBy: sortByMap[params.sortBy] ?? params.sortBy,
-          sortDirection: params.sortByDirection,
-          sortByDirection: params.sortByDirection,
+          sort_by: sortByMap[params.sort_by ?? params.sortBy] ?? params.sort_by ?? params.sortBy,
+          sort_direction: params.sort_direction ?? params.sortByDirection,
         },
       })
     },
@@ -422,13 +421,13 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
     // search/filter result rather than only the page currently on screen.
     async fetchAllIndexRows(params = {}) {
       const perPage = 100
-      const firstResponse = await this.fetchIndexPage({ ...params, page: 1, perPage })
+      const firstResponse = await this.fetchIndexPage({ ...params, page: 1, per_page: perPage })
       const { rows: firstRows, meta } = normalizeIndexResponse(firstResponse.data)
       const lastPage = Number(meta.last_page ?? meta.meta?.last_page ?? 1) || 1
       let rows = [...firstRows]
 
       for (let page = 2; page <= lastPage; page++) {
-        const response = await this.fetchIndexPage({ ...params, page, perPage })
+        const response = await this.fetchIndexPage({ ...params, page, per_page: perPage })
         const { rows: pageRows } = normalizeIndexResponse(response.data)
         if (!pageRows.length) break
         rows = [...rows, ...pageRows]
@@ -447,13 +446,13 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       try {
         const response = await this.fetchIndexPage({
           page: this.pagination.page,
-          perPage: this.pagination.rowsPerPage,
+          per_page: this.pagination.rowsPerPage,
           search: this.searchQuery,
           officeCode: this.indexFilters.office,
           divisionCode: this.indexFilters.division,
           status: this.indexFilters.status,
-          sortBy: this.pagination.sortBy,
-          sortByDirection: this.pagination.descending ? 'desc' : 'asc',
+          sort_by: this.pagination.sortBy,
+          sort_direction: this.pagination.descending ? 'desc' : 'asc',
         })
         const { rows, meta } = normalizeIndexResponse(response.data)
         const page = Number(meta.current_page ?? meta.meta?.current_page) || this.pagination.page
@@ -494,25 +493,28 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
         api.get(BASEURL.LOOKUP.OFFICE),
         api.get(BASEURL.LOOKUPS_STATUS),
         api.get(BASEURL.LOOKUPS_SALARY_SCHEDULES),
+        api.get(BASEURL.LOOKUPS_SEPARATION_CAUSES),
       ])
 
-      const [branches, offices, statuses, salarySchedules] = results
+      const [branches, offices, statuses, salarySchedules, separationCauses] = results
       if (branches.status === 'fulfilled') this.lookups.branches = branches.value.data
       if (offices.status === 'fulfilled') this.lookups.offices = offices.value.data
       if (statuses.status === 'fulfilled') this.lookups.statuses = statuses.value.data
       if (salarySchedules.status === 'fulfilled')
         this.lookups.salarySchedules = salarySchedules.value.data
+      if (separationCauses.status === 'fulfilled')
+        this.lookups.separationCauses = separationCauses.value.data
 
       results.forEach((r, i) => {
         if (r.status === 'rejected') {
           console.error(
-            `Lookup [${['branches', 'offices', 'statuses', 'salarySchedules'][i]}] failed:`,
+            `Lookup [${['branches', 'offices', 'statuses', 'salarySchedules', 'separationCauses'][i]}] failed:`,
             r.reason,
           )
         }
       })
 
-      this.lookupsLoaded = true
+      this.lookupsLoaded = results.every((result) => result.status === 'fulfilled')
     },
 
     // async fetchBranches() {
@@ -568,7 +570,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
     async fetchEmployeeNamesOnce() {
       if (this.allIndexRows.length) return
 
-      const params = { page: 1, perPage: 10000, per_page: 10000 }
+      const params = { page: 1, per_page: 100 }
       try {
         const firstResponse = await api.get(BASEURL.EMPLOYEE_PROFILE, { params })
         const firstRows = Array.isArray(firstResponse.data)
@@ -596,14 +598,14 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
 
     async fetchAllChangeRequestPages(url) {
       const perPage = 100 // ask for a bigger page size to minimize round trips
-      const firstResponse = await api.get(url, { params: { page: 1, perPage, per_page: perPage } })
+      const firstResponse = await api.get(url, { params: { page: 1, per_page: perPage } })
       const firstData = firstResponse.data
       const firstRows = changeRequestRows(firstData)
       const lastPage = changeRequestLastPage(firstData)
 
       let allRows = [...firstRows]
       for (let page = 2; page <= lastPage; page++) {
-        const response = await api.get(url, { params: { page, perPage, per_page: perPage } })
+        const response = await api.get(url, { params: { page, per_page: perPage } })
         const rows = changeRequestRows(response.data)
         if (rows.length === 0) break
         allRows = [...allRows, ...rows]
