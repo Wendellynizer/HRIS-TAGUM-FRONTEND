@@ -29,7 +29,6 @@
             debounce="300"
             label="Search regular employee"
             class="search-field"
-            @update:model-value="load"
           />
         </div>
         <div class="col-12 col-md-5">
@@ -43,7 +42,6 @@
             label="Office"
             class="filter-field"
             @filter="filterOffices"
-            @update:model-value="load"
           />
         </div>
       </q-card-section>
@@ -61,6 +59,11 @@
           ><q-td :props="p" class="text-uppercase text-weight-medium">{{
             p.row.name
           }}</q-td></template
+        >
+        <template #body-cell-total_deferred_days="p"
+          ><q-td :props="p"
+            ><span class="deferred-days-pill">{{ p.row.total_deferred_days }}</span></q-td
+          ></template
         >
         <template #body-cell-action="p"
           ><q-td :props="p"
@@ -200,7 +203,14 @@ const office = ref(null)
 const allOffices = ref([])
 const officeOptions = ref([])
 const loading = ref(false)
-const rows = ref([])
+const loadedRows = ref([])
+const rows = computed(() =>
+  loadedRows.value.filter((row) => {
+    const matchesSearch =
+      !search.value || row.name.toLowerCase().includes(search.value.toLowerCase())
+    return matchesSearch && (!office.value || row.office === office.value)
+  }),
+)
 const selected = ref([])
 const dialog = ref(false)
 const active = ref(null)
@@ -213,6 +223,12 @@ const columns = [
   { name: 'name', label: 'Full name', field: 'name', align: 'left' },
   { name: 'designation', label: 'Designation', field: 'designation', align: 'left' },
   { name: 'office', label: 'Office', field: 'office', align: 'left' },
+  {
+    name: 'total_deferred_days',
+    label: '',
+    field: 'total_deferred_days',
+    align: 'left',
+  },
   { name: 'action', label: '', field: 'action' },
 ]
 function blank() {
@@ -241,6 +257,7 @@ function normalize(row) {
       .join(', '),
     designation: row.designation || '—',
     office: row.office || '—',
+    total_deferred_days: row.total_deferred_days || '0 days',
     status: row.status || 'REGULAR',
   }
 }
@@ -250,17 +267,38 @@ async function load() {
     const { data } = await noticeService.listNosi({
       filter_date: `${month.value}-${year.value}`,
     })
-    rows.value = (Array.isArray(data) ? data : data.data || []).map(normalize).filter((row) => {
-      const matchesSearch =
-        !search.value || row.name.toLowerCase().includes(search.value.toLowerCase())
-      const matchesOffice = !office.value || row.office === office.value
-      return matchesSearch && matchesOffice
-    })
-    allOffices.value = [...new Set(rows.value.map((row) => row.office).filter(Boolean))].sort()
+    const employees = Array.isArray(data) ? data : data.data || []
+    let officeLookupFailed = false
+    const enriched = []
+    for (const employee of employees) {
+      let employeeOffice = employee.office?.trim()
+      if (!employeeOffice) {
+        try {
+          const serviceEmployee = await noticeService.getNosiServiceEmployee(employee.control_no)
+          employeeOffice = serviceEmployee?.office?.trim()
+        } catch (error) {
+          console.error('Unable to load employee office:', error)
+          officeLookupFailed = true
+        }
+      }
+      enriched.push(normalize({ ...employee, office: employeeOffice }))
+    }
+    loadedRows.value = enriched
+    allOffices.value = [
+      ...new Set(enriched.map((row) => row.office).filter((value) => value && value !== '—')),
+    ].sort()
     officeOptions.value = allOffices.value
+    if (officeLookupFailed) {
+      $q.notify({
+        type: 'warning',
+        message: 'Some offices could not be loaded. Check your service-record viewing access.',
+      })
+    }
   } catch (e) {
     console.error(e)
-    rows.value = []
+    loadedRows.value = []
+    allOffices.value = []
+    officeOptions.value = []
     $q.notify({ type: 'negative', message: 'Unable to load NOSI employees. Please try again.' })
   } finally {
     loading.value = false
@@ -285,6 +323,26 @@ async function open(row) {
   loading.value = true
   try {
     const { data } = await noticeService.getNosiDetails(row.control_no)
+    let previousSalary = ''
+    try {
+      const service = await noticeService.getNosiCurrentService(row.control_no)
+      if (
+        service &&
+        Number(service.grade) === Number(data.salary_grade) &&
+        Number(service.step) === Number(data.step)
+      ) {
+        previousSalary = service.rate_month ?? ''
+      }
+      if (previousSalary === '') {
+        $q.notify({ type: 'warning', message: 'No matching current service salary was found.' })
+      }
+    } catch (error) {
+      console.error('Unable to load current service salary:', error)
+      $q.notify({
+        type: 'warning',
+        message: 'Unable to load previous salary. Check your service-record viewing access.',
+      })
+    }
     form.value = {
       ...blank(),
       pmisNo: data.control_no || row.control_no,
@@ -294,7 +352,7 @@ async function open(row) {
       grade: data.salary_grade || row.salary_grade || '',
       fromStep: data.step || row.step || '',
       toStep: data.next_step || '',
-      previousSalary: row.current_monthly_salary || '',
+      previousSalary,
       adjustedSalary: data.next_step_salary ?? '',
       previousDate: row.from_date || '',
       effectivityDate: asOfDate.value,
@@ -397,6 +455,16 @@ load()
 .search-field :deep(.q-field__control),
 .filter-field :deep(.q-field__control) {
   min-height: 40px;
+}
+.deferred-days-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  color: #946200;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+  white-space: nowrap;
 }
 </style>
 <style scoped>
