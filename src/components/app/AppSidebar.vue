@@ -239,6 +239,11 @@ const allMenuItems = [
         module: 'libraryoffice',
       },
       {
+        label: 'Salaries',
+        to: '/libraries/salaries',
+        module: 'librarysalary',
+      },
+      {
         label: 'Salary Schedules',
         to: '/libraries/salary-schedule',
         module: 'salaryschedule',
@@ -371,7 +376,6 @@ watch(
     )
 
     openMenu.value = activeParent?.label || null
-    requestCountsStore.fetchCounts({ force: true })
   },
   { immediate: true },
 )
