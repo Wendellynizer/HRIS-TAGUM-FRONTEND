@@ -38,10 +38,12 @@
           color="primary"
           icon="check"
           label="Save renewal"
-          :disable="overviewListActive"
+          :disable="!requiredFiltersComplete || overviewListActive || refreshing"
           @click="saveRenewal"
         >
-          <q-tooltip v-if="overviewListActive">Use the filters to prepare a renewal.</q-tooltip>
+          <q-tooltip v-if="!requiredFiltersComplete || overviewListActive">
+            Complete Status, Office, Division, Section, and applicable Charges before saving.
+          </q-tooltip>
         </q-btn>
       </div>
     </div>
@@ -51,7 +53,7 @@
         <div class="overview-eyebrow"><q-icon name="insights" /> RENEWAL OVERVIEW</div>
         <div class="overview-title">Appointments approaching expiry</div>
         <div class="overview-caption">
-          Active appointments ending within the next three months.
+          Active appointments ending within the next two months.
         </div>
       </div> -->
       <div class="overview-cards">
@@ -98,61 +100,65 @@
             <div class="text-caption">Document details and signatories</div>
           </div>
         </div>
-        <q-input
-          v-model="document.officeAssignment"
-          outlined
-          dense
-          label="Office assignment"
-          class="q-mt-md"
-        />
-        <q-select
-          v-model="document.fund"
-          :options="fundOptions"
-          outlined
-          dense
-          emit-value
-          map-options
-          label="Fund"
-          class="q-mt-md"
-        />
-        <q-input v-model="document.head" outlined dense label="Head" class="q-mt-sm" /><q-input
-          v-model="document.hrm"
-          outlined
-          dense
-          label="HRM"
-          readonly
-          class="q-mt-sm"
-        />
-        <q-input v-model="document.mayor" outlined dense label="Mayor" readonly class="q-mt-sm" />
-        <div class="document-dates q-mt-md">
+        <div class="document-fields">
           <q-input
-            v-model="document.datePrepared"
+            v-model="document.officeAssignment"
             outlined
             dense
-            type="date"
-            label="Date prepared"
-          /><q-input v-model="document.dateIssued" outlined dense type="date" label="Date issued" />
-        </div>
+            label="Office assignment"
+          />
+          <q-select
+            v-model="document.fund"
+            :options="fundOptions"
+            outlined
+            dense
+            emit-value
+            map-options
+            label="Fund"
+          />
+          <q-input v-model="document.head" outlined dense label="Head" />
+          <q-input v-model="document.hrm" outlined dense label="HRM" readonly />
+          <q-input v-model="document.mayor" outlined dense label="Mayor" readonly />
 
-        <div class="document-dates q-mt-sm">
-          <q-input
-            v-model="document.renewalFrom"
-            outlined
-            dense
-            type="date"
-            label="New appointment from"
-            @update:model-value="document.renewalTo = getAppointmentEndDate($event)"
-          />
-          <q-input
-            v-model="document.renewalTo"
-            outlined
-            dense
-            type="date"
-            label="To"
-            :disable="!getAppointmentEndDate(document.renewalFrom)"
-            :min="document.renewalFrom || undefined"
-            :max="document.renewalFrom ? `${document.renewalFrom.slice(0, 4)}-12-31` : undefined"
-          />
+          <div class="document-group-label">Document dates</div>
+          <div class="document-dates">
+            <q-input
+              v-model="document.datePrepared"
+              outlined
+              dense
+              type="date"
+              label="Date prepared"
+            />
+            <q-input
+              v-model="document.dateIssued"
+              outlined
+              dense
+              type="date"
+              label="Date issued"
+            />
+          </div>
+
+          <div class="document-group-label">New appointment period</div>
+          <div class="document-dates">
+            <q-input
+              v-model="document.renewalFrom"
+              outlined
+              dense
+              type="date"
+              label="New appointment from"
+              @update:model-value="document.renewalTo = getAppointmentEndDate($event)"
+            />
+            <q-input
+              v-model="document.renewalTo"
+              outlined
+              dense
+              type="date"
+              label="New appointment to"
+              :disable="!getAppointmentEndDate(document.renewalFrom)"
+              :min="document.renewalFrom || undefined"
+              :max="document.renewalFrom ? `${document.renewalFrom.slice(0, 4)}-12-31` : undefined"
+            />
+          </div>
         </div>
       </aside>
       <main class="renewal-main">
@@ -173,57 +179,86 @@
               <q-tooltip>Clear filters and refresh table</q-tooltip>
             </q-btn>
           </div>
-          <div class="filters-grid q-mt-sm">
-            <q-select
-              v-model="filters.status"
-              :options="statusOptions"
-              outlined
-              dense
-              emit-value
-              map-options
-              label="Employee status"
-            /><q-select
-              v-if="filters.status !== 'CASUAL'"
-              v-model="filters.charges"
-              :options="chargeOptions"
-              outlined
-              dense
-              use-input
-              hide-selected
-              fill-input
-              label="Charges"
-            /><q-select
-              v-model="filters.office"
-              :options="officeOptions"
-              outlined
-              dense
-              emit-value
-              map-options
-              use-input
-              hide-selected
-              fill-input
-              input-debounce="0"
-              label="Office"
-              @filter="filterOffices"
-            /><q-select
-              v-model="filters.division"
-              :options="divisionOptions"
-              outlined
-              dense
-              emit-value
-              map-options
-              label="Division"
-              :disable="!filters.office"
-            /><q-select
-              v-model="filters.section"
-              :options="sectionOptions"
-              outlined
-              dense
-              emit-value
-              map-options
-              label="Section"
-              :disable="!filters.division"
-            />
+          <div class="filters-stack">
+            <div
+              class="filters-grid filters-grid--top"
+              :class="{ 'filters-grid--casual': filters.status === 'CASUAL' }"
+            >
+              <q-select
+                v-model="filters.status"
+                :options="statusOptions"
+                outlined
+                dense
+                emit-value
+                map-options
+                label="Employee status"
+              />
+              <q-input
+                :model-value="filters.appointmentFrom"
+                outlined
+                dense
+                type="date"
+                label="Previous appointment from"
+                :max="filters.appointmentTo || undefined"
+                @update:model-value="handlePreviousAppointmentFromChange"
+              />
+              <q-input
+                v-model="filters.appointmentTo"
+                outlined
+                dense
+                type="date"
+                label="Previous appointment to"
+                :min="filters.appointmentFrom || undefined"
+              />
+               <q-select
+                v-if="filters.status !== 'CASUAL'"
+                v-model="filters.charges"
+                :options="chargeOptions"
+                outlined
+                dense
+                use-input
+                hide-selected
+                fill-input
+                label="Charges"
+                @filter="filterCharges"
+              />
+            </div>
+            <div class="filters-grid filters-grid--placement">
+              <q-select
+                v-model="filters.office"
+                :options="officeOptions"
+                outlined
+                dense
+                emit-value
+                map-options
+                use-input
+                hide-selected
+                fill-input
+                input-debounce="0"
+                label="Office"
+                @filter="filterOffices"
+              />
+              <q-select
+                v-model="filters.division"
+                :options="divisionOptions"
+                outlined
+                dense
+                emit-value
+                map-options
+                label="Division"
+                :disable="!filters.office"
+              />
+              <q-select
+                v-model="filters.section"
+                :options="sectionOptions"
+                outlined
+                dense
+                emit-value
+                map-options
+                label="Section"
+                :disable="!filters.division"
+              />
+            </div>
           </div>
           <div class="filter-status q-mt-sm">
             <q-icon name="tune" size="15px" />
@@ -255,43 +290,17 @@
                   : 'Employees for renewal'
               }}
             </div>
+            <q-space />
+            <span class="text-caption text-primary q-mx-sm" role="status" aria-live="polite">
+              {{ selectedEmployeeCount }} of {{ employeeRows.length }} selected
+            </span>
             <q-btn
-              v-if="!overviewListActive && plantCodeContext"
-              unelevated
-              dense
-              no-caps
-              size="sm"
-              padding="2px 8px"
-              :color="plantCodePreviewError ? 'red-1' : 'green-1'"
-              :text-color="plantCodePreviewError ? 'negative' : 'primary'"
-              :icon="plantCodePreviewError ? 'refresh' : 'tag'"
-              :label="
-                plantCodePreview
-                  ? `New: ${plantCodePreview}`
-                  : plantCodePreviewError
-                    ? 'Retry code preview'
-                    : 'Plantilla preview'
-              "
-              :loading="plantCodePreviewLoading"
-              class="q-ml-sm"
-              aria-label="Refresh new plantilla code preview"
-              aria-live="polite"
-              @click="refreshPlantCodePreview"
-            >
-              <q-tooltip>
-                {{
-                  plantCodePreviewError ||
-                  'New plantilla code for the selected employees. Finalized when you save. Click to refresh.'
-                }}
-              </q-tooltip>
-            </q-btn>
-            <q-space /><q-btn
               flat
               dense
               color="primary"
               icon="person_add"
               label="Insert"
-              :disable="overviewListActive"
+              :disable="overviewListActive || !requiredFiltersComplete || refreshing"
               @click="openEmployeePicker"
             /><q-btn
               flat
@@ -302,6 +311,13 @@
               :disable="overviewListActive"
               @click="removeSelected"
             />
+          </div>
+          <div
+            v-if="employeeRows.length && !requiredFiltersComplete"
+            class="text-caption text-grey-7 q-mt-sm"
+          >
+            Showing the card list filtered by the selections available so far. Complete the filters
+            to load the final list.
           </div>
           <q-markup-table flat bordered dense class="renewal-table q-mt-sm"
             ><thead>
@@ -353,10 +369,15 @@
               </tr>
               <tr v-if="!employeeRows.length">
                 <td colspan="7" class="empty-row">
-                  <q-icon name="event_repeat" size="28px" /><span>{{
-                    overviewListActive
-                      ? 'No employees are due for renewal in this category.'
-                      : 'Choose Employee Status or Charges, then load employees for renewal.'
+                  <q-spinner v-if="refreshing" color="primary" size="28px" />
+                  <q-icon v-else name="event_repeat" size="28px" /><span>{{
+                    refreshing
+                      ? 'Loading employees matching your filters…'
+                      : overviewListActive
+                        ? 'No employees are due for renewal in this category.'
+                        : requiredFiltersComplete
+                          ? 'No employees match the selected filters.'
+                          : 'Choose Status, Office, Division, Section, and applicable Charges to load employees.'
                   }}</span>
                 </td>
               </tr>
@@ -587,11 +608,9 @@ import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import lookupService from '@/services/lookupService'
 import renewalService from '@/services/renewalService'
-import appointmentService from '@/services/appointmentService'
 import draftService from '@/services/draftService'
 import libraryService from '@/services/libraryService'
 import { getAppointmentEndDate } from '@/utils/appointmentDates'
-import { getRenewalPlantCodePrefix, getNextRenewalPlantCode } from '@/utils/renewalPlantCode'
 import AppointmentExportPreview from '@/components/appointments/AppointmentExportPreview.vue'
 import EmployeeAgeFlag from '@/components/appointments/EmployeeAgeFlag.vue'
 import { getEmployeeAgeData } from '@/utils/employeeAge'
@@ -609,7 +628,28 @@ const document = ref({
   renewalFrom: '',
   renewalTo: '',
 })
-const filters = ref({ status: null, charges: null, office: null, division: null, section: null })
+const filters = ref({
+  status: null,
+  charges: null,
+  office: null,
+  division: null,
+  section: null,
+  appointmentFrom: '',
+  appointmentTo: '',
+})
+const requiredFiltersComplete = computed(() =>
+  Boolean(
+    filters.value.status &&
+    filters.value.office &&
+    filters.value.division &&
+    filters.value.section &&
+    (filters.value.status === 'CASUAL' || filters.value.charges),
+  ),
+)
+let renewalEmployeeRequest = 0
+let renewalEmployeeController
+let displayedEmployeeStatus = null
+const overviewEmployees = ref([])
 const offices = ref([]),
   filteredOffices = ref([]),
   sections = ref([]),
@@ -633,69 +673,20 @@ const offices = ref([]),
   overviewListLabel = ref(''),
   applyingOverviewStatus = ref(false)
 const fundOptions = ref([])
-const chargeOptions = [
-  '20% – CEMETERY SERVICES',
-  'MOOE – SECURITY SERVICES',
-  'GENERAL ADMINISTRATION',
-]
+const chargeValues = ref([])
+const chargeOptions = ref([])
+function filterCharges(value, update) {
+  update(() => {
+    chargeOptions.value = chargeValues.value.filter((charge) =>
+      charge.toLowerCase().includes(value.toLowerCase()),
+    )
+  })
+}
 const statusOptions = [
   { label: 'Casual', value: 'CASUAL' },
   { label: 'Contractual', value: 'CONTRACTUAL' },
   { label: 'Honorarium', value: 'HONORARIUM' },
 ]
-const plantCodePreview = ref('')
-const plantCodePreviewLoading = ref(false)
-const plantCodePreviewError = ref('')
-let plantCodePreviewRequest = 0
-const plantCodeContext = computed(() => {
-  if (overviewListActive.value || restoringDraft.value || !filters.value.status) return null
-
-  const office = findSavedOption(offices.value, filters.value.office)
-  const division = findSavedOption(office?.divisions, filters.value.division)
-  const section = findSavedOption(sections.value, filters.value.section)
-  const officeCode = itemCode(office)
-  const divisionCode = itemCode(division)
-  const sectionCode = itemCode(section)
-  const prefix = getRenewalPlantCodePrefix({
-    officeCode,
-    divisionCode,
-    sectionCode,
-    dateIssued: document.value.dateIssued,
-  })
-  if (!prefix) return null
-
-  return { status: filters.value.status, officeCode, divisionCode, sectionCode, prefix }
-})
-async function refreshPlantCodePreview() {
-  const requestId = ++plantCodePreviewRequest
-  const context = plantCodeContext.value
-  plantCodePreview.value = ''
-  plantCodePreviewError.value = ''
-  plantCodePreviewLoading.value = false
-  if (!context) return
-
-  plantCodePreviewLoading.value = true
-  try {
-    const response = await appointmentService.list({
-      status: context.status,
-      office: context.officeCode,
-      division: context.divisionCode,
-      section: context.sectionCode,
-    })
-    if (requestId !== plantCodePreviewRequest) return
-    const records = Array.isArray(response.data) ? response.data : response.data?.data
-    if (!Array.isArray(records)) throw new Error('Invalid plantilla code response')
-    plantCodePreview.value = getNextRenewalPlantCode(context.prefix, records)
-  } catch {
-    if (requestId === plantCodePreviewRequest) {
-      plantCodePreviewError.value =
-        'Unable to load the next plantilla code. Please refresh the preview.'
-    }
-  } finally {
-    if (requestId === plantCodePreviewRequest) plantCodePreviewLoading.value = false
-  }
-}
-watch(plantCodeContext, refreshPlantCodePreview, { immediate: true })
 const overviewCardConfig = {
   all: { label: 'Total due for renewal', icon: 'event_repeat' },
   casual: { label: 'Casual', icon: 'groups', status: 'CASUAL' },
@@ -722,17 +713,39 @@ const selectedOverview = computed(
 )
 const overviewPeriodLabel = computed(() => {
   const period = renewalOverview.value.period
-  if (!period?.to) return 'Next three months'
+  if (!period?.to) return 'Next two months'
   return `Until ${formatOverviewDate(period.to)}`
 })
 const activeFilters = computed(() =>
   [
     { key: 'charges', label: 'Charges', value: filters.value.charges },
     { key: 'status', label: 'Status', value: filters.value.status },
-    { key: 'office', label: 'Office', value: filters.value.office },
+    {
+      key: 'office',
+      label: 'Office',
+      value:
+        itemLabel(findSavedOption(offices.value, filters.value.office)) || filters.value.office,
+    },
     { key: 'division', label: 'Division', value: filters.value.division },
     { key: 'section', label: 'Section', value: filters.value.section },
+    {
+      key: 'appointmentFrom',
+      label: 'Previous appointment from',
+      value: filters.value.appointmentFrom
+        ? `Prev from: ${formatOverviewDate(filters.value.appointmentFrom)}`
+        : '',
+    },
+    {
+      key: 'appointmentTo',
+      label: 'Previous appointment to',
+      value: filters.value.appointmentTo
+        ? `Prev to: ${formatOverviewDate(filters.value.appointmentTo)}`
+        : '',
+    },
   ].filter((filter) => filter.value),
+)
+const selectedEmployeeCount = computed(
+  () => employeeRows.value.filter((employee) => selectedIds.value.includes(employee.id)).length,
 )
 const allEmployeesSelected = computed(
   () =>
@@ -750,24 +763,28 @@ const employeeLookupError = ref('')
 let employeeLookupRequest = 0
 const officeOptions = computed(() =>
   filteredOffices.value.map((office) => ({
-    label: office.description || office.name,
-    value: office.description || office.name,
+    label:
+      offices.value.filter(
+        (item) => itemLabel(item).trim().toLowerCase() === itemLabel(office).trim().toLowerCase(),
+      ).length > 1
+        ? `${itemLabel(office)} (${itemCode(office)})`
+        : itemLabel(office),
+    value: itemCode(office),
   })),
 )
 const divisionOptions = computed(() =>
-  (
-    offices.value.find((office) => (office.description || office.name) === filters.value.office)
-      ?.divisions || []
-  ).map((division) => ({
+  (findSavedOption(offices.value, filters.value.office)?.divisions || []).map((division) => ({
     label: division.description || division.name,
     value: division.description || division.name,
   })),
 )
 const sectionOptions = computed(() =>
-  sections.value.map((section) => ({
-    label: section.description || section.name,
-    value: section.description || section.name,
-  })),
+  deduplicateSections(sections.value)
+    .map((section) => {
+      const label = itemLabel(section)
+      return { label, value: label }
+    })
+    .filter((option) => option.value),
 )
 const filteredAvailableEmployees = computed(() => {
   const search = String(employeeSearch.value || '')
@@ -790,8 +807,21 @@ watch([employeePickerOpen, () => filters.value.status], ([open]) => {
 })
 watch(
   () => filters.value.status,
-  (status) => {
-    if (status === 'CASUAL') filters.value.charges = null
+  async (status) => {
+    if (!restoringDraft.value) filters.value.charges = null
+    chargeValues.value = []
+    chargeOptions.value = []
+    if (!status || status === 'CASUAL') return
+    try {
+      const response = await lookupService.getRenewalCharges(status)
+      if (filters.value.status !== status) return
+      chargeValues.value = [...new Set((response.data?.data || response.data || []).map(String))]
+      chargeOptions.value = chargeValues.value
+    } catch {
+      if (filters.value.status === status) {
+        $q.notify({ type: 'negative', message: 'Unable to load charges.' })
+      }
+    }
   },
 )
 watch(
@@ -809,9 +839,9 @@ watch(
     filters.value.section = null
     sections.value = []
     if (!filters.value.office || !filters.value.division) return
-    const office = offices.value.find(
-      (item) => (item.description || item.name) === filters.value.office,
-    )
+    const selectedOffice = filters.value.office
+    const selectedDivision = filters.value.division
+    const office = findSavedOption(offices.value, filters.value.office)
     const division = (office?.divisions || []).find(
       (item) => (item.description || item.name) === filters.value.division,
     )
@@ -820,46 +850,87 @@ watch(
         office_code: office?.office_code || office?.code || office?.Codes,
         division_code: division?.division_code || division?.code || division?.Codes,
       })
-      sections.value = Array.isArray(response.data) ? response.data : response.data?.data || []
+      if (filters.value.office !== selectedOffice || filters.value.division !== selectedDivision)
+        return
+      sections.value = deduplicateSections(
+        Array.isArray(response.data) ? response.data : response.data?.data || [],
+      )
     } catch {
       sections.value = []
     }
   },
 )
+function handlePreviousAppointmentFromChange(value) {
+  filters.value.appointmentFrom = value || ''
+  if (
+    filters.value.appointmentFrom &&
+    filters.value.appointmentTo &&
+    filters.value.appointmentTo < filters.value.appointmentFrom
+  ) {
+    filters.value.appointmentTo = ''
+  }
+}
+function renewalQuery() {
+  const office = findSavedOption(offices.value, filters.value.office)
+  const division = findSavedOption(office?.divisions, filters.value.division)
+  const section = findSavedOption(sections.value, filters.value.section)
+  const validDateRange =
+    !filters.value.appointmentFrom ||
+    !filters.value.appointmentTo ||
+    filters.value.appointmentTo >= filters.value.appointmentFrom
+  return {
+    status: filters.value.status,
+    charges: filters.value.status === 'CASUAL' ? undefined : filters.value.charges,
+    office_code: itemCode(office),
+    division_code: itemCode(division),
+    section_code: itemCode(section),
+    appointment_from: validDateRange ? filters.value.appointmentFrom || '' : '',
+    appointment_to: validDateRange ? filters.value.appointmentTo || '' : '',
+  }
+}
+function applyOverviewFilter() {
+  const office = findSavedOption(offices.value, filters.value.office)
+  const officeLabel = itemLabel(office).trim().toLowerCase()
+  const rows = overviewEmployees.value.filter((employee) => {
+    if (!officeLabel) return true
+    if (!employee.office || employee.office === '—') return true
+    return (
+      String(employee.office || '')
+        .trim()
+        .toLowerCase() === officeLabel
+    )
+  })
+  employeeRows.value = rows
+  selectedIds.value = rows.map((employee) => employee.id)
+}
 async function loadEmployees() {
   if (restoringDraft.value) return
+  const requestId = ++renewalEmployeeRequest
+  renewalEmployeeController?.abort()
+  renewalEmployeeController = new AbortController()
   refreshing.value = true
-  if (
-    !filters.value.status ||
-    !filters.value.office ||
-    !filters.value.division ||
-    !filters.value.section ||
-    (filters.value.status !== 'CASUAL' && !filters.value.charges)
-  ) {
+  selectedIds.value = []
+  if (filters.value.status !== displayedEmployeeStatus) {
     employeeRows.value = []
+    overviewListActive.value = false
+  }
+  if (!requiredFiltersComplete.value) {
+    if (overviewEmployees.value.length && filters.value.status === displayedEmployeeStatus) {
+      applyOverviewFilter()
+    }
     refreshing.value = false
     return
   }
+  employeeRows.value = []
+  overviewListActive.value = false
   try {
-    const office = offices.value.find(
-      (item) => (item.description || item.name) === filters.value.office,
-    )
-    const division = (office?.divisions || []).find(
-      (item) => (item.description || item.name) === filters.value.division,
-    )
-    const section = sections.value.find(
-      (item) => (item.description || item.name) === filters.value.section,
-    )
-    const response = await renewalService.list({
-      status: filters.value.status,
-      charges: filters.value.status === 'CASUAL' ? undefined : filters.value.charges,
-      office_code: office?.office_code || office?.code || office?.Codes,
-      division_code: division?.division_code || division?.code || division?.Codes,
-      section_code: section?.section_code || section?.code || section?.Codes,
-      appointment_from: document.value.renewalFrom || undefined,
-      appointment_to: document.value.renewalTo || undefined,
+    const response = await renewalService.list(renewalQuery(), {
+      signal: renewalEmployeeController.signal,
     })
     const rows = response.data?.data || response.data || []
+    if (requestId !== renewalEmployeeRequest) return
+    displayedEmployeeStatus = filters.value.status
+    overviewEmployees.value = []
     employeeRows.value = rows.map((employee) => ({
       ...employee,
       id: employee.control_no,
@@ -872,10 +943,11 @@ async function loadEmployees() {
     }))
     selectedIds.value = employeeRows.value.map((employee) => employee.id)
   } catch {
+    if (requestId !== renewalEmployeeRequest) return
     employeeRows.value = []
     $q.notify({ type: 'negative', message: 'Unable to load employees for renewal.' })
   } finally {
-    refreshing.value = false
+    if (requestId === renewalEmployeeRequest) refreshing.value = false
   }
 }
 function openExportPreview() {
@@ -891,24 +963,52 @@ watch(
       applyingOverviewStatus.value = false
       return
     }
-    overviewListActive.value = false
     loadEmployees()
   },
   { deep: true },
 )
 function removeFilter(key) {
-  filters.value[key] = null
+  filters.value[key] = key === 'appointmentFrom' || key === 'appointmentTo' ? '' : null
 }
 function resetFiltersAndRefresh() {
-  filters.value = { status: null, charges: null, office: null, division: null, section: null }
+  filters.value = {
+    status: null,
+    charges: null,
+    office: null,
+    division: null,
+    section: null,
+    appointmentFrom: '',
+    appointmentTo: '',
+  }
   sections.value = []
   selectedIds.value = []
+  overviewEmployees.value = []
 }
 async function loadRenewalOverview() {
   overviewLoading.value = true
   try {
-    const response = await renewalService.overview({ months: 3 })
-    renewalOverview.value = response.data || { cards: [], period: null }
+    const categories = ['casual', 'contractual', 'honorarium']
+    const [countsResponse, ...employeeResponses] = await Promise.all([
+      renewalService.expiringCounts(),
+      ...categories.map((key) => renewalService.expiringEmployees(overviewCardConfig[key].status)),
+    ])
+    const counts = countsResponse.data.data
+    renewalOverview.value = {
+      period: null,
+      cards: [
+        { key: 'all', count: counts.total, employees: [] },
+        ...categories.map((key, index) => ({
+          key,
+          count: counts[key],
+          employees: employeeResponses[index].data.data.map((employee) => ({
+            ...employee,
+            id: employee.control_no,
+            pmis: employee.control_no,
+            name: employee.fullname,
+          })),
+        })),
+      ],
+    }
   } catch {
     renewalOverview.value = { cards: [], period: null }
     $q.notify({ type: 'negative', message: 'Unable to load the renewal overview.' })
@@ -917,15 +1017,26 @@ async function loadRenewalOverview() {
   }
 }
 function openRenewalOverview(card) {
-  if (filters.value.status !== card.status) {
-    applyingOverviewStatus.value = true
-    filters.value.status = card.status
+  displayedEmployeeStatus = card.status
+  renewalEmployeeController?.abort()
+  renewalEmployeeRequest++
+  refreshing.value = false
+  applyingOverviewStatus.value = true
+  filters.value = {
+    status: card.status,
+    charges: null,
+    office: null,
+    division: null,
+    section: null,
+    appointmentFrom: '',
+    appointmentTo: '',
   }
+  sections.value = []
   overviewListActive.value = true
   overviewListLabel.value = card.label
   selectedOverviewKey.value = card.key
   selectedIds.value = []
-  employeeRows.value = card.employees.map((employee) => ({
+  overviewEmployees.value = card.employees.map((employee) => ({
     ...getEmployeeAgeData(employee),
     id: employee.id,
     pmis: employee.pmis || '—',
@@ -935,9 +1046,12 @@ function openRenewalOverview(card) {
     dateFrom: formatOverviewDate(employee.date_from),
     dateTo: formatOverviewDate(employee.date_to),
   }))
+  employeeRows.value = [...overviewEmployees.value]
 }
 function formatOverviewDate(value) {
   if (!value) return '—'
+  // Expiring employees are returned by the backend in m/d/y format.
+  if (/^\d{2}\/\d{2}\/\d{2}$/.test(value)) return value
   return new Intl.DateTimeFormat('en-PH', {
     month: 'short',
     day: 'numeric',
@@ -973,9 +1087,7 @@ function getDraftPeriodLabel(draftDocument) {
   return `${from} — ${to}`
 }
 function makeRenewalDraftPayload() {
-  const office = offices.value.find(
-    (item) => (item.description || item.name) === filters.value.office,
-  )
+  const office = findSavedOption(offices.value, filters.value.office)
   const division = (office?.divisions || []).find(
     (item) => (item.description || item.name) === filters.value.division,
   )
@@ -994,8 +1106,8 @@ function makeRenewalDraftPayload() {
     section_code: section?.section_code || section?.code || section?.Codes || null,
     date_prepared: document.value.datePrepared,
     date_issued: document.value.dateIssued,
-    appointment_from: document.value.renewalFrom,
-    appointment_to: document.value.renewalTo,
+    appointment_from: filters.value.appointmentFrom || '',
+    appointment_to: filters.value.appointmentTo || '',
     new_appointment_from: document.value.renewalFrom,
     new_appointment_to: document.value.renewalTo,
     control_no: selectedIds.value.map(String),
@@ -1021,8 +1133,8 @@ function normaliseRenewalDraft(draft) {
     mayor: document.value.mayor,
     datePrepared: payload.date_prepared || today,
     dateIssued: payload.date_issued || today,
-    renewalFrom: payload.new_appointment_from || payload.appointment_from || '',
-    renewalTo: payload.new_appointment_to || payload.appointment_to || '',
+    renewalFrom: payload.new_appointment_from || '',
+    renewalTo: payload.new_appointment_to || '',
   }
   const employeeRows = (payload.employees || []).map((employee) => ({
     ...getEmployeeAgeData(employee),
@@ -1048,10 +1160,39 @@ function normaliseRenewalDraft(draft) {
   }
 }
 function itemCode(item) {
-  return item?.office_code || item?.division_code || item?.section_code || item?.code || item?.Codes
+  return item?.section_code || item?.code || item?.division_code || item?.office_code || item?.Codes
 }
 function itemLabel(item) {
   return item?.description || item?.name || item?.Descriptions || item?.Name || ''
+}
+function deduplicateOffices(items) {
+  const unique = new Map()
+  for (const item of items) {
+    const key = String(itemCode(item))
+    const existing = unique.get(key)
+    const divisions = [...(existing?.divisions || []), ...(item.divisions || [])]
+    unique.set(key, {
+      ...(existing || item),
+      divisions: [
+        ...new Map(divisions.map((division) => [String(itemCode(division)), division])).values(),
+      ],
+    })
+  }
+  return [...unique.values()]
+}
+function deduplicateSections(items) {
+  const seenCodes = new Set()
+  const seenLabels = new Set()
+  const unique = []
+  for (const item of items || []) {
+    const code = String(itemCode(item) ?? '').trim().toUpperCase()
+    const label = itemLabel(item).trim().toLowerCase()
+    if ((code && seenCodes.has(code)) || (label && seenLabels.has(label))) continue
+    if (code) seenCodes.add(code)
+    if (label) seenLabels.add(label)
+    unique.push(item)
+  }
+  return unique
 }
 function findSavedOption(items, value) {
   return (items || []).find(
@@ -1062,7 +1203,7 @@ async function restoreDraftFilters(draft) {
   const payload = draft.payload || {}
   const savedFilters = draft.filters || {}
   const office = findSavedOption(offices.value, payload.office_code || savedFilters.office)
-  const officeLabel = office ? itemLabel(office) : savedFilters.office || null
+  const officeLabel = office ? itemCode(office) : savedFilters.office || null
   const division = findSavedOption(
     office?.divisions || [],
     payload.division_code || savedFilters.division,
@@ -1075,6 +1216,8 @@ async function restoreDraftFilters(draft) {
     office: officeLabel,
     division: divisionLabel,
     section: null,
+    appointmentFrom: savedFilters.appointmentFrom || payload.appointment_from || '',
+    appointmentTo: savedFilters.appointmentTo || payload.appointment_to || '',
   }
   sections.value = []
 
@@ -1084,7 +1227,9 @@ async function restoreDraftFilters(draft) {
       office_code: itemCode(office),
       division_code: itemCode(division),
     })
-    sections.value = Array.isArray(response.data) ? response.data : response.data?.data || []
+    sections.value = deduplicateSections(
+      Array.isArray(response.data) ? response.data : response.data?.data || [],
+    )
     const section = findSavedOption(sections.value, payload.section_code || savedFilters.section)
     filters.value.section = section ? itemLabel(section) : savedFilters.section || null
   } catch {
@@ -1178,6 +1323,7 @@ function filterOffices(value, update) {
   })
 }
 function openEmployeePicker() {
+  if (!requiredFiltersComplete.value) return
   employeeSearch.value = ''
   pendingEmployeeIds.value = []
   employeePickerOpen.value = true
@@ -1189,9 +1335,7 @@ async function loadAvailableEmployees() {
   availableEmployees.value = []
   pendingEmployeeIds.value = []
   try {
-    const response = await lookupService.getActiveEmployees({
-      status: filters.value.status || undefined,
-    })
+    const response = await renewalService.list(renewalQuery())
     if (requestId !== employeeLookupRequest) return
     const rows = Array.isArray(response.data) ? response.data : response.data?.data || []
     availableEmployees.value = rows
@@ -1238,13 +1382,15 @@ function removeSelected() {
   selectedIds.value = []
 }
 async function saveRenewal() {
+  if (!requiredFiltersComplete.value || overviewListActive.value || refreshing.value) {
+    $q.notify({ type: 'warning', message: 'Complete all required renewal filters before saving.' })
+    return
+  }
   if (!employeeRows.value.length) {
     $q.notify({ type: 'warning', message: 'Load at least one employee for renewal.' })
     return
   }
-  const office = offices.value.find(
-    (item) => (item.description || item.name) === filters.value.office,
-  )
+  const office = findSavedOption(offices.value, filters.value.office)
   const division = (office?.divisions || []).find(
     (item) => (item.description || item.name) === filters.value.division,
   )
@@ -1299,7 +1445,6 @@ async function saveRenewal() {
     currentDraftId.value = null
     await loadDrafts()
     await loadEmployees()
-    await refreshPlantCodePreview()
     await loadRenewalOverview()
   } catch (err) {
     $q.notify({
@@ -1323,7 +1468,9 @@ onMounted(async () => {
 
   if (officesResult.status === 'fulfilled') {
     const response = officesResult.value
-    offices.value = Array.isArray(response.data) ? response.data : response.data?.data || []
+    offices.value = deduplicateOffices(
+      Array.isArray(response.data) ? response.data : response.data?.data || [],
+    )
     filteredOffices.value = offices.value
   } else {
     $q.notify({ type: 'negative', message: 'Unable to load office options.' })
@@ -1691,26 +1838,81 @@ onMounted(async () => {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  min-height: 34px;
   gap: 12px;
 }
 .renewal-filters {
-  padding: 2px 2px 17px;
+  padding: 0 2px 16px;
   border-bottom: 1px solid #e5ebef;
+}
+.document-fields {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+}
+.document-group-label {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px solid #e5edf2;
+  color: #607484;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .document-dates {
   display: grid;
   gap: 8px;
 }
+.renewal-details :deep(.q-field__label),
+.renewal-details :deep(.q-field__native),
+.renewal-details :deep(.q-field__input) {
+  font-size: 12px;
+}
+.filters-stack {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
 .filters-grid {
   display: grid;
-  grid-template-columns:
-    minmax(0, 0.85fr)
-    minmax(0, 1.35fr)
-    repeat(3, minmax(0, 1fr));
   gap: 8px;
+  align-items: center;
+}
+.filters-grid--top {
+  grid-template-columns:
+    minmax(145px, 0.9fr)
+    minmax(155px, 0.95fr)
+    minmax(155px, 0.95fr)
+    minmax(210px, 1.45fr);
+}
+.filters-grid--top.filters-grid--casual {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.filters-grid--placement {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .filters-grid > * {
   min-width: 0;
+}
+.filters-grid :deep(.q-field--outlined .q-field__control) {
+  border-radius: 8px;
+  background: #fff;
+}
+.filters-grid :deep(.q-field--outlined .q-field__control:before) {
+  border-color: #d5e2d9;
+}
+.filters-grid :deep(.q-field--outlined:hover .q-field__control:before) {
+  border-color: #9fbca9;
+}
+.filters-grid :deep(.q-field__label) {
+  color: #6b7d72;
+  font-size: 12px;
+}
+.filters-grid :deep(.q-field__native),
+.filters-grid :deep(.q-field__input) {
+  color: #263b2f;
+  font-size: 12px;
 }
 .filter-status {
   display: flex;
@@ -1840,7 +2042,9 @@ onMounted(async () => {
     border-right: 0;
     border-bottom: 1px solid #e3e9ed;
   }
-  .filters-grid {
+  .filters-grid--top,
+  .filters-grid--top.filters-grid--casual,
+  .filters-grid--placement {
     grid-template-columns: 1fr 1fr;
   }
   .header-actions {
@@ -1849,38 +2053,11 @@ onMounted(async () => {
   }
 }
 @media (max-width: 620px) {
-  .overview-cards {
+  .overview-cards,
+  .filters-grid--top,
+  .filters-grid--top.filters-grid--casual,
+  .filters-grid--placement {
     grid-template-columns: 1fr;
   }
-}
-
-.filters-grid {
-  grid-template-columns: minmax(150px, 0.85fr) minmax(190px, 1.15fr) repeat(3, minmax(145px, 1fr));
-  gap: 5px;
-}
-
-.filters-grid :deep(.q-field--outlined .q-field__control) {
-  min-height: 42px;
-  border-radius: 7px;
-  background: #fff;
-}
-
-.filters-grid :deep(.q-field--outlined .q-field__control:before) {
-  border-color: #dce6df;
-}
-
-.filters-grid :deep(.q-field--outlined:hover .q-field__control:before) {
-  border-color: #a9c5b3;
-}
-
-.filters-grid :deep(.q-field__label) {
-  color: #78877e;
-  font-size: 12px;
-}
-
-.filters-grid :deep(.q-field__native),
-.filters-grid :deep(.q-field__input) {
-  color: #2d4336;
-  font-size: 12px;
 }
 </style>

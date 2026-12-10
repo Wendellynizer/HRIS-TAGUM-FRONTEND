@@ -135,6 +135,11 @@ export default {
   getFunds() {
     return api.get(BASEURL.LOOKUP.FUND)
   },
+  getRenewalCharges(status) {
+    return api.get(
+      status === 'HONORARIUM' ? '/lookups/honorarium-charges' : '/lookups/contractual-charges',
+    )
+  },
 
   getSalaryGrades() {
     return api.get(BASEURL.LOOKUP.SALARY_GRADE)
