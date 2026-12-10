@@ -93,6 +93,20 @@ export default {
     return api.post(`${BASE}/employee-statuses/${id}/delete`)
   },
 
+  // Salaries
+  getSalaries(params) {
+    return api.get(BASE + '/salaries', { params })
+  },
+  createSalary(payload) {
+    return api.post(BASE + '/salaries', payload)
+  },
+  updateSalary(id, payload) {
+    return api.post(BASE + '/salaries/' + id, payload)
+  },
+  deleteSalary(id) {
+    return api.post(BASE + '/salaries/' + id + '/delete')
+  },
+
   // Salary Schedule
   getSalarySchedules(params) {
     return api.get(`${BASE}/salary-schedules`, { params })

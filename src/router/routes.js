@@ -144,6 +144,11 @@ const routes = [
         meta: { module: 'libraryoffice', action: 'view' },
       },
       {
+        path: 'libraries/salaries',
+        component: () => import('@/pages/libraries/SalariesLibPage.vue'),
+        meta: { module: 'librarysalary', action: 'view' },
+      },
+      {
         path: 'libraries/salary-schedule',
         component: () => import('@/pages/libraries/SalaryScheduleLibPage.vue'),
         meta: { module: 'salaryschedule', action: 'view' },
