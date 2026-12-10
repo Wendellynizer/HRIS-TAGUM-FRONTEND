@@ -35,6 +35,19 @@ export default {
   getNosiDetails(controlNo) {
     return api.post(`${NOSI}/${encodeURIComponent(controlNo)}`)
   },
+  async getNosiServiceEmployee(controlNo) {
+    const { data } = await api.get('/service-records', {
+      params: { control_no: controlNo, per_page: 100 },
+    })
+    return data.data?.find((item) => String(item.control_no).trim() === String(controlNo).trim())
+  },
+  async getNosiCurrentService(controlNo) {
+    const employee = await this.getNosiServiceEmployee(controlNo)
+    if (!employee) return null
+
+    const { data: records } = await api.get(`/service-records/${employee.id}`)
+    return records.services?.[0] ?? null
+  },
   increaseNosiStep(controlNo, payload) {
     return api.post(`${NOSI}/increase-step/${encodeURIComponent(controlNo)}`, payload)
   },
