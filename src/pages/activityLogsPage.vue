@@ -45,9 +45,11 @@
           :columns="columns"
           row-key="id"
           v-model:pagination="pagination"
+          :rows-per-page-options="[5, 10, 25, 50]"
           :loading="loading"
           class="pds-table"
           no-data-label="No activity logs found"
+          @request="onRequest"
         >
           <template #body-cell-created_at="props">
             <q-td :props="props">
@@ -72,39 +74,6 @@
               <span v-else class="text-grey-6">—</span>
             </q-td>
           </template>
-
-          <template #bottom>
-            <div class="row items-center justify-between full-width q-pt-md">
-              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
-                <span class="text-weight-medium">Records per page:</span>
-                <q-select
-                  v-model="pagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
-                  dense
-                  outlined
-                  options-dense
-                  class="rows-per-page-select"
-                  @update:model-value="pagination.page = 1"
-                />
-                <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ total }}
-                </span>
-              </div>
-
-              <q-pagination
-                v-model="pagination.page"
-                :max="lastPage"
-                :max-pages="6"
-                boundary-numbers
-                direction-links
-                color="grey-8"
-                active-color="primary"
-                active-text-color="white"
-                gutter="4px"
-                class="pds-pagination"
-              />
-            </div>
-          </template>
         </q-table>
       </q-card-section>
     </q-card>
@@ -112,7 +81,7 @@
 </template>
 
 <script setup>
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useActivityLogsStore } from '@/stores/activityLogsStore'
 
@@ -158,18 +127,6 @@ const columns = [
   },
 ]
 
-const total = computed(() => Number(meta.value.total) || 0)
-const lastPage = computed(() => Math.max(1, Number(meta.value.last_page) || 1))
-
-const pageFrom = computed(() => {
-  if (total.value === 0) return 0
-  return (pagination.value.page - 1) * pagination.value.rowsPerPage + 1
-})
-
-const pageTo = computed(() =>
-  Math.min(pagination.value.page * pagination.value.rowsPerPage, total.value),
-)
-
 function causerName(row) {
   const causer = row?.causer
   if (!causer) return 'System'
@@ -200,51 +157,40 @@ function formatDateTime(value) {
 }
 
 let searchTimer = null
-let suppressWatchers = false
 
 async function load() {
   await activityLogsStore.fetchLogs({
     page: pagination.value.page,
-    perPage: pagination.value.rowsPerPage,
+    per_page: pagination.value.rowsPerPage,
     search: searchQuery.value.trim() || undefined,
   })
 
-  suppressWatchers = true
   pagination.value.rowsNumber = meta.value.total
   pagination.value.page = meta.value.current_page
   pagination.value.rowsPerPage = meta.value.per_page
-  await nextTick()
-  suppressWatchers = false
 }
 
-watch(
-  () => [pagination.value.page, pagination.value.rowsPerPage],
-  () => {
-    if (!suppressWatchers) load()
-  },
-)
+function onRequest(props) {
+  if (props?.pagination) {
+    pagination.value.page = props.pagination.page
+    pagination.value.rowsPerPage = props.pagination.rowsPerPage
+  }
+  load()
+}
 
 watch(searchQuery, () => {
-  if (suppressWatchers) return
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => {
-    if (pagination.value.page === 1) {
-      load()
-    } else {
-      pagination.value.page = 1
-    }
+    pagination.value.page = 1
+    load()
   }, 300)
 })
 
 function resetFilters() {
   clearTimeout(searchTimer)
-  suppressWatchers = true
   searchQuery.value = ''
   pagination.value.page = 1
-  nextTick(() => {
-    suppressWatchers = false
-    load()
-  })
+  load()
 }
 
 onMounted(() => {
@@ -256,48 +202,6 @@ onMounted(() => {
 .search-input :deep(.q-field__control) {
   min-height: 40px;
   border-radius: 4px;
-}
-
-.rows-per-page-select {
-  width: 80px;
-}
-
-.rows-per-page-select :deep(.q-field__control) {
-  min-height: 36px;
-  height: 36px;
-  border-radius: 4px;
-  background: #f8fafc;
-  padding: 0 4px 0 10px;
-}
-
-.rows-per-page-select :deep(.q-field__marginal) {
-  height: 36px;
-}
-
-.rows-per-page-select :deep(.q-field__native) {
-  min-height: 36px;
-  font-weight: 600;
-  color: #334155;
-  padding: 0;
-}
-
-:deep(.pds-pagination .q-btn) {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  border-radius: 4px !important;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-}
-
-:deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1b8a3e) !important;
-  color: #ffffff !important;
-  border-color: var(--q-primary, #1b8a3e) !important;
 }
 
 :deep(.pds-table thead tr th) {
