@@ -45,6 +45,7 @@
           :columns="columns"
           row-key="id"
           v-model:pagination="pagination"
+          :rows-per-page-options="[5, 10, 25, 50]"
           :loading="loading"
           class="pds-table"
           :no-data-label="error || 'No users found'"
@@ -122,40 +123,6 @@
                 </q-btn>
               </div>
             </q-td>
-          </template>
-
-          <template #bottom>
-            <div class="row items-center justify-between full-width q-pt-md">
-              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
-                <span class="text-weight-medium">Records per page:</span>
-                <q-select
-                  v-model="pagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
-                  dense
-                  outlined
-                  options-dense
-                  class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
-                />
-                <span class="q-ml-sm text-grey-7">
-                  {{ pageFrom }}-{{ pageTo }} of {{ pagination.rowsNumber }}
-                </span>
-              </div>
-
-              <q-pagination
-                v-model="pagination.page"
-                :max="Math.max(1, Math.ceil(pagination.rowsNumber / pagination.rowsPerPage))"
-                :max-pages="6"
-                boundary-numbers
-                direction-links
-                color="grey-8"
-                active-color="primary"
-                active-text-color="white"
-                gutter="4px"
-                class="pds-pagination"
-                @update:model-value="fetchUsers"
-              />
-            </div>
           </template>
         </q-table>
       </q-card-section>
@@ -522,6 +489,7 @@
                       :class="{ 'module-group-arrow--open': expandedGroups[group.key] }"
                     />
                     <q-checkbox
+                      v-if="groupHasAvailableActions(group)"
                       dense
                       size="sm"
                       color="dark"
@@ -531,6 +499,14 @@
                     >
                       <q-tooltip>Toggle all permissions in {{ group.label }}</q-tooltip>
                     </q-checkbox>
+                    <span
+                      v-else
+                      class="permission-unavailable permission-unavailable--inline"
+                      aria-label="No actions available"
+                      @click.stop
+                    >
+                      —
+                    </span>
                     <span class="text-weight-bold">{{ group.label }}</span>
                     <q-badge
                       rounded
@@ -546,16 +522,24 @@
                   <td class="text-left module-name">
                     <div class="row items-center no-wrap">
                       <q-checkbox
+                        v-if="availableActions(mod).length > 0"
                         dense
                         size="sm"
                         color="dark"
                         class="q-mr-sm pds-checkbox"
                         :model-value="rowIndeterminate(mod) ? null : rowAllChecked(mod)"
-                        :disable="availableActions(mod).length === 0"
                         @click="toggleRowAll(mod)"
                       >
                         <q-tooltip>Select all permissions for this module</q-tooltip>
                       </q-checkbox>
+                      <span
+                        v-else
+                        class="permission-unavailable permission-unavailable--inline"
+                        aria-label="No actions available"
+                      >
+                        —
+                        <q-tooltip>No actions available for this module</q-tooltip>
+                      </span>
                       <span>{{ moduleLabel(mod) }}</span>
                       <q-badge
                         v-if="moduleEmploymentType(mod)"
@@ -568,16 +552,20 @@
                   </td>
                   <td v-for="action in PERMISSION_ACTIONS" :key="action.key">
                     <q-checkbox
+                      v-if="isActionAvailable(mod, action.key)"
                       v-model="permissionsForm[mod.mkey][action.key]"
                       dense
                       color="dark"
                       class="pds-checkbox"
-                      :disable="!isActionAvailable(mod, action.key)"
+                    />
+                    <span
+                      v-else
+                      class="permission-unavailable"
+                      aria-label="Not available for this module"
                     >
-                      <q-tooltip v-if="!isActionAvailable(mod, action.key)">
-                        Not available for this module
-                      </q-tooltip>
-                    </q-checkbox>
+                      —
+                      <q-tooltip>Not available for this module</q-tooltip>
+                    </span>
                   </td>
                 </tr>
               </template>
@@ -702,15 +690,6 @@ const columns = [
 //   return filtered
 // }
 
-const pageFrom = computed(() => {
-  if (pagination.value.rowsNumber === 0) return 0
-  return (pagination.value.page - 1) * pagination.value.rowsPerPage + 1
-})
-
-const pageTo = computed(() =>
-  Math.min(pagination.value.page * pagination.value.rowsPerPage, pagination.value.rowsNumber),
-)
-
 const employmentTypeFilter = ref(null)
 // const employmentTypeOptions = ['Regular', 'Casual', 'Contractual', 'Honorarium']
 
@@ -737,10 +716,10 @@ async function fetchUsers() {
     const { data } = await api.get('/users', {
       params: {
         search: searchQuery.value || undefined,
-        perPage: pagination.value.rowsPerPage,
+        per_page: pagination.value.rowsPerPage,
         page: pagination.value.page,
-        sortBy: pagination.value.sortBy,
-        sortDirection: pagination.value.descending ? 'desc' : 'asc',
+        sort_by: pagination.value.sortBy,
+        sort_direction: pagination.value.descending ? 'desc' : 'asc',
       },
     })
 
@@ -761,11 +740,6 @@ function onTableRequest(props) {
   pagination.value.rowsPerPage = rowsPerPage
   pagination.value.sortBy = sortBy
   pagination.value.descending = descending
-  fetchUsers()
-}
-
-function handleRowsPerPageChange() {
-  pagination.value.page = 1
   fetchUsers()
 }
 
@@ -998,6 +972,7 @@ const PARENT_MODULES = [
     label: 'Payroll',
     match: ['payroll', 'salary', 'payslip', 'compensation', 'benefit'],
   },
+  { key: 'dashboard', label: 'Dashboard', match: ['dashboard'] },
 ]
 
 function moduleLabel(mod) {
@@ -1020,12 +995,19 @@ const BACKEND_GROUP_MAP = {
   settings: 'settings',
   reports: 'report',
   libraries: 'library',
+  dashboard: 'dashboard',
 }
 
 function classifyModule(mod) {
   if (mod._backendGroup && BACKEND_GROUP_MAP[mod._backendGroup]) {
     return BACKEND_GROUP_MAP[mod._backendGroup]
   }
+
+  const parent = String(mod.mparent || '').toLowerCase()
+  if (ADMIN_PARENT_MAP[parent]) return ADMIN_PARENT_MAP[parent].group
+  if (BACKEND_GROUP_MAP[parent]) return BACKEND_GROUP_MAP[parent]
+  if (PARENT_MODULES.some((p) => p.key === parent)) return parent
+  if (String(mod.mkey || '').startsWith('dash')) return 'dashboard'
 
   // fallback only for anything the backend didn't categorize (shouldn't normally hit this)
   const haystack = `${mod.mkey || ''} ${mod.mtext || ''}`.toLowerCase()
@@ -1042,10 +1024,14 @@ function emptyModulePermissions() {
   return ACTION_KEYS.reduce((acc, key) => ({ ...acc, [key]: false }), {})
 }
 
-// A module action is only available when the module's own DB flag (t<action>) is truthy.
+function isTruthyFlag(val) {
+  return val === true || Number(val) === 1
+}
+
+// A module action is only available when the module's own DB flag (t<action>) is enabled (1 / true).
 function isActionAvailable(mod, actionKey) {
   if (!mod) return false
-  return !!mod[`t${actionKey}`]
+  return isTruthyFlag(mod[`t${actionKey}`])
 }
 
 // Actions that can actually be granted for this module.
@@ -1081,14 +1067,24 @@ function toggleRowAll(mod) {
   })
 }
 
-// Group: has every module in this group had every action checked?
+function groupActionableModules(group) {
+  return group.modules.filter((mod) => availableActions(mod).length > 0)
+}
+
+function groupHasAvailableActions(group) {
+  return groupActionableModules(group).length > 0
+}
+
+// Group: has every actionable module in this group had every available action checked?
 function groupAllChecked(group) {
-  return group.modules.length > 0 && group.modules.every((mod) => rowAllChecked(mod))
+  const actionable = groupActionableModules(group)
+  return actionable.length > 0 && actionable.every((mod) => rowAllChecked(mod))
 }
 
 // Group: is any module in this group partially or fully checked, but not the whole group?
 function groupIndeterminate(group) {
-  const anyChecked = group.modules.some((mod) => rowAllChecked(mod) || rowIndeterminate(mod))
+  const actionable = groupActionableModules(group)
+  const anyChecked = actionable.some((mod) => rowAllChecked(mod) || rowIndeterminate(mod))
   return anyChecked && !groupAllChecked(group)
 }
 
@@ -1195,7 +1191,7 @@ async function openPermissionsModal(row) {
       permissionsForm[key] = ACTION_KEYS.reduce(
         (acc, actionKey) => ({
           ...acc,
-          [actionKey]: isActionAvailable(mod, actionKey) && !!perm[`t${actionKey}`],
+          [actionKey]: isActionAvailable(mod, actionKey) && isTruthyFlag(perm[`t${actionKey}`]),
         }),
         {},
       )
@@ -1268,29 +1264,6 @@ onMounted(async () => {
   border-radius: 4px;
 }
 
-.rows-per-page-select {
-  width: 80px;
-}
-
-.rows-per-page-select :deep(.q-field__control) {
-  min-height: 36px;
-  height: 36px;
-  border-radius: 4px;
-  background: #f8fafc;
-  padding: 0 4px 0 10px;
-}
-
-.rows-per-page-select :deep(.q-field__marginal) {
-  height: 36px;
-}
-
-.rows-per-page-select :deep(.q-field__native) {
-  min-height: 36px;
-  font-weight: 600;
-  color: #334155;
-  padding: 0;
-}
-
 .user-avatar {
   background: #e6f3eb;
   color: #00572a;
@@ -1301,25 +1274,6 @@ onMounted(async () => {
 
 .actions-cell {
   white-space: nowrap;
-}
-
-:deep(.pds-pagination .q-btn) {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  border-radius: 4px !important;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-}
-
-:deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1b8a3e) !important;
-  color: #ffffff !important;
-  border-color: var(--q-primary, #1b8a3e) !important;
 }
 
 :deep(.pds-table thead tr th) {
@@ -1468,6 +1422,22 @@ onMounted(async () => {
 .pds-checkbox :deep(.q-checkbox__inner--truthy),
 .pds-checkbox :deep(.q-checkbox__inner--indet) {
   color: #1f2937;
+}
+
+.permission-unavailable {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  min-height: 20px;
+  color: #94a3b8;
+  font-weight: 500;
+  line-height: 1;
+  user-select: none;
+}
+
+.permission-unavailable--inline {
+  margin-right: 8px;
 }
 
 /* Group divider row */

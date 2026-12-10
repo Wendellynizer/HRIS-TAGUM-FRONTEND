@@ -2359,8 +2359,8 @@ onMounted(async () => {
     $q.notify({ type: 'negative', message: 'Unable to load fund options.' })
   }
   try {
-    // PaginationRequest caps perPage at 100.
-    const response = await libraryService.getSalarySchedules({ page: 1, perPage: 100 })
+    // PaginationRequest caps per_page at 100.
+    const response = await libraryService.getSalarySchedules({ page: 1, per_page: 100 })
     salarySchedules.value = flattenSalarySchedules(response.data)
   } catch {
     // Salary fields remain at zero until the salary schedule is available.
