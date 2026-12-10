@@ -29,8 +29,20 @@
             </q-input>
           </div>
 
-          <div class="col-12 col-md-6 row items-center justify-end q-col-gutter-sm">
-            <div class="col-12 col-sm-5">
+          <div class="col-12 col-md-8 row items-center justify-end q-col-gutter-sm">
+            <div v-if="isActiveOnly" class="col-auto">
+              <q-chip
+                removable
+                dense
+                color="primary"
+                text-color="white"
+                icon="verified_user"
+                @remove="clearActiveFilter"
+              >
+                Active Only
+              </q-chip>
+            </div>
+            <div class="col-12 col-sm-4">
               <q-select
                 v-model="officeFilter"
                 :options="filteredOfficeOptions"
@@ -46,7 +58,7 @@
               />
             </div>
 
-            <div class="col-12 col-sm-5">
+            <div class="col-12 col-sm-4">
               <q-select
                 v-model="statusFilter"
                 :options="statusOptions"
@@ -84,6 +96,7 @@
         :columns="EMPLOYMENT_PROFILE_COLUMNS"
         row-key="id"
         v-model:pagination="pagination"
+        :rows-per-page-options="PAGINATION_ROWS_PER_PAG_OPTION"
         :loading="loading"
         @request="onRequest"
         class="pds-table"
@@ -173,42 +186,6 @@
             </div>
           </q-td>
         </template>
-
-        <!-- Custom Pagination Slot -->
-        <template #bottom>
-          <div class="row items-center justify-between full-width q-py-sm">
-            <div class="row items-center q-gutter-sm text-body2 text-blue-grey-7">
-              <span class="text-weight-medium">Rows:</span>
-              <q-select
-                v-model="pagination.rowsPerPage"
-                :options="PAGINATION_ROWS_PER_PAG_OPTION"
-                dense
-                outlined
-                options-dense
-                color="primary"
-                class="rows-select"
-                @update:model-value="onRowsPerPageChange"
-              />
-              <span class="q-ml-sm">
-                {{ records.from || 0 }}-{{ records.to || 0 }} of {{ records.total || 0 }}
-              </span>
-            </div>
-
-            <q-pagination
-              v-model="pagination.page"
-              :max="records.last_page || 1"
-              :max-pages="6"
-              boundary-numbers
-              direction-links
-              flat
-              color="blue-grey-6"
-              active-color="primary"
-              active-design="unelevated"
-              class="pds-pagination"
-              @update:model-value="fetchRecords"
-            />
-          </div>
-        </template>
       </q-table>
     </q-card>
 
@@ -246,8 +223,13 @@ const lookupStore = useLookupStore()
 const router = useRouter()
 const route = useRoute()
 
+function parseIsActiveQuery(value) {
+  return value === '1' || value === 'true' || value === true
+}
+
 const statusFilter = ref(typeof route.query.status === 'string' ? route.query.status : null)
 const officeFilter = ref(null)
+const isActiveOnly = ref(parseIsActiveQuery(route.query.is_active))
 
 watch(
   () => route.query.status,
@@ -255,6 +237,22 @@ watch(
     statusFilter.value = typeof status === 'string' ? status : null
   },
 )
+
+watch(
+  () => route.query.is_active,
+  (value) => {
+    isActiveOnly.value = parseIsActiveQuery(value)
+  },
+)
+
+function clearActiveFilter() {
+  isActiveOnly.value = false
+  if (route.query.is_active !== undefined) {
+    const nextQuery = { ...route.query }
+    delete nextQuery.is_active
+    router.replace({ query: nextQuery })
+  }
+}
 
 const statusOptions = computed(() =>
   lookupStore.employmentStatus.map((s) =>
@@ -285,25 +283,25 @@ function filterOffices(val, update) {
   })
 }
 
-const { records, pagination, loading, searchQuery, fetchRecords, onRequest, onRowsPerPageChange } =
-  usePaginatedTable(employeeProfileService.list, {
+const { records, pagination, loading, searchQuery, fetchRecords, onRequest } = usePaginatedTable(
+  employeeProfileService.list,
+  {
     initialPagination: {
       sortBy: 'name',
       descending: false,
-      rowsPerPage: 5,
+      rowsPerPage: 10,
     },
     transformParams: (params) => ({
       ...params,
       status: statusFilter.value || undefined,
       office: officeFilter.value || undefined,
+      is_active: isActiveOnly.value ? 1 : undefined,
     }),
-  })
+  },
+)
 
-watch(statusFilter, () => {
-  fetchRecords()
-})
-
-watch(officeFilter, () => {
+watch([statusFilter, officeFilter, isActiveOnly], () => {
+  pagination.value.page = 1
   fetchRecords()
 })
 
@@ -364,16 +362,6 @@ onMounted(async () => {
   border-color: rgba(0, 0, 0, 0.08);
 }
 
-.rows-select :deep(.q-field__control) {
-  border-radius: 6px;
-  min-height: 36px;
-  height: 36px;
-}
-
-.rows-select :deep(.q-field__marginal) {
-  height: 36px;
-}
-
 :deep(.pds-table thead tr th) {
   font-weight: 500;
   color: #64748b;
@@ -414,9 +402,5 @@ onMounted(async () => {
 .employee-action-btn:focus-visible {
   outline: 2px solid #087443;
   outline-offset: 1px;
-}
-
-:deep(.pds-pagination .q-btn) {
-  border-radius: 6px;
 }
 </style>
