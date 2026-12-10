@@ -334,8 +334,8 @@ async function openExportPreview() {
       officeCode: filters.office,
       divisionCode: filters.division,
       status: filters.status,
-      sortBy: tablePagination.value.sortBy,
-      sortByDirection: tablePagination.value.descending ? 'desc' : 'asc',
+      sort_by: tablePagination.value.sortBy,
+      sort_direction: tablePagination.value.descending ? 'desc' : 'asc',
     })
     exportPreviewOpen.value = true
   } catch (error) {

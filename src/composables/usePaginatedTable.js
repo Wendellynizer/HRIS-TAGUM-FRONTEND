@@ -3,7 +3,7 @@ import { ref, watch, onMounted, onUnmounted } from 'vue'
 /**
  * Composable for managing server-side paginated tables with Quasar components.
  *
- * @param {Function} fetchData - Async function to fetch data. Receives query params: { page, perPage, search, sortBy, sortByDirection, ...extraParams }
+ * @param {Function} fetchData - Async function to fetch data. Receives query params: { page, per_page, search, sort_by, sort_direction, ...extraParams }
  * @param {Object} [options={}] - Configuration options
  * @param {Object} [options.initialPagination={}] - Initial pagination state
  * @param {string} [options.initialSearch=''] - Initial search string
@@ -61,10 +61,10 @@ export function usePaginatedTable(fetchData, options = {}) {
     try {
       let params = {
         page: pagination.value.page,
-        perPage: pagination.value.rowsPerPage,
+        per_page: pagination.value.rowsPerPage,
         search: searchQuery.value?.trim() || undefined,
-        sortBy: pagination.value.sortBy || undefined,
-        sortByDirection: pagination.value.descending ? 'desc' : 'asc',
+        sort_by: pagination.value.sortBy || undefined,
+        sort_direction: pagination.value.descending ? 'desc' : 'asc',
         ...extraParams,
       }
 
