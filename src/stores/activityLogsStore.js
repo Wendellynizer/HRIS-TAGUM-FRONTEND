@@ -16,7 +16,7 @@ export const useActivityLogsStore = defineStore('activityLogs', {
 
   actions: {
     // GET /activity-logs  -> paginated, filterable list of activity logs.
-    // Params: page, perPage, search, log_name, event, causer_id, date_from, date_to.
+    // Params: page, per_page, search, log_name, event, causer_id, date_from, date_to.
     async fetchLogs(params = {}) {
       this.loading = true
       this.error = null
@@ -29,7 +29,7 @@ export const useActivityLogsStore = defineStore('activityLogs', {
         this.meta = {
           current_page: Number(payload.meta?.current_page) || 1,
           last_page: Math.max(1, Number(payload.meta?.last_page) || 1),
-          per_page: Number(payload.meta?.per_page) || Number(params.perPage) || 10,
+          per_page: Number(payload.meta?.per_page) || Number(params.per_page ?? params.perPage) || 10,
           total: Number(payload.meta?.total) || 0,
         }
 
