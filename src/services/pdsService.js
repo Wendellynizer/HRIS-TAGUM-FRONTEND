@@ -28,12 +28,20 @@ export default {
     return this.uploadPhoto(id, payload)
   },
 
-  listEmployeesWithPendingUpdates() {
-    return api.get(BASEURL.PDS_UPDATE_REQUESTS_EMPLOYEES)
+  listEmployeesWithPendingUpdates(params = {}) {
+    return api.get(BASEURL.PDS_UPDATE_REQUESTS_EMPLOYEES, { params })
   },
 
-  listUpdateRequestHistory() {
-    return api.get(BASEURL.PDS_UPDATE_REQUESTS_HISTORY)
+  listUpdateRequestHistory(params = {}) {
+    return api.get(BASEURL.PDS_UPDATE_REQUESTS_HISTORY, { params })
+  },
+
+  listUpdatedEmployeesHistory(params = {}) {
+    return api.get(BASEURL.PDS_UPDATE_REQUESTS_HISTORY_EMPLOYEES, { params })
+  },
+
+  getEmployeeUpdateHistory(controlNo, params = {}) {
+    return api.get(BASEURL.PDS_UPDATE_REQUESTS_EMPLOYEE_HISTORY(controlNo), { params })
   },
 
   listUpdateRequests(employee, params = {}) {
