@@ -49,6 +49,8 @@
                 map-options
                 label="Office"
                 :options="officeOptions"
+                :loading="officesLoading"
+                @popup-show="ensureOfficesLoaded"
               />
             </div>
             <div class="items-center justify-center">
@@ -216,6 +218,16 @@ import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
+import {
+  clearLibraryCache,
+  extractEmbeddedOffice,
+  fetchAllLibraryPages,
+  invalidateStaleCacheIfUpgraded,
+  mergeLookupRecords,
+  normalizeLookupKey,
+  normalizeOffice,
+  readLibraryCache,
+} from '@/utils/libraryLookups'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -237,10 +249,31 @@ const columns = [
 
 const allOffices = ref([])
 const officesLoading = ref(false)
+const hasTopLevelOffices = ref(false)
+const allPagesLoaded = ref(false)
+
+function applyOfficesPayload(payload, rows) {
+  if (Array.isArray(payload?.offices) && payload.offices.length > 0) {
+    hasTopLevelOffices.value = true
+    allOffices.value = mergeLookupRecords(
+      allOffices.value,
+      payload.offices.map((o) => normalizeOffice(o)),
+      (o) => normalizeLookupKey(o.office_code),
+      { replace: true },
+    )
+    return
+  }
+  const list = rows ?? (Array.isArray(payload) ? payload : (payload?.data ?? []))
+  allOffices.value = mergeLookupRecords(allOffices.value, list.map(extractEmbeddedOffice), (o) =>
+    normalizeLookupKey(o.office_code),
+  )
+}
 
 const officeOptions = computed(() =>
   allOffices.value.map((office) => ({
-    label: `${office.office_code} - ${office.description}`,
+    label: office.description
+      ? `${office.office_code} - ${office.description}`
+      : office.office_code,
     value: office.office_code,
   })),
 )
@@ -250,76 +283,71 @@ const filters = reactive({
 })
 
 const officeMap = computed(
-  () => new Map(allOffices.value.map((office) => [office.office_code, office])),
+  () => new Map(allOffices.value.map((office) => [normalizeLookupKey(office.office_code), office])),
 )
 
 // Divisions with the office's readable name attached
 const divisionRows = computed(() =>
   records.value.data.map((row) => {
-    const office = officeMap.value.get(row.office_code)
+    const office =
+      row.office?.description || row.office?.abbr
+        ? row.office
+        : (officeMap.value.get(normalizeLookupKey(row.office_code)) ?? row.office)
     return {
       ...row,
-      office_name: office?.description || office?.abbr || row.office_code,
+      office_name: office?.description || office?.abbr || row.office_name || row.office_code,
     }
   }),
 )
 
 function mapDivision(item) {
+  const office = extractEmbeddedOffice(item)
   return {
     id: item.id,
     office_code: item.office_code,
     code: item.code,
     description: item.description,
     abbr: item.abbr ?? '',
+    office,
+    office_name: office?.description || office?.abbr || item.office_code,
   }
 }
 
-const PER_PAGE = 100
-const OFFICES_CACHE = 'offices-cache'
+const DIVISIONS_CACHE = 'divisions-cache'
 
-async function fetchAllPages(fetcher, cacheKey, { force = false } = {}) {
-  if (!force) {
-    try {
-      const cached = sessionStorage.getItem(cacheKey)
-      if (cached) return JSON.parse(cached)
-    } catch {
-      // ignore bad cache
-    }
-  }
+const hasEmbeddedOffice = (row) =>
+  Boolean(row?.office || row?.office_name || row?.office_description)
 
-  const first = await fetcher({ page: 1, per_page: PER_PAGE })
-  const payload = first.data
-  const rows = [...(payload.data ?? payload)]
-  const last = payload.meta?.last_page ?? payload.last_page ?? 1
-
-  if (last > 1) {
-    const rest = await Promise.all(
-      Array.from({ length: last - 1 }, (_, i) => fetcher({ page: i + 2, per_page: PER_PAGE })),
-    )
-    rest.forEach((r) => rows.push(...(r.data.data ?? r.data)))
-  }
-
-  try {
-    sessionStorage.setItem(cacheKey, JSON.stringify(rows))
-  } catch {
-    // storage full or unavailable, ignore
-  }
-  return rows
+function fetchAllDivisions(force = false) {
+  return fetchAllLibraryPages((params) => libraryService.getDivisions(params), DIVISIONS_CACHE, {
+    force,
+    onFirstPayload: (payload) => applyOfficesPayload(payload),
+  })
 }
 
 const fetchDivisionRows = createLibraryTableFetcher({
-  fetchPage: (params) => libraryService.getDivisions(params),
-  fetchAll: (force) =>
-    fetchAllPages((params) => libraryService.getDivisions(params), 'divisions-cache', { force }),
+  fetchPage: async (params) => {
+    const response = await libraryService.getDivisions(params)
+    invalidateStaleCacheIfUpgraded(DIVISIONS_CACHE, response.data, hasEmbeddedOffice)
+    applyOfficesPayload(response.data)
+    return response
+  },
+  fetchAll: async (force) => {
+    const rows = await fetchAllDivisions(force)
+    allPagesLoaded.value = true
+    if (!hasTopLevelOffices.value) {
+      applyOfficesPayload(null, rows)
+    }
+    return rows
+  },
   mapRow: mapDivision,
   filterRows: (rows, { search, office: officeFilter }) => {
     const query = search?.trim().toLowerCase()
     return rows.filter((row) => {
-      const officeRecord = officeMap.value.get(row.office_code)
+      const officeRecord = row.office ?? officeMap.value.get(normalizeLookupKey(row.office_code))
       return (
         (!officeFilter ||
-          String(row.office_code).trim().toUpperCase() ===
-            String(officeFilter).trim().toUpperCase()) &&
+          normalizeLookupKey(row.office_code) === normalizeLookupKey(officeFilter)) &&
         (!query ||
           `${officeRecord?.description ?? ''} ${officeRecord?.abbr ?? ''} ${row.office_code} ${row.code} ${row.description} ${row.abbr}`
             .toLowerCase()
@@ -348,25 +376,28 @@ const loadError = computed(() => error.value?.response?.data?.message || error.v
 
 async function fetchDivisions({ refresh = false } = {}) {
   try {
-    if (refresh) fetchDivisionRows.invalidate()
+    if (refresh) {
+      allPagesLoaded.value = false
+      fetchDivisionRows.invalidate()
+      clearLibraryCache(DIVISIONS_CACHE)
+    }
     await fetchRecords()
   } catch {
     // The composable exposes the request error to the page.
   }
 }
 
-async function fetchOffices() {
+async function ensureOfficesLoaded({ force = false } = {}) {
+  if (!force && (allPagesLoaded.value || hasTopLevelOffices.value)) return
   officesLoading.value = true
   try {
-    const rows = await fetchAllPages((params) => libraryService.getOffices(params), OFFICES_CACHE)
-    allOffices.value = rows.map((office) => ({
-      id: office.id,
-      office_code: office.office_code,
-      description: office.description,
-      abbr: office.abbr ?? '',
-    }))
+    const rows = await fetchAllDivisions(force)
+    allPagesLoaded.value = true
+    if (!hasTopLevelOffices.value) {
+      applyOfficesPayload(null, rows)
+    }
   } catch (err) {
-    console.error('Failed to load offices; the table will show office codes instead.', err)
+    console.error('Failed to load offices from divisions; using office codes instead.', err)
   } finally {
     officesLoading.value = false
   }
@@ -404,7 +435,7 @@ function resetForm() {
 function openCreateDialog() {
   resetForm()
   isEditing.value = false
-  if (allOffices.value.length === 0) fetchOffices()
+  ensureOfficesLoaded()
   formDialogOpen.value = true
 }
 
@@ -494,7 +525,11 @@ async function confirmDelete() {
 }
 
 onMounted(() => {
-  fetchOffices()
+  const cached = readLibraryCache(DIVISIONS_CACHE)
+  if (cached) {
+    applyOfficesPayload(null, cached)
+    allPagesLoaded.value = true
+  }
   fetchDivisions()
 })
 

@@ -50,6 +50,8 @@
                 map-options
                 label="Office"
                 :options="officeFilterOptions"
+                :loading="officesLoading"
+                @popup-show="ensureLookupsLoaded"
               />
             </div>
             <div class="col-12 col-sm-3 col-md-3">
@@ -62,6 +64,8 @@
                 map-options
                 label="Division"
                 :options="divisionFilterOptions"
+                :loading="divisionsLoading"
+                @popup-show="ensureLookupsLoaded"
               />
             </div>
             <div class="items-center justify-center">
@@ -82,7 +86,7 @@
           row-key="id"
           v-model:pagination="tablePagination"
           :rows-per-page-options="[5, 10, 25, 50]"
-          :loading="loading || !lookupsReady"
+          :loading="loading"
           binary-state-sort
           class="pds-table"
           :no-data-label="loadError || 'No sections found'"
@@ -297,6 +301,18 @@ import { useAuthStore } from '@/stores/authStore'
 import libraryService from '@/services/libraryService'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import { createLibraryTableFetcher } from '@/utils/createLibraryTableFetcher'
+import {
+  clearLibraryCache,
+  extractEmbeddedDivision,
+  extractEmbeddedOffice,
+  fetchAllLibraryPages,
+  invalidateStaleCacheIfUpgraded,
+  mergeLookupRecords,
+  normalizeDivision,
+  normalizeLookupKey,
+  normalizeOffice,
+  readLibraryCache,
+} from '@/utils/libraryLookups'
 
 const $q = useQuasar()
 const router = useRouter()
@@ -333,20 +349,64 @@ const allOffices = ref([])
 const allDivisions = ref([])
 const officesLoading = ref(false)
 const divisionsLoading = ref(false)
-const lookupsReady = ref(false)
+const hasTopLevelOffices = ref(false)
+const hasTopLevelDivisions = ref(false)
+const allPagesLoaded = ref(false)
+
+const divisionKey = (officeCode, divisionCode) =>
+  `${normalizeLookupKey(officeCode)}|${normalizeLookupKey(divisionCode)}`
+
+function applyLookupsPayload(payload, rows) {
+  const list = rows ?? (Array.isArray(payload) ? payload : (payload?.data ?? []))
+
+  if (Array.isArray(payload?.offices) && payload.offices.length > 0) {
+    hasTopLevelOffices.value = true
+    allOffices.value = mergeLookupRecords(
+      allOffices.value,
+      payload.offices.map((o) => normalizeOffice(o)),
+      (o) => normalizeLookupKey(o.office_code),
+      { replace: true },
+    )
+  } else if (!hasTopLevelOffices.value) {
+    allOffices.value = mergeLookupRecords(allOffices.value, list.map(extractEmbeddedOffice), (o) =>
+      normalizeLookupKey(o.office_code),
+    )
+  }
+
+  if (Array.isArray(payload?.divisions) && payload.divisions.length > 0) {
+    hasTopLevelDivisions.value = true
+    allDivisions.value = mergeLookupRecords(
+      allDivisions.value,
+      payload.divisions.map((d) => normalizeDivision(d)),
+      (d) => divisionKey(d.office_code, d.code),
+      { replace: true },
+    )
+  } else if (!hasTopLevelDivisions.value) {
+    allDivisions.value = mergeLookupRecords(
+      allDivisions.value,
+      list.map(extractEmbeddedDivision),
+      (d) => divisionKey(d.office_code, d.code),
+    )
+  }
+}
 
 const officeOptions = computed(() =>
   allOffices.value.map((office) => ({
-    label: `${office.office_code} - ${office.description}`,
+    label: office.description
+      ? `${office.office_code} - ${office.description}`
+      : office.office_code,
     value: office.office_code,
   })),
 )
 
 const divisionOptionsForOffice = computed(() =>
   allDivisions.value
-    .filter((division) => division.office_code === formModel.office_code)
+    .filter(
+      (division) =>
+        normalizeLookupKey(division.office_code) === normalizeLookupKey(formModel.office_code),
+    )
     .map((division) => ({
-      label: `${division.code} - ${division.description}`,
+      label: division.description ? `${division.code} - ${division.description}` : division.code,
       value: division.code,
     })),
 )
@@ -359,10 +419,14 @@ const filters = reactive({
 const officeFilterOptions = computed(() => officeOptions.value)
 const divisionFilterOptions = computed(() =>
   allDivisions.value
-    .filter((division) => !filters.office || division.office_code === filters.office)
+    .filter(
+      (division) =>
+        !filters.office ||
+        normalizeLookupKey(division.office_code) === normalizeLookupKey(filters.office),
+    )
     .map((division) => ({
-      label: `${division.code} - ${division.description}`,
-      value: `${normalizeKey(division.office_code)}|${normalizeKey(division.code)}`,
+      label: division.description ? `${division.code} - ${division.description}` : division.code,
+      value: divisionKey(division.office_code, division.code),
     })),
 )
 
@@ -400,6 +464,8 @@ function filterDivisions(val, update) {
 }
 
 function mapSection(item) {
+  const office = extractEmbeddedOffice(item)
+  const division = extractEmbeddedDivision(item)
   return {
     id: item.id,
     office_code: item.office_code,
@@ -407,31 +473,25 @@ function mapSection(item) {
     section_code: item.section_code,
     description: item.description,
     abbr: item.abbr ?? '',
+    office,
+    division,
   }
 }
 
-const PER_PAGE = 100
 const CACHE_KEY = 'sections-cache'
 
-// Legacy PMIS codes are inconsistently padded/cased, so match on a
-// normalized key instead of the raw value.
-const normalizeKey = (value) =>
-  String(value ?? '')
-    .trim()
-    .toUpperCase()
-
 const officeNameByCode = computed(
-  () => new Map(allOffices.value.map((o) => [normalizeKey(o.office_code), o.description])),
+  () =>
+    new Map(
+      allOffices.value.map((o) => [normalizeLookupKey(o.office_code), o.description || o.abbr]),
+    ),
 )
 
 // Key on office + division, since division codes repeat across offices
 const divisionNameByKey = computed(
   () =>
     new Map(
-      allDivisions.value.map((d) => [
-        `${normalizeKey(d.office_code)}|${normalizeKey(d.code)}`,
-        d.description,
-      ]),
+      allDivisions.value.map((d) => [divisionKey(d.office_code, d.code), d.description || d.abbr]),
     ),
 )
 
@@ -440,40 +500,82 @@ const officeMissingTooltip =
 const divisionMissingTooltip =
   'No matching division under this office — showing the code. Add the division record to resolve this.'
 
+function resolveOfficeName(row) {
+  return (
+    row.office?.description ||
+    row.office?.abbr ||
+    officeNameByCode.value.get(normalizeLookupKey(row.office_code)) ||
+    ''
+  )
+}
+
+function resolveDivisionName(row) {
+  return (
+    row.division?.description ||
+    row.division?.abbr ||
+    divisionNameByKey.value.get(divisionKey(row.office_code, row.division_code)) ||
+    ''
+  )
+}
+
 const sectionRows = computed(() =>
   records.value.data.map((row) => {
-    const officeName = officeNameByCode.value.get(normalizeKey(row.office_code))
-    const divisionName = divisionNameByKey.value.get(
-      `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}`,
-    )
+    const officeName = resolveOfficeName(row)
+    const divisionName = resolveDivisionName(row)
     return {
       ...row,
-      office_name: officeName ?? row.office_code,
-      division_name: divisionName ?? row.division_code,
+      office_name: officeName || row.office_code,
+      division_name: divisionName || row.division_code,
       office_found: !!officeName,
       division_found: !!divisionName,
     }
   }),
 )
 
+const hasEmbeddedSectionLookups = (row) =>
+  Boolean(
+    row?.office ||
+    row?.office_name ||
+    row?.office_description ||
+    row?.division ||
+    row?.division_name ||
+    row?.division_description,
+  )
+
+function fetchAllSections(force = false) {
+  return fetchAllLibraryPages((params) => libraryService.getSections(params), CACHE_KEY, {
+    force,
+    onFirstPayload: (payload) => applyLookupsPayload(payload),
+  })
+}
+
 const fetchSectionRows = createLibraryTableFetcher({
-  fetchPage: (params) => libraryService.getSections(params),
-  fetchAll: (force) =>
-    fetchAllPages((params) => libraryService.getSections(params), CACHE_KEY, { force }),
+  fetchPage: async (params) => {
+    const response = await libraryService.getSections(params)
+    invalidateStaleCacheIfUpgraded(CACHE_KEY, response.data, hasEmbeddedSectionLookups)
+    applyLookupsPayload(response.data)
+    return response
+  },
+  fetchAll: async (force) => {
+    const rows = await fetchAllSections(force)
+    allPagesLoaded.value = true
+    if (!hasTopLevelOffices.value || !hasTopLevelDivisions.value) {
+      applyLookupsPayload(null, rows)
+    }
+    return rows
+  },
   mapRow: mapSection,
   filterRows: (rows, { search, office, division }) => {
     const query = search?.trim().toLowerCase()
     return rows.filter((row) => {
-      const officeName = officeNameByCode.value.get(normalizeKey(row.office_code))
-      const divisionName = divisionNameByKey.value.get(
-        `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}`,
-      )
-      const divisionKey = `${normalizeKey(row.office_code)}|${normalizeKey(row.division_code)}`
+      const officeName = resolveOfficeName(row)
+      const divisionName = resolveDivisionName(row)
+      const rowDivisionKey = divisionKey(row.office_code, row.division_code)
       return (
-        (!office || normalizeKey(row.office_code) === normalizeKey(office)) &&
-        (!division || divisionKey === division) &&
+        (!office || normalizeLookupKey(row.office_code) === normalizeLookupKey(office)) &&
+        (!division || rowDivisionKey === division) &&
         (!query ||
-          `${row.office_code} ${officeName ?? ''} ${row.division_code} ${divisionName ?? ''} ${row.section_code} ${row.description} ${row.abbr}`
+          `${row.office_code} ${officeName} ${row.division_code} ${divisionName} ${row.section_code} ${row.description} ${row.abbr}`
             .toLowerCase()
             .includes(query))
       )
@@ -504,81 +606,38 @@ const {
 })
 const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
 
-// The backend's PaginationRequest reads `per_page` (snake_case) and caps it at
-// 100. Sending an unsupported key falls back to the default page size.
-async function fetchAllPages(fetcher, cacheKey, { force = false } = {}) {
-  if (!force) {
-    try {
-      const cached = sessionStorage.getItem(cacheKey)
-      if (cached) return JSON.parse(cached)
-    } catch {
-      // ignore bad cache
-    }
-  }
-
-  const first = await fetcher({ page: 1, per_page: PER_PAGE })
-  const payload = first.data
-  const rows = [...(payload.data ?? payload)]
-  const last = payload.meta?.last_page ?? payload.last_page ?? 1
-
-  if (last > 1) {
-    const rest = await Promise.all(
-      Array.from({ length: last - 1 }, (_, i) => fetcher({ page: i + 2, per_page: PER_PAGE })),
-    )
-    rest.forEach((r) => rows.push(...(r.data.data ?? r.data)))
-  }
-
-  try {
-    sessionStorage.setItem(cacheKey, JSON.stringify(rows))
-  } catch {
-    // storage full or unavailable, ignore
-  }
-  return rows
-}
-
 async function fetchSections({ refresh = false } = {}) {
   try {
-    if (refresh) fetchSectionRows.invalidate()
+    if (refresh) {
+      allPagesLoaded.value = false
+      fetchSectionRows.invalidate()
+      clearLibraryCache(CACHE_KEY)
+    }
     await fetchRecords()
   } catch {
     // The composable exposes the request error to the page.
   }
 }
 
-async function fetchOffices() {
-  officesLoading.value = true
-  try {
-    const rows = await fetchAllPages((params) => libraryService.getOffices(params), 'offices-cache')
-    allOffices.value = rows.map((office) => ({
-      id: office.id,
-      office_code: office.office_code,
-      description: office.description,
-      abbr: office.abbr ?? '',
-    }))
-  } catch (err) {
-    // Names are a convenience here; the table degrades to codes without them.
-    console.error('Failed to load offices; the table will show office codes instead.', err)
-  } finally {
-    officesLoading.value = false
+async function ensureLookupsLoaded({ force = false } = {}) {
+  if (
+    !force &&
+    (allPagesLoaded.value || (hasTopLevelOffices.value && hasTopLevelDivisions.value))
+  ) {
+    return
   }
-}
-
-async function fetchDivisions() {
+  officesLoading.value = true
   divisionsLoading.value = true
   try {
-    const rows = await fetchAllPages(
-      (params) => libraryService.getDivisions(params),
-      'divisions-cache',
-    )
-    allDivisions.value = rows.map((division) => ({
-      id: division.id,
-      office_code: division.office_code,
-      code: division.code,
-      description: division.description,
-    }))
+    const rows = await fetchAllSections(force)
+    allPagesLoaded.value = true
+    if (!hasTopLevelOffices.value || !hasTopLevelDivisions.value) {
+      applyLookupsPayload(null, rows)
+    }
   } catch (err) {
-    console.error('Failed to load divisions; the table will show division codes instead.', err)
+    console.error('Failed to load office/division lookups from sections.', err)
   } finally {
+    officesLoading.value = false
     divisionsLoading.value = false
   }
 }
@@ -620,8 +679,7 @@ function onOfficeChange() {
 function openCreateDialog() {
   resetForm()
   isEditing.value = false
-  if (allOffices.value.length === 0) fetchOffices()
-  if (allDivisions.value.length === 0) fetchDivisions()
+  ensureLookupsLoaded()
   formDialogOpen.value = true
 }
 
@@ -728,14 +786,13 @@ async function confirmDelete() {
   deleting.value = false
 }
 
-onMounted(async () => {
-  // Office/division names come from separate endpoints, so hold the table in its
-  // loading state until the lookups resolve — otherwise it renders raw codes.
-  try {
-    await Promise.all([fetchSections(), fetchOffices(), fetchDivisions()])
-  } finally {
-    lookupsReady.value = true
+onMounted(() => {
+  const cached = readLibraryCache(CACHE_KEY)
+  if (cached) {
+    applyLookupsPayload(null, cached)
+    allPagesLoaded.value = true
   }
+  fetchSections()
 })
 
 watch(
