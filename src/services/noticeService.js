@@ -1,22 +1,27 @@
 import { api } from '@/boot/api'
+import BASEURL from '@/services/baseUrls'
 
 const NOSA = '/nosa'
 const NOSI = '/nosi'
+
+function dedupeControlNos(controlNos) {
+  return [
+    ...new Set((controlNos || []).map((controlNo) => String(controlNo).trim()).filter(Boolean)),
+  ]
+}
 
 export default {
   listNosa(params = {}) {
     return api.get(NOSA, { params })
   },
-  getNosaPrintDetails(controlNos, effectivityDate) {
+  getNosaPrintDetails(controlNos) {
     return api.post(`${NOSA}/print`, {
-      control_no: controlNos,
-      effectivity_date: effectivityDate || undefined,
+      control_no: dedupeControlNos(controlNos),
     })
   },
-  updateAllNosaSalaries(status, effectivityDate) {
+  updateAllNosaSalaries(status) {
     return api.post(`${NOSA}/update-all-salary`, {
       status,
-      effectivity_date: effectivityDate || undefined,
     })
   },
   // Backwards-compatible names for callers outside the NOSA page.
@@ -36,8 +41,8 @@ export default {
     return api.post(`${NOSI}/${encodeURIComponent(controlNo)}`)
   },
   async getNosiServiceEmployee(controlNo) {
-    const { data } = await api.get('/service-records', {
-      params: { control_no: controlNo, per_page: 100 },
+    const { data } = await api.get(BASEURL.SERVICE_RECORD, {
+      params: { control_no: controlNo, perPage: 100 },
     })
     return data.data?.find((item) => String(item.control_no).trim() === String(controlNo).trim())
   },
@@ -45,14 +50,16 @@ export default {
     const employee = await this.getNosiServiceEmployee(controlNo)
     if (!employee) return null
 
-    const { data: records } = await api.get(`/service-records/${employee.id}`)
+    const { data: records } = await api.get(`${BASEURL.SERVICE_RECORD}/${employee.id}`)
     return records.services?.[0] ?? null
   },
   increaseNosiStep(controlNo, payload) {
     return api.post(`${NOSI}/increase-step/${encodeURIComponent(controlNo)}`, payload)
   },
   getNosiPrintDetails(controlNos) {
-    return api.post(`${NOSI}/print-notices`, { control_no: controlNos })
+    return api.post(`${NOSI}/print-notices`, {
+      control_no: dedupeControlNos(controlNos),
+    })
   },
   // Legacy name retained for callers that use the shared notices page.
   listStepIncrements(params = {}) {
