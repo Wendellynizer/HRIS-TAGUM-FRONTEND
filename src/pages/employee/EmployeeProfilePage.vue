@@ -30,19 +30,7 @@
           </div>
 
           <div class="col-12 col-md-8 row items-center justify-end q-col-gutter-sm">
-            <div v-if="isActiveOnly" class="col-auto">
-              <q-chip
-                removable
-                dense
-                color="primary"
-                text-color="white"
-                icon="verified_user"
-                @remove="clearActiveFilter"
-              >
-                Active Only
-              </q-chip>
-            </div>
-            <div class="col-12 col-sm-4">
+            <div class="col-12 col-sm">
               <q-select
                 v-model="officeFilter"
                 :options="filteredOfficeOptions"
@@ -58,7 +46,7 @@
               />
             </div>
 
-            <div class="col-12 col-sm-4">
+            <div class="col-12 col-sm">
               <q-select
                 v-model="statusFilter"
                 :options="statusOptions"
@@ -70,6 +58,28 @@
                 label="Filter by Status"
                 class="bg-grey-1"
               />
+            </div>
+
+            <div class="col-auto">
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="isActiveOnly"
+                aria-label="Active Only"
+                class="active-switch"
+                :class="{ 'active-switch--on': isActiveOnly }"
+                @click="toggleActiveOnly"
+              >
+                <span class="active-switch__track" aria-hidden="true">
+                  <span class="active-switch__state">
+                    {{ isActiveOnly ? 'Active Only' : 'All Employees' }}
+                  </span>
+                  <span class="active-switch__thumb" />
+                </span>
+                <q-tooltip>
+                  {{ isActiveOnly ? 'Showing active employees only' : 'Showing all employees' }}
+                </q-tooltip>
+              </button>
             </div>
 
             <div class="col-auto">
@@ -194,6 +204,7 @@
     <EmployeeDocumentsDialog
       v-model="documentsDialogOpen"
       :profile-id="selectedDocumentProfile?.id"
+      :control-no="selectedDocumentProfile?.controlNo"
       :employee-name="selectedDocumentProfile?.name"
     />
   </div>
@@ -245,13 +256,25 @@ watch(
   },
 )
 
-function clearActiveFilter() {
-  isActiveOnly.value = false
-  if (route.query.is_active !== undefined) {
-    const nextQuery = { ...route.query }
+function handleActiveOnlyChange(value) {
+  const nextIsActive = Boolean(value)
+  const nextQuery = { ...route.query }
+
+  if (nextIsActive) {
+    if (route.query.is_active === '1') return
+    nextQuery.is_active = '1'
+  } else {
+    if (route.query.is_active === undefined) return
     delete nextQuery.is_active
-    router.replace({ query: nextQuery })
   }
+
+  router.replace({ query: nextQuery })
+}
+
+function toggleActiveOnly() {
+  const nextIsActive = !isActiveOnly.value
+  isActiveOnly.value = nextIsActive
+  handleActiveOnlyChange(nextIsActive)
 }
 
 const statusOptions = computed(() =>
@@ -291,12 +314,22 @@ const { records, pagination, loading, searchQuery, fetchRecords, onRequest } = u
       descending: false,
       rowsPerPage: 10,
     },
-    transformParams: (params) => ({
-      ...params,
-      status: statusFilter.value || undefined,
-      office: officeFilter.value || undefined,
-      is_active: isActiveOnly.value ? 1 : undefined,
-    }),
+    transformParams: (params) => {
+      const sortField = params.sort_by === 'name' ? 'surname' : params.sort_by
+      return {
+        page: params.page,
+        per_page: params.per_page,
+        search: params.search,
+        sort: sortField
+          ? params.sort_direction === 'desc'
+            ? `-${sortField}`
+            : sortField
+          : undefined,
+        status: statusFilter.value || undefined,
+        office: officeFilter.value || undefined,
+        is_active: isActiveOnly.value ? 1 : undefined,
+      }
+    },
   },
 )
 
@@ -318,6 +351,7 @@ function openProfileModal(profileId) {
 function openDocuments(row) {
   selectedDocumentProfile.value = {
     id: row.id,
+    controlNo: row.control_no,
     name:
       EMPLOYMENT_PROFILE_COLUMNS.find((column) => column.name === 'name')?.field(row) ||
       row.control_no,
@@ -356,6 +390,75 @@ onMounted(async () => {
 <style scoped>
 .border-bottom {
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.active-switch {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+
+.active-switch:focus-visible {
+  outline: 2px solid #006430;
+  outline-offset: 2px;
+}
+
+.active-switch__track {
+  position: relative;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  width: 138px;
+  height: 35px;
+  padding: 3px;
+  border-radius: 999px;
+  border: 2px solid #006430;
+  background: transparent;
+  transition: box-shadow 0.2s ease;
+}
+
+.active-switch:hover .active-switch__track {
+  box-shadow: 0 0 0 3px rgba(0, 100, 48, 0.12);
+}
+
+.active-switch__state {
+  position: absolute;
+  right: 12px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  color: #64748b;
+  pointer-events: none;
+  transition:
+    color 0.2s ease,
+    left 0.2s ease,
+    right 0.2s ease;
+}
+
+.active-switch--on .active-switch__state {
+  left: 12px;
+  right: auto;
+  color: #006430;
+}
+
+.active-switch__thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: #94a3b8;
+  transition:
+    transform 0.2s ease,
+    background-color 0.2s ease;
+}
+
+.active-switch--on .active-switch__thumb {
+  transform: translateX(104px);
+  background: #006430;
 }
 
 .pds-card {
