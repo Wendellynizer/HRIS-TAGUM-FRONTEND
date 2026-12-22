@@ -42,3 +42,12 @@ export function getEmployeeAge(employee, now = new Date()) {
   if (date > today) return null
   return Number(today.slice(0, 4)) - Number(year) - (today.slice(5) < date.slice(5) ? 1 : 0)
 }
+
+export function isEmployeeAgeFlagged(employee, now = new Date()) {
+  const age = getEmployeeAge(employee, now)
+  return age !== null && age >= EMPLOYEE_AGE_FLAG_THRESHOLD
+}
+
+export function countFlaggedEmployees(employees = [], now = new Date()) {
+  return (employees || []).filter((employee) => isEmployeeAgeFlagged(employee, now)).length
+}
