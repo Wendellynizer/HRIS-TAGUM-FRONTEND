@@ -1,6 +1,6 @@
 <template>
-  <div class="q-pa-md announcement-page">
-    <div class="page-heading">
+  <div class="q-pa-md min-h-[100%]">
+    <div class="row items-center justify-between q-mb-md">
       <div>
         <div class="text-h6 text-weight-semibold text-dark">Announcements</div>
         <div class="text-caption text-grey-7">
@@ -13,34 +13,39 @@
         color="primary"
         icon="add"
         label="New Announcement"
-        class="primary-action"
+        class="add-btn"
         @click="openCreateDialog"
       />
     </div>
 
-    <div class="announcement-layout">
-      <q-card class="list-card">
-        <q-card-section>
-          <div class="row items-center justify-between q-col-gutter-md">
-            <div class="col-12 col-sm-7 col-md-5">
-              <q-input
-                v-model="searchQuery"
-                outlined
-                dense
-                clearable
-                placeholder="Search announcements..."
-                class="search-input"
-              >
-                <template #prepend>
-                  <q-icon name="search" color="grey-6" />
-                </template>
-              </q-input>
-            </div>
+    <q-banner v-if="loadError" class="bg-red-1 text-negative q-mb-md" rounded>
+      {{ loadError }}
+    </q-banner>
 
+    <q-card class="card">
+      <q-card-section class="q-pb-none">
+        <div class="row items-center justify-between q-col-gutter-md">
+          <div class="col-12 col-sm-6 col-md-4">
+            <q-input
+              v-model="searchQuery"
+              outlined
+              dense
+              clearable
+              placeholder="Search announcements..."
+              class="search-input"
+            >
+              <template #prepend>
+                <q-icon name="search" color="grey-6" />
+              </template>
+            </q-input>
+          </div>
+
+          <div class="col-auto">
             <q-btn
               flat
               round
-              color="primary"
+              dense
+              color="grey-7"
               icon="refresh"
               :loading="loading"
               @click="fetchAnnouncements"
@@ -48,18 +53,22 @@
               <q-tooltip>Refresh</q-tooltip>
             </q-btn>
           </div>
-        </q-card-section>
+        </div>
+      </q-card-section>
 
+      <q-card-section class="q-pt-md">
         <q-table
           flat
-          :rows="announcements"
+          :rows="records.data"
           :columns="columns"
           row-key="id"
+          v-model:pagination="tablePagination"
+          :rows-per-page-options="[5, 10, 25, 50]"
           :loading="loading"
-          :filter="searchQuery"
-          :rows-per-page-options="[5, 10, 20]"
-          no-data-label="No announcements available"
-          class="announcement-table"
+          binary-state-sort
+          class="pds-table"
+          :no-data-label="loadError || 'No announcements available'"
+          @request="onRequest"
         >
           <template #body-cell-announcement="props">
             <q-td :props="props">
@@ -91,7 +100,7 @@
           </template>
 
           <template #body-cell-actions="props">
-            <q-td :props="props" auto-width>
+            <q-td :props="props" class="actions-cell" auto-width>
               <q-btn
                 flat
                 round
@@ -120,8 +129,8 @@
             </q-td>
           </template>
         </q-table>
-      </q-card>
-    </div>
+      </q-card-section>
+    </q-card>
   </div>
 
   <q-dialog v-model="formDialogOpen" @hide="resetForm">
@@ -274,16 +283,14 @@
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import announcementService from '@/services/announcementService'
+import { usePaginatedTable } from '@/composables/usePaginatedTable'
 
 const $q = useQuasar()
 
 const formDialogOpen = ref(false)
 const attachmentDialogOpen = ref(false)
 const selectedAttachmentUrl = ref('')
-const loading = ref(false)
 const submitting = ref(false)
-const announcements = ref([])
-const searchQuery = ref('')
 const form = reactive({
   announcement: '',
   date: getTodayDate(),
@@ -461,18 +468,140 @@ function openAttachment(url) {
   attachmentDialogOpen.value = true
 }
 
+function hasPaginationMetadata(payload) {
+  if (!payload || Array.isArray(payload) || typeof payload !== 'object') return false
+  const meta = payload.meta
+  return (
+    payload.total !== undefined ||
+    payload.last_page !== undefined ||
+    payload.current_page !== undefined ||
+    meta?.total !== undefined ||
+    meta?.last_page !== undefined ||
+    meta?.current_page !== undefined
+  )
+}
+
+function extractAnnouncementPayload(payload) {
+  if (Array.isArray(payload)) {
+    return { container: null, rows: payload }
+  }
+
+  let current = payload
+  for (let depth = 0; depth < 3 && current && typeof current === 'object'; depth += 1) {
+    if (Array.isArray(current.data)) {
+      return { container: current, rows: current.data }
+    }
+    if (Array.isArray(current.announcements)) {
+      return { container: current, rows: current.announcements }
+    }
+    if (Array.isArray(current.items)) {
+      return { container: current, rows: current.items }
+    }
+    if (current.data && typeof current.data === 'object') {
+      current = current.data
+      continue
+    }
+    break
+  }
+
+  return {
+    container: current && typeof current === 'object' ? current : null,
+    rows: [],
+  }
+}
+
+function paginateAnnouncementRows(rows, params) {
+  const query = params.search?.trim().toLowerCase()
+  const filtered = query
+    ? rows.filter((row) =>
+        `${row.announcement} ${row.date ?? ''} ${formatAnnouncementDate(row.date)}`
+          .toLowerCase()
+          .includes(query),
+      )
+    : rows
+
+  let sortBy = params.sort_by ?? params.sortBy
+  let sortDirection = params.sort_direction ?? params.sortByDirection
+  if (!sortBy && params.sort) {
+    const rawSort = String(params.sort)
+    sortDirection = rawSort.startsWith('-') ? 'desc' : 'asc'
+    sortBy = rawSort.replace(/^-/, '')
+  }
+  const sorted = sortBy
+    ? [...filtered].sort((left, right) => {
+        const result = String(left?.[sortBy] ?? '').localeCompare(
+          String(right?.[sortBy] ?? ''),
+          undefined,
+          { numeric: true, sensitivity: 'base' },
+        )
+        return sortDirection === 'desc' ? -result : result
+      })
+    : filtered
+
+  const perPage = Math.max(1, Number(params.per_page ?? params.perPage) || 10)
+  const total = sorted.length
+  const lastPage = Math.max(1, Math.ceil(total / perPage))
+  const currentPage = Math.min(Math.max(1, Number(params.page) || 1), lastPage)
+  const start = (currentPage - 1) * perPage
+
+  return {
+    data: sorted.slice(start, start + perPage),
+    from: total ? start + 1 : 0,
+    to: Math.min(start + perPage, total),
+    total,
+    last_page: lastPage,
+    current_page: currentPage,
+    per_page: perPage,
+  }
+}
+
+async function fetchAnnouncementRows(params) {
+  const response = await announcementService.list(params)
+  const rawPayload = response?.data
+  const { container, rows } = extractAnnouncementPayload(rawPayload)
+  const normalized = rows.map(normalizeAnnouncement)
+  const metaSource = hasPaginationMetadata(container)
+    ? container
+    : hasPaginationMetadata(rawPayload)
+      ? rawPayload
+      : null
+
+  if (metaSource) {
+    return {
+      ...metaSource,
+      data: normalized,
+    }
+  }
+
+  return paginateAnnouncementRows(normalized, params)
+}
+
+const {
+  records,
+  pagination: tablePagination,
+  loading,
+  error,
+  searchQuery,
+  fetchRecords,
+  onRequest,
+} = usePaginatedTable(fetchAnnouncementRows, {
+  initialPagination: { sortBy: 'date', descending: true, page: 1, rowsPerPage: 10 },
+  immediate: false,
+  transformParams: ({ page, per_page, search, sort_by, sort_direction }) => ({
+    page,
+    per_page,
+    search,
+    sort: sort_by ? (sort_direction === 'desc' ? `-${sort_by}` : sort_by) : undefined,
+  }),
+})
+
+const loadError = computed(() => error.value?.response?.data?.message || error.value?.message || '')
+
 async function fetchAnnouncements() {
-  loading.value = true
   try {
-    const response = await announcementService.list()
-    const payload = response?.data
-    const rows = Array.isArray(payload) ? payload : (payload?.data ?? [])
-    announcements.value = rows.map(normalizeAnnouncement)
-  } catch (error) {
-    announcements.value = []
-    notify('negative', error.response?.data?.message || 'Failed to load announcements.', 'error')
-  } finally {
-    loading.value = false
+    await fetchRecords()
+  } catch (err) {
+    notify('negative', err.response?.data?.message || 'Failed to load announcements.', 'error')
   }
 }
 
@@ -534,6 +663,9 @@ async function deleteAnnouncement(announcement) {
   try {
     await announcementService.delete(announcement.id)
     notify('positive', 'Announcement deleted.', 'check_circle')
+    if (records.value.data.length === 1 && tablePagination.value.page > 1) {
+      tablePagination.value.page -= 1
+    }
     await fetchAnnouncements()
   } catch (error) {
     notify('negative', error.response?.data?.message || 'Failed to delete announcement.', 'error')
@@ -558,21 +690,21 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.announcement-page {
-  min-height: calc(100vh - 80px);
+.card {
+  border-radius: 12px;
 }
 
-.page-heading {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  margin-bottom: 16px;
-}
-
-.primary-action {
+.add-btn {
   border-radius: 8px;
-  font-weight: 700;
+  font-weight: 600;
+}
+
+.search-input :deep(.q-field__control) {
+  border-radius: 8px;
+}
+
+.actions-cell {
+  white-space: nowrap;
 }
 
 .form-card {
@@ -612,12 +744,6 @@ onBeforeUnmount(() => {
   justify-content: center;
   color: #475569;
   text-align: center;
-}
-
-.list-card {
-  border-radius: 10px;
-  border: 1px solid #eef0f2;
-  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.04);
 }
 
 .form-icon {
@@ -663,27 +789,15 @@ onBeforeUnmount(() => {
   white-space: pre-wrap;
 }
 
-:deep(.announcement-table thead tr th) {
-  background: #f8fafc;
+:deep(.pds-table thead tr th) {
+  font-weight: 500;
   color: #64748b;
   font-size: 13px;
-  font-weight: 500;
+  background: #f8fafc;
   border-bottom: 1px solid rgba(0, 0, 0, 0.08);
 }
 
-:deep(.announcement-table tbody tr:hover) {
-  background: #f7faff;
-}
-
-@media (max-width: 960px) {
-  .page-heading,
-  .announcement-layout {
-    grid-template-columns: 1fr;
-  }
-
-  .page-heading {
-    align-items: flex-start;
-    flex-direction: column;
-  }
+:deep(.pds-table tbody tr:hover) {
+  background: #eaeff6 !important;
 }
 </style>
