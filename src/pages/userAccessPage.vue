@@ -713,13 +713,25 @@ async function fetchUsers() {
   loading.value = true
   error.value = ''
   try {
+    const sortColumnMap = {
+      name: 'lastname',
+      username: 'username',
+      role: 'role',
+      status: 'status',
+    }
+    const sortColumn = sortColumnMap[pagination.value.sortBy]
+    const sortParam = sortColumn
+      ? pagination.value.descending
+        ? `-${sortColumn}`
+        : sortColumn
+      : undefined
+
     const { data } = await api.get('/users', {
       params: {
         search: searchQuery.value || undefined,
         per_page: pagination.value.rowsPerPage,
         page: pagination.value.page,
-        sort_by: pagination.value.sortBy,
-        sort_direction: pagination.value.descending ? 'desc' : 'asc',
+        sort: sortParam,
       },
     })
 
