@@ -128,16 +128,24 @@ export default {
     return api.get(BASEURL.LOOKUP.BRANCH)
   },
 
-  getOffices() {
-    return api.get(BASEURL.LOOKUP.OFFICE)
+  getOffices(params = {}) {
+    return api.get(BASEURL.LOOKUP.OFFICE, Object.keys(params || {}).length ? { params } : undefined)
+  },
+
+  getOfficeAssignments(params = {}) {
+    return api.get(
+      BASEURL.LOOKUP.OFFICE_ASSIGNMENTS,
+      Object.keys(params || {}).length ? { params } : undefined,
+    )
   },
 
   getFunds() {
     return api.get(BASEURL.LOOKUP.FUND)
   },
-  getRenewalCharges(status) {
+  getRenewalCharges(status, params = {}) {
     return api.get(
       status === 'HONORARIUM' ? '/lookups/honorarium-charges' : '/lookups/contractual-charges',
+      Object.keys(params || {}).length ? { params } : undefined,
     )
   },
 
