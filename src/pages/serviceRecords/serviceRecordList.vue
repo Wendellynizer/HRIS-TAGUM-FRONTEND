@@ -46,6 +46,18 @@
 
             <div class="employee-actions">
               <q-btn
+                outline
+                color="primary"
+                icon="folder_open"
+                label="Supporting Docs"
+                no-caps
+                class="create-btn"
+                :disable="!documentControlNo"
+                @click="openDocumentsDialog"
+              >
+                <q-tooltip>View supporting documents</q-tooltip>
+              </q-btn>
+              <q-btn
                 v-if="canPrint"
                 outline
                 color="primary"
@@ -189,6 +201,7 @@
           :columns="recordColumns"
           :row-key="getServiceRowKey"
           v-model:pagination="servicePagination"
+          :rows-per-page-options="[5, 10, 25, 50]"
           :loading="loading"
           class="pds-table"
           :no-data-label="error || 'No service records found'"
@@ -222,6 +235,15 @@
                   <q-tooltip>{{ pendingTooltip(props.row) }}</q-tooltip>
                 </q-icon>
               </div>
+            </q-td>
+          </template>
+
+          <template #body-cell-plantcode="props">
+            <q-td :props="props">
+              <span v-if="props.value" class="font-mono text-weight-medium text-blue-grey-9">
+                {{ props.value }}
+              </span>
+              <span v-else class="text-grey-5">—</span>
             </q-td>
           </template>
 
@@ -298,39 +320,6 @@
               </div>
             </q-td>
           </template>
-
-          <template #bottom>
-            <div class="row items-center justify-between full-width q-pt-md">
-              <div class="row items-center q-gutter-sm text-body2 text-grey-8">
-                <span class="text-weight-medium">Records per page:</span>
-                <q-select
-                  v-model="servicePagination.rowsPerPage"
-                  :options="[5, 10, 25, 50]"
-                  dense
-                  outlined
-                  options-dense
-                  class="rows-per-page-select"
-                  @update:model-value="handleRowsPerPageChange"
-                />
-                <span class="q-ml-sm text-grey-7">
-                  {{ servicePageFrom }}-{{ servicePageTo }} of {{ filteredServiceRows.length }}
-                </span>
-              </div>
-
-              <q-pagination
-                v-model="servicePagination.page"
-                :max="serviceLastPage"
-                :max-pages="6"
-                boundary-numbers
-                direction-links
-                color="grey-8"
-                active-color="primary"
-                active-text-color="white"
-                gutter="4px"
-                class="pds-pagination"
-              />
-            </div>
-          </template>
         </q-table>
       </q-card-section>
     </q-card>
@@ -349,34 +338,57 @@
     transition-show="scale"
     transition-hide="scale"
     backdrop-filter="blur(4px)"
+    @hide="onServiceModalHide"
   >
     <q-card
       class="pds-modal-card column no-wrap"
-      :class="{ 'pds-modal-card--view': !isFormEditable }"
+      :class="{
+        'pds-modal-card--view': !isFormEditable,
+        'pds-modal-card--with-docs': showDocsPane,
+      }"
     >
       <q-card-section
         class="pds-modal-header row items-center justify-between no-wrap q-pa-md border-none"
       >
-        <div class="row items-center q-gutter-sm no-wrap">
+        <div class="row items-center q-gutter-sm no-wrap overflow-hidden">
           <q-avatar size="36px" class="pds-modal-avatar">
             <q-icon :name="modalIcon" size="20px" />
           </q-avatar>
-          <div>
-            <div class="text-subtitle1 text-weight-bold text-white leading-tight">
+          <div class="overflow-hidden">
+            <div class="text-subtitle1 text-weight-bold text-white leading-tight ellipsis">
               {{ modalTitle }}
             </div>
-            <div class="text-caption text-white modal-subtitle">
+            <div class="text-caption text-white modal-subtitle ellipsis">
               {{ employeeTitle }}
             </div>
           </div>
         </div>
 
         <div class="row items-center q-gutter-sm no-wrap">
+          <q-btn
+            flat
+            dense
+            no-caps
+            color="white"
+            :icon="showDocsPane ? 'chevron_right' : 'folder_open'"
+            :label="docsToggleLabel"
+            class="docs-toggle-btn"
+            :class="{ 'docs-toggle-btn--active': showDocsPane }"
+            @click="toggleDocsPane"
+          >
+            <q-tooltip>
+              {{
+                showDocsPane
+                  ? 'Hide supporting documents panel'
+                  : 'View supporting documents & browse folders'
+              }}
+            </q-tooltip>
+          </q-btn>
           <q-btn flat round dense icon="close" color="white" @click="closeServiceModal" />
         </div>
       </q-card-section>
 
-      <q-card-section class="col q-pa-none service-form-container relative-position">
+      <q-card-section class="col q-pa-none service-form-container row no-wrap relative-position">
         <q-inner-loading
           :showing="formLoading"
           color="primary"
@@ -386,486 +398,502 @@
         />
 
         <div
-          v-if="activePendingRequest"
-          class="pending-status-line q-mx-xs q-mt-xs"
-          :class="pendingBarClass"
+          class="col column no-wrap service-main-pane"
+          :class="{ 'service-main-pane--hidden-mobile': showDocsPane }"
         >
-          <q-icon :name="pendingBarIcon" size="16px" class="q-mr-xs" />
-          <span class="text-weight-bold">{{ pendingStatusLabel }}</span>
-          <span class="text-caption q-ml-xs pending-status-sub"
-            >— submitted {{ formatPendingDate(activePendingRequest.requestedAt) }}</span
+          <div
+            v-if="activePendingRequest"
+            class="pending-status-line q-mx-xs q-mt-xs"
+            :class="pendingBarClass"
           >
-        </div>
+            <q-icon :name="pendingBarIcon" size="16px" class="q-mr-xs" />
+            <span class="text-weight-bold">{{ pendingStatusLabel }}</span>
+            <span class="text-caption q-ml-xs pending-status-sub"
+              >— submitted {{ formatPendingDate(activePendingRequest.requestedAt) }}</span
+            >
+          </div>
 
-        <div v-if="!isFormEditable" class="service-view">
-          <div v-for="section in viewSections" :key="section.title" class="form-section">
-            <div class="section-title">
-              <q-icon :name="section.icon" size="16px" />
-              {{ section.title }}
-            </div>
-            <div class="view-grid" :class="{ 'view-grid--salary': section.layout === 'salary' }">
-              <div
-                v-for="field in section.fields"
-                :key="field.key"
-                class="view-field"
-                :class="{
-                  'view-field-pending': isFieldPending(field.key),
-                  'view-field--salary-info':
-                    section.layout === 'salary' && ['salary_grade', 'step'].includes(field.key),
-                  'view-field--rate':
-                    section.layout === 'salary' &&
-                    ['daily_rate', 'monthly_rate', 'annual_rate'].includes(field.key),
-                }"
-              >
-                <div class="view-field-label">{{ field.label }}</div>
-                <div class="view-field-value">
-                  {{ viewFieldValue(field.key) }}
+          <div v-if="!isFormEditable" class="service-view">
+            <div v-for="section in viewSections" :key="section.title" class="form-section">
+              <div class="section-title">
+                <q-icon :name="section.icon" size="16px" />
+                {{ section.title }}
+              </div>
+              <div class="view-grid" :class="{ 'view-grid--salary': section.layout === 'salary' }">
+                <div
+                  v-for="field in section.fields"
+                  :key="field.key"
+                  class="view-field"
+                  :class="{
+                    'view-field-pending': isFieldPending(field.key),
+                    'view-field--salary-info':
+                      section.layout === 'salary' && ['salary_grade', 'step'].includes(field.key),
+                    'view-field--rate':
+                      section.layout === 'salary' &&
+                      ['daily_rate', 'monthly_rate', 'annual_rate'].includes(field.key),
+                  }"
+                >
+                  <div class="view-field-label">{{ field.label }}</div>
+                  <div class="view-field-value">
+                    {{ viewFieldValue(field.key) }}
+                  </div>
+                  <div v-if="isFieldPending(field.key)" class="view-field-was">
+                    Was: {{ previousValueFor(field.key) }}
+                  </div>
                 </div>
-                <div v-if="isFieldPending(field.key)" class="view-field-was">
-                  Was: {{ previousValueFor(field.key) }}
+              </div>
+            </div>
+          </div>
+
+          <q-form v-else class="service-form" @submit.prevent="saveServiceRecord">
+            <div class="form-section">
+              <div class="section-title">
+                <q-icon :name="serviceSectionIcons.assignment" size="16px" />
+                Assignment Details
+              </div>
+              <div class="form-grid1">
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('from_date')" class="pds-field-was"
+                    >Was: {{ previousValueFor('from_date') }}</span
+                  >
+                  <q-input
+                    v-model="serviceForm.from_date"
+                    outlined
+                    dense
+                    type="date"
+                    label="Date From"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('from_date') }"
+                    :readonly="!isFormEditable"
+                  />
+                </div>
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('to_date')" class="pds-field-was"
+                    >Was: {{ previousValueFor('to_date') }}</span
+                  >
+                  <q-input
+                    v-model="serviceForm.to_date"
+                    outlined
+                    dense
+                    type="date"
+                    label="Date To"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('to_date') }"
+                    :readonly="!isFormEditable"
+                  />
+                </div>
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('status')" class="pds-field-was"
+                    >Was: {{ previousValueFor('status') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.status"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Status"
+                    :input-value="comboInputs.status"
+                    :options="filteredStatusOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('status') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('status', $event)"
+                    @update:model-value="selectComboOption('status', $event)"
+                    @blur="commitComboInput('status')"
+                    @popup-hide="commitComboInput('status')"
+                  />
+                </div>
+                <div class="pds-field-wrap span-3">
+                  <span v-if="isFieldPending('designation')" class="pds-field-was"
+                    >Was: {{ previousValueFor('designation') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.designation"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Designation"
+                    :input-value="comboInputs.designation"
+                    :options="filteredDesignationOptions"
+                    class="pds-field span-3"
+                    :class="{ 'pds-field-pending': isFieldPending('designation') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('designation', $event)"
+                    @update:model-value="selectComboOption('designation', $event)"
+                    @blur="commitComboInput('designation')"
+                    @popup-hide="commitComboInput('designation')"
+                  />
+                </div>
+              </div>
+              <div class="form-grid">
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('branch')" class="pds-field-was"
+                    >Was: {{ previousValueFor('branch') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.branch"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Branch"
+                    :input-value="comboInputs.branch"
+                    :options="filteredBranchOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('branch') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('branch', $event)"
+                    @update:model-value="selectComboOption('branch', $event)"
+                    @blur="commitComboInput('branch')"
+                    @popup-hide="commitComboInput('branch')"
+                  />
+                </div>
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('office')" class="pds-field-was"
+                    >Was: {{ previousValueFor('office') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.office"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Office"
+                    :input-value="comboInputs.office"
+                    :options="filteredOfficeOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('office') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('office', $event)"
+                    @update:model-value="selectComboOption('office', $event)"
+                    @blur="commitComboInput('office')"
+                    @popup-hide="commitComboInput('office')"
+                  />
+                </div>
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('division')" class="pds-field-was"
+                    >Was: {{ previousValueFor('division') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.division"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Division"
+                    :input-value="comboInputs.division"
+                    :options="filteredDivisionOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('division') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('division', $event)"
+                    @update:model-value="selectComboOption('division', $event)"
+                    @blur="commitComboInput('division')"
+                    @popup-hide="commitComboInput('division')"
+                  />
+                </div>
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('section')" class="pds-field-was"
+                    >Was: {{ previousValueFor('section') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.section"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Section"
+                    :input-value="comboInputs.section"
+                    :options="filteredSectionOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('section') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('section', $event)"
+                    @update:model-value="selectComboOption('section', $event)"
+                    @blur="commitComboInput('section')"
+                    @popup-hide="commitComboInput('section')"
+                  />
                 </div>
               </div>
             </div>
-          </div>
-        </div>
 
-        <q-form v-else class="service-form" @submit.prevent="saveServiceRecord">
-          <div class="form-section">
-            <div class="section-title">
-              <q-icon :name="serviceSectionIcons.assignment" size="16px" />
-              Assignment Details
-            </div>
-            <div class="form-grid1">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('from_date')" class="pds-field-was"
-                  >Was: {{ previousValueFor('from_date') }}</span
-                >
-                <q-input
-                  v-model="serviceForm.from_date"
-                  outlined
-                  dense
-                  type="date"
-                  label="Date From"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('from_date') }"
-                  :readonly="!isFormEditable"
-                />
+            <div class="form-section">
+              <div class="section-title">
+                <q-icon :name="serviceSectionIcons.salary" size="16px" />
+                Salary Details
               </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('to_date')" class="pds-field-was"
-                  >Was: {{ previousValueFor('to_date') }}</span
-                >
-                <q-input
-                  v-model="serviceForm.to_date"
-                  outlined
-                  dense
-                  type="date"
-                  label="Date To"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('to_date') }"
-                  :readonly="!isFormEditable"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('status')" class="pds-field-was"
-                  >Was: {{ previousValueFor('status') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.status"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Status"
-                  :input-value="comboInputs.status"
-                  :options="filteredStatusOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('status') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('status', $event)"
-                  @update:model-value="selectComboOption('status', $event)"
-                  @blur="commitComboInput('status')"
-                  @popup-hide="commitComboInput('status')"
-                />
-              </div>
-              <div class="pds-field-wrap span-3">
-                <span v-if="isFieldPending('designation')" class="pds-field-was"
-                  >Was: {{ previousValueFor('designation') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.designation"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Designation"
-                  :input-value="comboInputs.designation"
-                  :options="filteredDesignationOptions"
-                  class="pds-field span-3"
-                  :class="{ 'pds-field-pending': isFieldPending('designation') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('designation', $event)"
-                  @update:model-value="selectComboOption('designation', $event)"
-                  @blur="commitComboInput('designation')"
-                  @popup-hide="commitComboInput('designation')"
-                />
-              </div>
-            </div>
-            <div class="form-grid">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('branch')" class="pds-field-was"
-                  >Was: {{ previousValueFor('branch') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.branch"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Branch"
-                  :input-value="comboInputs.branch"
-                  :options="filteredBranchOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('branch') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('branch', $event)"
-                  @update:model-value="selectComboOption('branch', $event)"
-                  @blur="commitComboInput('branch')"
-                  @popup-hide="commitComboInput('branch')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('office')" class="pds-field-was"
-                  >Was: {{ previousValueFor('office') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.office"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Office"
-                  :input-value="comboInputs.office"
-                  :options="filteredOfficeOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('office') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('office', $event)"
-                  @update:model-value="selectComboOption('office', $event)"
-                  @blur="commitComboInput('office')"
-                  @popup-hide="commitComboInput('office')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('division')" class="pds-field-was"
-                  >Was: {{ previousValueFor('division') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.division"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Division"
-                  :input-value="comboInputs.division"
-                  :options="filteredDivisionOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('division') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('division', $event)"
-                  @update:model-value="selectComboOption('division', $event)"
-                  @blur="commitComboInput('division')"
-                  @popup-hide="commitComboInput('division')"
-                />
-              </div>
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('section')" class="pds-field-was"
-                  >Was: {{ previousValueFor('section') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.section"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Section"
-                  :input-value="comboInputs.section"
-                  :options="filteredSectionOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('section') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('section', $event)"
-                  @update:model-value="selectComboOption('section', $event)"
-                  @blur="commitComboInput('section')"
-                  @popup-hide="commitComboInput('section')"
-                />
+              <div class="salary-grid">
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('salary_grade')" class="pds-field-was"
+                    >Was: {{ previousValueFor('salary_grade') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.salary_grade"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="SG"
+                    :input-value="comboInputs.salary_grade"
+                    :options="filteredSalaryGradeOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('salary_grade') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('salary_grade', $event)"
+                    @update:model-value="selectComboOption('salary_grade', $event)"
+                    @blur="commitComboInput('salary_grade')"
+                    @popup-hide="commitComboInput('salary_grade')"
+                  />
+                </div>
+
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('step')" class="pds-field-was"
+                    >Was: {{ previousValueFor('step') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.step"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Step"
+                    :input-value="comboInputs.step"
+                    :options="filteredStepOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('step') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('step', $event)"
+                    @update:model-value="selectComboOption('step', $event)"
+                    @blur="commitComboInput('step')"
+                    @popup-hide="commitComboInput('step')"
+                  />
+                </div>
+
+                <div class="pds-field-wrap span-2">
+                  <span v-if="isFieldPending('daily_rate')" class="pds-field-was"
+                    >Was: {{ previousValueFor('daily_rate') }}</span
+                  >
+                  <q-input
+                    v-model.number="serviceForm.daily_rate"
+                    outlined
+                    dense
+                    type="number"
+                    step="0.01"
+                    label="Daily Rate"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('daily_rate') }"
+                    :readonly="!isFormEditable"
+                    @update:model-value="lastRateInput = 'daily'"
+                  />
+                </div>
+
+                <div class="pds-field-wrap span-2">
+                  <span v-if="isFieldPending('monthly_rate')" class="pds-field-was"
+                    >Was: {{ previousValueFor('monthly_rate') }}</span
+                  >
+                  <q-input
+                    v-model.number="serviceForm.monthly_rate"
+                    outlined
+                    dense
+                    type="number"
+                    step="0.01"
+                    label="Monthly Rate"
+                    class="pds-field span-2"
+                    :class="{ 'pds-field-pending': isFieldPending('monthly_rate') }"
+                    :readonly="!isFormEditable"
+                    @update:model-value="lastRateInput = 'monthly'"
+                  />
+                </div>
+                <div class="pds-field-wrap span-2">
+                  <span v-if="isFieldPending('annual_rate')" class="pds-field-was"
+                    >Was: {{ previousValueFor('annual_rate') }}</span
+                  >
+                  <q-input
+                    v-model.number="serviceForm.annual_rate"
+                    outlined
+                    dense
+                    type="number"
+                    step="0.01"
+                    label="Yearly Rate"
+                    class="pds-field span-2"
+                    :class="{ 'pds-field-pending': isFieldPending('annual_rate') }"
+                    :readonly="!isFormEditable"
+                    @update:model-value="lastRateInput = 'annual'"
+                  />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="form-section">
-            <div class="section-title">
-              <q-icon :name="serviceSectionIcons.salary" size="16px" />
-              Salary Details
-            </div>
-            <div class="salary-grid">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('salary_grade')" class="pds-field-was"
-                  >Was: {{ previousValueFor('salary_grade') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.salary_grade"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="SG"
-                  :input-value="comboInputs.salary_grade"
-                  :options="filteredSalaryGradeOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('salary_grade') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('salary_grade', $event)"
-                  @update:model-value="selectComboOption('salary_grade', $event)"
-                  @blur="commitComboInput('salary_grade')"
-                  @popup-hide="commitComboInput('salary_grade')"
-                />
+            <div class="form-section">
+              <div class="section-title">
+                <q-icon :name="serviceSectionIcons.separation" size="16px" />
+                Separation & Remarks
               </div>
+              <div class="form-grid">
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('SepDate')" class="pds-field-was"
+                    >Was: {{ previousValueFor('SepDate') }}</span
+                  >
+                  <q-input
+                    v-model="serviceForm.SepDate"
+                    outlined
+                    dense
+                    type="date"
+                    label="Sep. Date"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('SepDate') }"
+                    :readonly="!isFormEditable"
+                  />
+                </div>
 
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('step')" class="pds-field-was"
-                  >Was: {{ previousValueFor('step') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.step"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Step"
-                  :input-value="comboInputs.step"
-                  :options="filteredStepOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('step') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('step', $event)"
-                  @update:model-value="selectComboOption('step', $event)"
-                  @blur="commitComboInput('step')"
-                  @popup-hide="commitComboInput('step')"
-                />
-              </div>
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('SepCause')" class="pds-field-was"
+                    >Was: {{ previousValueFor('SepCause') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.SepCause"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Sep. Cause"
+                    :input-value="comboInputs.SepCause"
+                    :options="filteredSeparationCauseOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('SepCause') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('SepCause', $event)"
+                    @update:model-value="selectComboOption('SepCause', $event)"
+                    @blur="commitComboInput('SepCause')"
+                    @popup-hide="commitComboInput('SepCause')"
+                  />
+                </div>
 
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('daily_rate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('daily_rate') }}</span
-                >
-                <q-input
-                  v-model.number="serviceForm.daily_rate"
-                  outlined
-                  dense
-                  type="number"
-                  step="0.01"
-                  label="Daily Rate"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('daily_rate') }"
-                  :readonly="!isFormEditable"
-                  @update:model-value="lastRateInput = 'daily'"
-                />
-              </div>
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('LVRemarks')" class="pds-field-was"
+                    >Was: {{ previousValueFor('LVRemarks') }}</span
+                  >
+                  <q-input
+                    v-model="serviceForm.LVRemarks"
+                    outlined
+                    dense
+                    label="LV Remarks"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('LVRemarks') }"
+                    :readonly="!isFormEditable"
+                  />
+                </div>
 
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('monthly_rate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('monthly_rate') }}</span
-                >
-                <q-input
-                  v-model.number="serviceForm.monthly_rate"
-                  outlined
-                  dense
-                  type="number"
-                  step="0.01"
-                  label="Monthly Rate"
-                  class="pds-field span-2"
-                  :class="{ 'pds-field-pending': isFieldPending('monthly_rate') }"
-                  :readonly="!isFormEditable"
-                  @update:model-value="lastRateInput = 'monthly'"
-                />
-              </div>
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('annual_rate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('annual_rate') }}</span
-                >
-                <q-input
-                  v-model.number="serviceForm.annual_rate"
-                  outlined
-                  dense
-                  type="number"
-                  step="0.01"
-                  label="Yearly Rate"
-                  class="pds-field span-2"
-                  :class="{ 'pds-field-pending': isFieldPending('annual_rate') }"
-                  :readonly="!isFormEditable"
-                  @update:model-value="lastRateInput = 'annual'"
-                />
+                <div class="pds-field-wrap">
+                  <span v-if="isFieldPending('renew')" class="pds-field-was"
+                    >Was: {{ previousValueFor('renew') }}</span
+                  >
+                  <q-input
+                    v-model="serviceForm.renew"
+                    outlined
+                    dense
+                    label="Renew"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('renew') }"
+                    :readonly="!isFormEditable"
+                  />
+                </div>
+
+                <div class="pds-field-wrap span-2">
+                  <span v-if="isFieldPending('charges')" class="pds-field-was"
+                    >Was: {{ previousValueFor('charges') }}</span
+                  >
+                  <q-select
+                    v-model="serviceForm.charges"
+                    outlined
+                    dense
+                    use-input
+                    hide-selected
+                    fill-input
+                    input-debounce="0"
+                    new-value-mode="add-unique"
+                    label="Charges"
+                    :input-value="comboInputs.charges"
+                    :options="filteredChargesOptions"
+                    class="pds-field"
+                    :class="{ 'pds-field-pending': isFieldPending('charges') }"
+                    :readonly="!isFormEditable"
+                    @input-value="setComboInput('charges', $event)"
+                    @update:model-value="selectComboOption('charges', $event)"
+                    @blur="commitComboInput('charges')"
+                    @popup-hide="commitComboInput('charges')"
+                  />
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="form-section">
-            <div class="section-title">
-              <q-icon :name="serviceSectionIcons.separation" size="16px" />
-              Separation & Remarks
-            </div>
-            <div class="form-grid">
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('SepDate')" class="pds-field-was"
-                  >Was: {{ previousValueFor('SepDate') }}</span
-                >
-                <q-input
-                  v-model="serviceForm.SepDate"
-                  outlined
-                  dense
-                  type="date"
-                  label="Sep. Date"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('SepDate') }"
-                  :readonly="!isFormEditable"
+            <q-card-actions class="service-form-actions row justify-end q-pa-sm q-pb-none">
+              <q-btn flat color="grey-8" label="CANCEL" @click="closeServiceModal" />
+
+              <template v-if="canReviewPending">
+                <q-btn flat color="negative" label="Reject" @click="openRejectDialog" />
+                <q-btn
+                  unelevated
+                  color="positive"
+                  icon="check_circle"
+                  label="Approve"
+                  :loading="approving"
+                  @click="approvePending"
                 />
-              </div>
+              </template>
 
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('SepCause')" class="pds-field-was"
-                  >Was: {{ previousValueFor('SepCause') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.SepCause"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Sep. Cause"
-                  :input-value="comboInputs.SepCause"
-                  :options="filteredSeparationCauseOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('SepCause') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('SepCause', $event)"
-                  @update:model-value="selectComboOption('SepCause', $event)"
-                  @blur="commitComboInput('SepCause')"
-                  @popup-hide="commitComboInput('SepCause')"
-                />
-              </div>
-
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('LVRemarks')" class="pds-field-was"
-                  >Was: {{ previousValueFor('LVRemarks') }}</span
-                >
-                <q-input
-                  v-model="serviceForm.LVRemarks"
-                  outlined
-                  dense
-                  label="LV Remarks"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('LVRemarks') }"
-                  :readonly="!isFormEditable"
-                />
-              </div>
-
-              <div class="pds-field-wrap">
-                <span v-if="isFieldPending('renew')" class="pds-field-was"
-                  >Was: {{ previousValueFor('renew') }}</span
-                >
-                <q-input
-                  v-model="serviceForm.renew"
-                  outlined
-                  dense
-                  label="Renew"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('renew') }"
-                  :readonly="!isFormEditable"
-                />
-              </div>
-
-              <div class="pds-field-wrap span-2">
-                <span v-if="isFieldPending('charges')" class="pds-field-was"
-                  >Was: {{ previousValueFor('charges') }}</span
-                >
-                <q-select
-                  v-model="serviceForm.charges"
-                  outlined
-                  dense
-                  use-input
-                  hide-selected
-                  fill-input
-                  input-debounce="0"
-                  new-value-mode="add-unique"
-                  label="Charges"
-                  :input-value="comboInputs.charges"
-                  :options="filteredChargesOptions"
-                  class="pds-field"
-                  :class="{ 'pds-field-pending': isFieldPending('charges') }"
-                  :readonly="!isFormEditable"
-                  @input-value="setComboInput('charges', $event)"
-                  @update:model-value="selectComboOption('charges', $event)"
-                  @blur="commitComboInput('charges')"
-                  @popup-hide="commitComboInput('charges')"
-                />
-              </div>
-            </div>
-          </div>
-
-          <q-card-actions class="service-form-actions row justify-end q-pa-sm q-pb-none">
-            <q-btn flat color="grey-8" label="CANCEL" @click="closeServiceModal" />
-
-            <template v-if="canReviewPending">
-              <q-btn flat color="negative" label="Reject" @click="openRejectDialog" />
               <q-btn
+                v-if="isFormEditable"
                 unelevated
-                color="positive"
-                icon="check_circle"
-                label="Approve"
-                :loading="approving"
-                @click="approvePending"
+                color="primary"
+                icon="save"
+                :label="isCreate ? 'Save' : 'Update'"
+                type="submit"
+                :loading="saving"
               />
-            </template>
+            </q-card-actions>
+          </q-form>
+        </div>
 
-            <q-btn
-              v-if="isFormEditable"
-              unelevated
-              color="primary"
-              icon="save"
-              :label="isCreate ? 'Save' : 'Update'"
-              type="submit"
-              :loading="saving"
-            />
-          </q-card-actions>
-        </q-form>
+        <aside v-show="showDocsPane" class="service-docs-aside column no-wrap">
+          <EmployeeSupportingDocsPane
+            ref="supportingDocsPaneRef"
+            :control-no="documentControlNo"
+            default-category-key="service_record"
+            class="col"
+            @close="showDocsPane = false"
+            @counts-updated="onSupportingDocCountsUpdated"
+          />
+        </aside>
       </q-card-section>
     </q-card>
   </q-dialog>
@@ -939,6 +967,15 @@
       </q-card-actions>
     </q-card>
   </q-dialog>
+
+  <EmployeeDocumentsDialog
+    v-model="documentsDialogOpen"
+    :control-no="documentControlNo"
+    :employee-name="employeeDisplayName"
+    default-category-key="service_record"
+    readonly
+    @update:model-value="onDocumentsDialogToggle"
+  />
 </template>
 
 <script setup>
@@ -950,8 +987,21 @@ import { useAuthStore } from '@/stores/authStore'
 import { useServiceRecordsStore } from '@/stores/serviceRecordsStore'
 import { getInitials } from '@/utils/stringUtils'
 import { serviceRecordRates } from '@/utils/serviceRecordRates'
+import {
+  findLookupOption,
+  findMatchingSalarySchedule,
+  getSalaryGradeOptions,
+  getStepOptions,
+  itemCodes,
+  lookupCode,
+  lookupDescription,
+  normalizeComparisonText,
+  normalizeNumericKey,
+} from '@/utils/serviceRecordLookups'
 // import {usePaginatedTable} from '@/composables/usePaginatedTable'
 import ServiceRecordExportDialog from '@/components/serviceRecords/ServiceRecordExportPreview.vue'
+import EmployeeSupportingDocsPane from '@/components/employee/EmployeeSupportingDocsPane.vue'
+import EmployeeDocumentsDialog from '@/components/employee/EmployeeDocumentsDialog.vue'
 
 const route = useRoute()
 const authStore = useAuthStore()
@@ -1020,6 +1070,52 @@ const employeeProfilePicture = computed(() =>
 const serviceModalOpen = ref(false)
 const serviceModalMode = ref('view')
 const selectedServiceId = ref(null)
+
+const showDocsPane = ref(false)
+const documentsDialogOpen = ref(false)
+const serviceDocsCount = ref(null)
+const supportingDocsPaneRef = ref(null)
+
+const documentControlNo = computed(
+  () =>
+    employeeValue('control_no', 'ControlNo', 'controlNo') ||
+    employeeControlNumber.value ||
+    String(route.params.id ?? '').trim(),
+)
+
+const docsToggleLabel = computed(() => {
+  if (showDocsPane.value) return 'Hide Docs'
+  if (serviceDocsCount.value !== null) return `Supporting Docs (${serviceDocsCount.value})`
+  return 'Supporting Docs'
+})
+
+function openDocumentsDialog() {
+  if (!documentControlNo.value) return
+  documentsDialogOpen.value = true
+}
+
+function onDocumentsDialogToggle(isOpen) {
+  if (!isOpen) {
+    supportingDocsPaneRef.value?.reload?.()
+  }
+}
+
+function toggleDocsPane() {
+  showDocsPane.value = !showDocsPane.value
+}
+
+function onSupportingDocCountsUpdated({ defaultCategoryCount }) {
+  serviceDocsCount.value = Number.isFinite(defaultCategoryCount) ? defaultCategoryCount : 0
+}
+
+function onServiceModalHide() {
+  showDocsPane.value = false
+  supportingDocsPaneRef.value?.resetToDefaultCategory?.()
+}
+
+watch(documentControlNo, () => {
+  serviceDocsCount.value = null
+})
 const formLoading = ref(false)
 const saving = ref(false)
 const deleting = ref(false)
@@ -1143,9 +1239,9 @@ const mergedServiceRows = computed(() => {
 })
 
 const pendingStatusOptions = [
-  { label: 'Pending Addition', value: 'create' },
+  { label: 'Pending Add', value: 'create' },
   { label: 'Pending Edit', value: 'edit' },
-  { label: 'Pending Deletion', value: 'delete' },
+  { label: 'Pending Delete', value: 'delete' },
 ]
 
 const serviceForm = reactive(createEmptyServiceForm())
@@ -1155,8 +1251,12 @@ const isCreate = computed(() => serviceModalMode.value === 'create')
 const isEdit = computed(() => serviceModalMode.value === 'edit')
 const isFormEditable = computed(() => isCreate.value || isEdit.value)
 
-const branchOptions = computed(() => serviceRecordsStore.lookups.branches.map((b) => b.description))
-const officeOptions = computed(() => serviceRecordsStore.lookups.offices.map((o) => o.description))
+const branchOptions = computed(() =>
+  uniqueOptions(serviceRecordsStore.lookups.branches.map(lookupDescription)),
+)
+const officeOptions = computed(() =>
+  uniqueOptions(serviceRecordsStore.lookups.offices.map(lookupDescription)),
+)
 function uniqueOptions(values) {
   const options = new Map()
   for (const value of values) {
@@ -1170,7 +1270,7 @@ function uniqueOptions(values) {
 }
 
 const statusOptions = computed(() =>
-  uniqueOptions(serviceRecordsStore.lookups.statuses.map((s) => s.description)),
+  uniqueOptions(serviceRecordsStore.lookups.statuses.map(lookupDescription)),
 )
 const separationCauseOptions = computed(() =>
   uniqueOptions([...serviceRecordsStore.lookups.separationCauses, serviceForm.SepCause]),
@@ -1186,9 +1286,10 @@ const designationOptions = computed(() => {
     serviceRecordsStore.lookups.statuses
       .filter(
         (s) =>
-          normalizeComparisonText(s.description) === normalizeComparisonText(serviceForm.status),
+          normalizeComparisonText(lookupDescription(s)) ===
+          normalizeComparisonText(serviceForm.status),
       )
-      .flatMap((s) => (s.designations ?? []).map((d) => d.description)),
+      .flatMap((s) => (s.designations ?? []).map(lookupDescription)),
   )
 })
 const serviceRowsMatchingOtherFilters = computed(() => {
@@ -1221,33 +1322,25 @@ const statusFilterOptions = computed(() =>
       value: status,
     })),
 )
-const salaryGradeOptions = computed(() => [
-  ...new Set(
-    serviceRecordsStore.lookups.salarySchedules
-      .filter((s) => scheduleMatchesStatus(s.status, serviceForm.status))
-      .map((s) => s.grade),
+const salaryGradeOptions = computed(() =>
+  getSalaryGradeOptions(serviceRecordsStore.lookups.salarySchedules, serviceForm.status),
+)
+const stepOptions = computed(() =>
+  getStepOptions(
+    serviceRecordsStore.lookups.salarySchedules,
+    serviceForm.status,
+    serviceForm.salary_grade,
   ),
-])
-const stepOptions = computed(() => [
-  ...new Set(
-    serviceRecordsStore.lookups.salarySchedules
-      .filter(
-        (s) =>
-          String(s.grade) === String(serviceForm.salary_grade) &&
-          scheduleMatchesStatus(s.status, serviceForm.status),
-      )
-      .map((s) => s.steps),
-  ),
-])
+)
 
 const selectedOffice = computed(() =>
-  serviceRecordsStore.lookups.offices.find((o) => o.description === serviceForm.office),
+  findLookupOption(serviceRecordsStore.lookups.offices, serviceForm.office, serviceForm.off_code),
 )
 const divisionOptions = computed(() =>
-  (selectedOffice.value?.divisions ?? []).map((d) => d.description),
+  uniqueOptions((selectedOffice.value?.divisions ?? []).map(lookupDescription)),
 )
 const sectionOptions = computed(() =>
-  serviceRecordsStore.lookups.sections.map((s) => s.description),
+  uniqueOptions(serviceRecordsStore.lookups.sections.map(lookupDescription)),
 )
 
 const filteredServiceRows = computed(() => {
@@ -1287,6 +1380,7 @@ function getEmployeeStatus(row) {
 
 function searchableValues(serviceRow) {
   return [
+    serviceValue(serviceRow, ['plantcode', 'plant_code', 'PlantCode', 'plantCode']),
     serviceValue(serviceRow, ['charges', 'Charges']),
     serviceValue(serviceRow, ['from_date', 'FromDate']),
     serviceValue(serviceRow, ['to_date', 'ToDate']),
@@ -1302,20 +1396,6 @@ function searchableValues(serviceRow) {
     serviceValue(serviceRow, ['section', 'sections', 'Sections']),
   ]
 }
-
-const serviceLastPage = computed(() =>
-  Math.max(1, Math.ceil(filteredServiceRows.value.length / servicePagination.value.rowsPerPage)),
-)
-const servicePageFrom = computed(() => {
-  if (filteredServiceRows.value.length === 0) return 0
-  return (servicePagination.value.page - 1) * servicePagination.value.rowsPerPage + 1
-})
-const servicePageTo = computed(() =>
-  Math.min(
-    servicePagination.value.page * servicePagination.value.rowsPerPage,
-    filteredServiceRows.value.length,
-  ),
-)
 
 const modalTitle = computed(() => {
   if (isCreate.value) return 'Add Service Record'
@@ -1629,12 +1709,14 @@ function serviceFieldValue(source, key) {
     .find((value) => value !== null && value !== undefined)
 }
 
-function normalizeComparisonText(value) {
-  return String(value ?? '')
-    .normalize('NFKC')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .toLocaleLowerCase()
+function cleanLookupCode(value) {
+  const text = String(value ?? '').trim()
+  return !text || text.toUpperCase() === 'N/A' ? '' : text
+}
+
+function formatGradeOrStep(value) {
+  if (value === null || value === undefined || value === '') return ''
+  return String(value).trim()
 }
 
 function displayFieldValue(value, key) {
@@ -1655,14 +1737,16 @@ function fillServiceForm(row = {}) {
     to_date: normalizeDate(serviceFieldValue(row, 'to_date')),
     branch: serviceFieldValue(row, 'branch') || 'LGU-TAGUM',
     office: serviceFieldValue(row, 'office') || '',
-    off_code: limitedCode(row.off_code),
+    off_code: cleanLookupCode(row.off_code ?? row.OffCode ?? row.office_code),
     division: serviceFieldValue(row, 'division') || '',
+    div_code: cleanLookupCode(row.div_code ?? row.DivCode ?? row.division_code),
     section: serviceFieldValue(row, 'section') || '',
+    sec_code: cleanLookupCode(row.sec_code ?? row.SecCode ?? row.section_code),
     status: serviceFieldValue(row, 'status') || '',
     designation: serviceFieldValue(row, 'designation') || '',
     app_code: stringCode(row.app_code),
-    salary_grade: serviceFieldValue(row, 'salary_grade') || '',
-    step: serviceFieldValue(row, 'step') || '',
+    salary_grade: formatGradeOrStep(serviceFieldValue(row, 'salary_grade')),
+    step: formatGradeOrStep(serviceFieldValue(row, 'step')),
     ...serviceRecordRates(row),
     SepDate: normalizeDate(serviceFieldValue(row, 'SepDate')),
     SepCause: serviceFieldValue(row, 'SepCause') || '',
@@ -1797,20 +1881,27 @@ function buildPayload() {
   const grade = requiredText(serviceForm.salary_grade)
   const step = requiredText(serviceForm.step)
   const branchCode = lookupCode(serviceRecordsStore.lookups.branches, branch) || branch
-  const officeCode = lookupCode(serviceRecordsStore.lookups.offices, office) || serviceForm.off_code
-  const statusOption = serviceRecordsStore.lookups.statuses.find(
-    (item) => lookupDescription(item) === status || String(item.code) === status,
+  const officeOption = findLookupOption(
+    serviceRecordsStore.lookups.offices,
+    office,
+    serviceForm.off_code,
   )
+  const officeCode = itemCodes(officeOption)[0] || cleanLookupCode(serviceForm.off_code)
+  const statusOption = findLookupOption(serviceRecordsStore.lookups.statuses, status)
   const designationCode =
     lookupCode(statusOption?.designations, designation) || serviceForm.designation_code
-  const divisionOption = selectedOffice.value?.divisions?.find(
-    (item) => lookupDescription(item) === division || String(item.code) === division,
+  const divisionOption = findLookupOption(
+    officeOption?.divisions ?? [],
+    division,
+    serviceForm.div_code,
   )
-  const sectionOption = serviceRecordsStore.lookups.sections.find(
-    (item) => lookupDescription(item) === section || String(item.code) === section,
+  const sectionOption = findLookupOption(
+    serviceRecordsStore.lookups.sections,
+    section,
+    serviceForm.sec_code,
   )
-  const divisionCode = lookupCode([divisionOption], division) || serviceForm.div_code
-  const sectionCode = lookupCode([sectionOption], section) || serviceForm.sec_code
+  const divisionCode = itemCodes(divisionOption)[0] || cleanLookupCode(serviceForm.div_code)
+  const sectionCode = itemCodes(sectionOption)[0] || cleanLookupCode(serviceForm.sec_code)
   const monthlyRate = moneyValue(serviceForm.monthly_rate)
 
   return {
@@ -1866,51 +1957,6 @@ function buildPayload() {
   }
 }
 
-function lookupDescription(option) {
-  return String(option?.description ?? option?.name ?? option?.label ?? '').trim()
-}
-
-function lookupCode(options, selectedValue) {
-  const value = String(selectedValue ?? '').trim()
-  if (!value || !Array.isArray(options)) return ''
-
-  const option = options.find(
-    (item) =>
-      lookupDescription(item) === value ||
-      [
-        item?.code,
-        item?.branch_code,
-        item?.office_code,
-        item?.status_code,
-        item?.designation_code,
-        item?.division_code,
-        item?.section_code,
-        item?.bran_code,
-        item?.off_code,
-        item?.stat_code,
-        item?.desig_code,
-        item?.div_code,
-        item?.sec_code,
-      ].some((code) => String(code ?? '').trim() === value),
-  )
-  return (
-    option?.code ??
-    option?.branch_code ??
-    option?.office_code ??
-    option?.status_code ??
-    option?.designation_code ??
-    option?.division_code ??
-    option?.section_code ??
-    option?.bran_code ??
-    option?.off_code ??
-    option?.stat_code ??
-    option?.desig_code ??
-    option?.div_code ??
-    option?.sec_code ??
-    ''
-  )
-}
-
 function requiredText(value, fallback = 'N/A') {
   const text = String(value ?? '').trim()
   return text || fallback
@@ -1941,10 +1987,6 @@ function notify(type, message, icon) {
 
 async function refreshServices() {
   await fetchServices(route.params.id)
-}
-
-function handleRowsPerPageChange() {
-  servicePagination.value.page = 1
 }
 
 function openAddDialog() {
@@ -1995,12 +2037,11 @@ function computeRates() {
 }
 
 function findSalarySchedule() {
-  return serviceRecordsStore.lookups.salarySchedules.find(
-    (s) =>
-      scheduleMatchesStatus(s.status, serviceForm.status) &&
-      String(s.grade) === String(serviceForm.salary_grade) &&
-      String(s.steps) === String(serviceForm.step),
-  )
+  return findMatchingSalarySchedule(serviceRecordsStore.lookups.salarySchedules, {
+    status: serviceForm.status,
+    salaryGrade: serviceForm.salary_grade,
+    step: serviceForm.step,
+  })
 }
 
 function applySalaryFromSchedule() {
@@ -2013,17 +2054,6 @@ function applySalaryFromSchedule() {
   serviceForm.monthly_rate = monthly
   lastRateInput.value = 'monthly'
   computeFromMonthly()
-}
-
-function scheduleMatchesStatus(scheduleStatus, formStatus) {
-  if (!scheduleStatus || !formStatus) return false
-
-  const target = String(formStatus).trim().toUpperCase()
-
-  return String(scheduleStatus)
-    .split(':')
-    .map((part) => part.trim().toUpperCase())
-    .includes(target)
 }
 
 function getRateSource() {
@@ -2055,9 +2085,15 @@ function computeFromAnnual() {
 
 function makeFilteredOptions(sourceOptionsRef, inputKey) {
   return computed(() => {
-    const query = (comboInputs[inputKey] || '').toLowerCase().trim()
+    const rawInput = comboInputs[inputKey] || ''
+    const query = rawInput.toLowerCase().trim()
     const source = sourceOptionsRef.value
-    if (!query) return source
+    if (
+      !query ||
+      normalizeComparisonText(rawInput) === normalizeComparisonText(serviceForm[inputKey])
+    ) {
+      return source
+    }
     return source.filter((option) => String(option).toLowerCase().includes(query))
   })
 }
@@ -2215,25 +2251,50 @@ watch(
   },
 )
 
+function syncOfficeDivisionAndSections() {
+  if (!serviceModalOpen.value) return
+
+  const officeMatch = findLookupOption(
+    serviceRecordsStore.lookups.offices,
+    serviceForm.office,
+    serviceForm.off_code,
+  )
+  const resolvedOfficeCode =
+    itemCodes(officeMatch)[0] || (serviceForm.office ? cleanLookupCode(serviceForm.off_code) : '')
+  serviceForm.off_code = resolvedOfficeCode
+
+  const divisionMatch = findLookupOption(
+    officeMatch?.divisions ?? [],
+    serviceForm.division,
+    serviceForm.div_code,
+  )
+  const resolvedDivisionCode =
+    itemCodes(divisionMatch)[0] ||
+    (!officeMatch && serviceForm.division ? cleanLookupCode(serviceForm.div_code) : '')
+  serviceForm.div_code = resolvedDivisionCode
+
+  serviceRecordsStore.fetchSections(resolvedOfficeCode, resolvedDivisionCode)
+}
+
 watch(
-  () => serviceForm.office,
-  (newOffice) => {
-    const officeMatch = serviceRecordsStore.lookups.offices.find((o) => o.description === newOffice)
-    serviceForm.off_code = officeMatch?.code || ''
-
-    const divisionMatch = (officeMatch?.divisions ?? []).find(
-      (d) => d.description === serviceForm.division,
-    )
-    serviceForm.div_code = divisionMatch?.code || ''
-
-    serviceRecordsStore.fetchSections(officeMatch?.code, divisionMatch?.code)
-  },
+  [
+    () => serviceModalOpen.value,
+    () => serviceForm.office,
+    () => serviceForm.division,
+    () => serviceRecordsStore.lookups.offices,
+  ],
+  syncOfficeDivisionAndSections,
 )
 
 watch(
   () => serviceForm.status,
   () => {
-    if (!salaryGradeOptions.value.includes(serviceForm.salary_grade)) {
+    if (suppressAutoRate.value) return
+    const currentGrade = normalizeNumericKey(serviceForm.salary_grade)
+    if (
+      currentGrade &&
+      !salaryGradeOptions.value.some((option) => normalizeNumericKey(option) === currentGrade)
+    ) {
       serviceForm.salary_grade = ''
     }
   },
@@ -2242,7 +2303,12 @@ watch(
 watch(
   () => [serviceForm.status, serviceForm.salary_grade],
   () => {
-    if (!stepOptions.value.includes(serviceForm.step)) {
+    if (suppressAutoRate.value) return
+    const currentStep = normalizeNumericKey(serviceForm.step)
+    if (
+      currentStep &&
+      !stepOptions.value.some((option) => normalizeNumericKey(option) === currentStep)
+    ) {
       serviceForm.step = ''
     }
   },
@@ -2251,32 +2317,19 @@ watch(
 watch(
   () => [serviceForm.status, serviceForm.salary_grade, serviceForm.step],
   () => {
-    if (!isFormEditable.value) return
+    if (!isFormEditable.value || suppressAutoRate.value) return
     applySalaryFromSchedule()
   },
 )
 
-watch(
-  () => serviceForm.division,
-  (newDivision) => {
-    const divisionMatch = (selectedOffice.value?.divisions ?? []).find(
-      (d) => d.description === newDivision,
-    )
-    serviceForm.div_code = divisionMatch?.code || ''
-
-    serviceRecordsStore.fetchSections(serviceForm.off_code, divisionMatch?.code)
-  },
-)
-
-watch(
-  () => serviceForm.section,
-  (newSection) => {
-    const sectionMatch = serviceRecordsStore.lookups.sections.find(
-      (s) => s.description === newSection,
-    )
-    serviceForm.sec_code = sectionMatch?.code || ''
-  },
-)
+watch([() => serviceForm.section, () => serviceRecordsStore.lookups.sections], ([newSection]) => {
+  const sectionMatch = findLookupOption(
+    serviceRecordsStore.lookups.sections,
+    newSection,
+    serviceForm.sec_code,
+  )
+  serviceForm.sec_code = itemCodes(sectionMatch)[0] || ''
+})
 
 let serviceSearchTimeout = null
 watch(serviceSearchQuery, () => {
@@ -2291,8 +2344,11 @@ watch(filters, () => {
 })
 
 watch(filteredServiceRows, () => {
-  if (servicePagination.value.page > serviceLastPage.value) {
-    servicePagination.value.page = serviceLastPage.value
+  const perPage = Number(servicePagination.value.rowsPerPage) || 0
+  const lastPage =
+    perPage > 0 ? Math.max(1, Math.ceil(filteredServiceRows.value.length / perPage)) : 1
+  if (servicePagination.value.page > lastPage) {
+    servicePagination.value.page = lastPage
   }
 })
 </script>
@@ -2439,55 +2495,6 @@ watch(filteredServiceRows, () => {
     width: 100%;
     justify-content: flex-start;
   }
-}
-
-.rows-per-page-select {
-  width: 80px;
-}
-
-.rows-per-page-select :deep(.q-field__control) {
-  min-height: 36px;
-  height: 36px;
-  border-radius: 4px;
-  background: #f8fafc;
-  padding: 0 4px 0 10px;
-}
-
-.rows-per-page-select :deep(.q-field__marginal) {
-  height: 36px;
-}
-
-.rows-per-page-select :deep(.q-field__native) {
-  min-height: 36px;
-  font-weight: 600;
-  color: #334155;
-  padding: 0;
-}
-
-:deep(.pds-pagination .q-btn) {
-  width: 36px;
-  min-width: 36px;
-  height: 36px;
-  min-height: 36px;
-  border-radius: 4px !important;
-  font-size: 13px;
-  font-weight: 600;
-  border: 1px solid #e2e8f0;
-  background: #ffffff;
-  color: #475569;
-  transition: all 0.2s ease;
-}
-
-:deep(.pds-pagination .q-btn:hover) {
-  background: #f1f5f9;
-  border-color: #cbd5e1;
-}
-
-:deep(.pds-pagination .q-btn.bg-primary) {
-  background: var(--q-primary, #1976d2) !important;
-  color: #ffffff !important;
-  border-color: var(--q-primary, #1976d2) !important;
-  box-shadow: 0 2px 4px rgba(27, 138, 62, 0.25);
 }
 
 .control-badge {
@@ -2840,11 +2847,63 @@ watch(filteredServiceRows, () => {
   max-height: calc(100vh - 32px);
   overflow: hidden;
   background: #f5f7fa;
+  transition: width 0.24s ease;
 }
 
 .pds-modal-card--view {
   width: 900px;
   min-height: unset;
+}
+
+.pds-modal-card--with-docs {
+  width: min(1320px, calc(100vw - 32px));
+  max-width: calc(100vw - 32px);
+  height: min(780px, calc(100vh - 32px));
+  min-height: min(733px, calc(100vh - 32px));
+}
+
+.docs-toggle-btn {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 7px;
+  padding: 4px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  transition: background 0.18s ease;
+}
+
+.docs-toggle-btn:hover,
+.docs-toggle-btn--active {
+  background: rgba(255, 255, 255, 0.26);
+}
+
+.service-main-pane {
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.service-docs-aside {
+  width: 420px;
+  flex-shrink: 0;
+  min-height: 0;
+  border-left: 1px solid #dfe5ec;
+  background: #f8fafc;
+}
+
+@media (max-width: 960px) {
+  .pds-modal-card--with-docs {
+    width: 96vw;
+  }
+
+  .service-main-pane--hidden-mobile {
+    display: none !important;
+  }
+
+  .service-docs-aside {
+    width: 100%;
+    border-left: 0;
+  }
 }
 
 .pds-modal-card--view .pds-modal-header {
@@ -2922,6 +2981,8 @@ watch(filteredServiceRows, () => {
 }
 
 .service-form {
+  flex: 1;
+  min-height: 0;
   height: 100%;
   overflow-y: auto;
   overflow-x: hidden;
