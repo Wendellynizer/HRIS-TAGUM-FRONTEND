@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { api } from '@/boot/api'
 import BASEURL from '@/services/baseUrls'
+import { extractLookupArray, normalizeSalarySchedules } from '@/utils/serviceRecordLookups'
 
 function normalizeIndexResponse(responseData) {
   if (Array.isArray(responseData)) {
@@ -223,6 +224,7 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       sections: [],
     },
     lookupsLoaded: false,
+    sectionsRequestId: 0,
 
     columns: [
       {
@@ -304,6 +306,17 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
     employee: null,
     allServiceRows: [],
     recordColumns: [
+            {
+        name: 'plantcode',
+        required: true,
+        label: 'Plant Code',
+        field: (row) =>
+          String(
+            row?.plantcode ?? row?.plant_code ?? row?.PlantCode ?? row?.plantCode ?? '',
+          ).trim(),
+        align: 'left',
+        sortable: true,
+      },
       {
         name: 'charges',
         required: true,
@@ -405,13 +418,13 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       return api.get(BASEURL.SERVICE_RECORD, {
         params: {
           page: params.page,
-          per_page: params.per_page ?? params.perPage,
+          perPage: params.perPage ?? params.per_page,
           search: params.search,
           office_code: params.officeCode,
           division_code: params.divisionCode,
           status: params.status,
-          sort_by: sortByMap[params.sort_by ?? params.sortBy] ?? params.sort_by ?? params.sortBy,
-          sort_direction: params.sort_direction ?? params.sortByDirection,
+          sortBy: sortByMap[params.sort_by ?? params.sortBy] ?? params.sort_by ?? params.sortBy,
+          sortDirection: params.sort_direction ?? params.sortDirection ?? params.sortByDirection,
         },
       })
     },
@@ -497,13 +510,28 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
       ])
 
       const [branches, offices, statuses, salarySchedules, separationCauses] = results
-      if (branches.status === 'fulfilled') this.lookups.branches = branches.value.data
-      if (offices.status === 'fulfilled') this.lookups.offices = offices.value.data
-      if (statuses.status === 'fulfilled') this.lookups.statuses = statuses.value.data
+      if (branches.status === 'fulfilled')
+        this.lookups.branches = extractLookupArray(branches.value.data)
+      if (offices.status === 'fulfilled')
+        this.lookups.offices = extractLookupArray(offices.value.data)
+      if (statuses.status === 'fulfilled')
+        this.lookups.statuses = extractLookupArray(statuses.value.data)
       if (salarySchedules.status === 'fulfilled')
-        this.lookups.salarySchedules = salarySchedules.value.data
+        this.lookups.salarySchedules = normalizeSalarySchedules(salarySchedules.value.data)
       if (separationCauses.status === 'fulfilled')
-        this.lookups.separationCauses = separationCauses.value.data
+        this.lookups.separationCauses = extractLookupArray(separationCauses.value.data)
+
+      // Fall back to the library salary schedules if the lookup endpoint returned empty or failed.
+      if (!this.lookups.salarySchedules.length) {
+        try {
+          const fallbackResponse = await api.get('/libraries/salary-schedules', {
+            params: { page: 1, per_page: 100 },
+          })
+          this.lookups.salarySchedules = normalizeSalarySchedules(fallbackResponse.data)
+        } catch (fallbackError) {
+          console.error('Fallback salary schedules lookup failed:', fallbackError)
+        }
+      }
 
       results.forEach((r, i) => {
         if (r.status === 'rejected') {
@@ -523,16 +551,26 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
     // },
 
     async fetchSections(officeCode, divisionCode) {
-      if (!officeCode) {
+      const requestId = ++this.sectionsRequestId
+      const normalizedOfficeCode = String(officeCode ?? '').trim()
+      const normalizedDivisionCode = String(divisionCode ?? '').trim()
+
+      if (!normalizedOfficeCode || normalizedOfficeCode.toUpperCase() === 'N/A') {
         this.lookups.sections = []
         return
       }
       try {
-        const response = await api.get(BASEURL.LOOKUPS_SECTIONS, {
-          params: { office_code: officeCode, division_code: divisionCode || '' },
-        })
-        this.lookups.sections = response.data
+        const params = { office_code: normalizedOfficeCode }
+        if (normalizedDivisionCode && normalizedDivisionCode.toUpperCase() !== 'N/A') {
+          params.division_code = normalizedDivisionCode
+        }
+        const response = await api.get(BASEURL.LOOKUPS_SECTIONS, { params })
+        if (requestId !== this.sectionsRequestId) return
+        this.lookups.sections = extractLookupArray(response.data)
       } catch (error) {
+        if (requestId === this.sectionsRequestId) {
+          this.lookups.sections = []
+        }
         console.error('Failed to load sections:', error)
       }
     },
@@ -598,14 +636,14 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
 
     async fetchAllChangeRequestPages(url) {
       const perPage = 100 // ask for a bigger page size to minimize round trips
-      const firstResponse = await api.get(url, { params: { page: 1, per_page: perPage } })
+      const firstResponse = await api.get(url, { params: { page: 1, perPage } })
       const firstData = firstResponse.data
       const firstRows = changeRequestRows(firstData)
       const lastPage = changeRequestLastPage(firstData)
 
       let allRows = [...firstRows]
       for (let page = 2; page <= lastPage; page++) {
-        const response = await api.get(url, { params: { page, per_page: perPage } })
+        const response = await api.get(url, { params: { page, perPage } })
         const rows = changeRequestRows(response.data)
         if (rows.length === 0) break
         allRows = [...allRows, ...rows]
@@ -791,6 +829,10 @@ export const useServiceRecordsStore = defineStore('serviceRecords', {
             const serviceRow = row || {}
             return [
               serviceRow.charges,
+              serviceRow.plantcode,
+              serviceRow.plant_code,
+              serviceRow.PlantCode,
+              serviceRow.plantCode,
               serviceRow.from_date,
               serviceRow.to_date,
               serviceRow.designation,
