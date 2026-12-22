@@ -64,7 +64,16 @@ export function buildEmployeeProfileHtml(profile = {}) {
   const monthlyRate = p.service_record_summary?.rate_monthly
     ? formatCurrency(p.service_record_summary.rate_monthly)
     : '—'
-  const photo = p.profile_picture || null
+  const photo = p.profile_picture || p.Photo || null
+  const rawSeparationDate = p.service_record_summary?.separation_date || null
+  const isInactive = Boolean(rawSeparationDate)
+  const recordStatus = isInactive ? 'Inactive' : 'Active'
+  const separationDate = formatDateLong(rawSeparationDate) || '—'
+  const statusBadgeHtml = `
+    <span class="status-badge ${isInactive ? 'status-badge-inactive' : 'status-badge-active'}">
+      ${recordStatus}
+    </span>
+  `
 
   // Personal Info (Exact resource keys)
   const gender = p.sex || '—'
@@ -183,6 +192,15 @@ export function buildEmployeeProfileHtml(profile = {}) {
               <td class="val-cell">${escapeHtml(office)}</td>
               <td class="label-cell">Monthly Rate</td>
               <td class="val-cell font-mono">${escapeHtml(monthlyRate)}</td>
+            </tr>
+            <tr>
+              <td class="label-cell">Status</td>
+              <td class="val-cell" ${isInactive ? '' : 'colspan="3"'}>${statusBadgeHtml}</td>
+              ${
+                isInactive
+                  ? `<td class="label-cell">Separation Date</td><td class="val-cell val-negative">${escapeHtml(separationDate)}</td>`
+                  : ''
+              }
             </tr>
           </tbody>
         </table>
@@ -372,7 +390,7 @@ export const EMPLOYEE_PROFILE_PRINT_CSS = `
     display: flex;
     flex-direction: row;
     align-items: center;
-    gap: 16px;
+    gap: 18px;
     margin-bottom: 14px;
   }
 
@@ -382,8 +400,8 @@ export const EMPLOYEE_PROFILE_PRINT_CSS = `
   }
 
   .header-photo-box {
-    width: 92px;
-    height: 92px;
+    width: 150px;
+    height: 150px;
     aspect-ratio: 1 / 1;
     border: 1px solid #94a3b8;
     background: #f8fafc;
@@ -402,7 +420,7 @@ export const EMPLOYEE_PROFILE_PRINT_CSS = `
   }
 
   .photo-placeholder-text {
-    font-size: 12px;
+    font-size: 14px;
     font-weight: 700;
     color: #94a3b8;
     letter-spacing: 1px;
@@ -442,6 +460,64 @@ export const EMPLOYEE_PROFILE_PRINT_CSS = `
     font-weight: 500;
     line-height: 1.3;
   }
+
+  .header-status-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 7px;
+  }
+
+  .status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border-radius: 9999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.25;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .status-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+
+  // .status-badge-active {
+  //   background-color: #ecfdf3 !important;
+  //   color: #065f46 !important;
+  //   border: 1px solid #a7f3d0;
+  // }
+
+  // .status-badge-active .status-dot {
+  //   background-color: #10b981 !important;
+  // }
+
+  // .status-badge-inactive {
+  //   color: #991b1b !important;
+  // }
+
+  .separation-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2.5px 9px;
+    border-radius: 9999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    line-height: 1.25;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  // .val-negative {
+  //   color: #991b1b !important;
+  //   font-weight: 700 !important;
+  // }
 
   .emp-subtitle {
     font-size: 15px;
