@@ -247,6 +247,14 @@ function handleRefresh() {
   top: 60px;
 }
 
+.pds-viewer--dense .tabs-nav-column {
+  width: 225px;
+}
+
+.pds-viewer--dense :deep(.vertical-tab .q-tab__label) {
+  font-size: 12.5px;
+}
+
 :deep(.vertical-tab) {
   background: transparent;
   border: none;
