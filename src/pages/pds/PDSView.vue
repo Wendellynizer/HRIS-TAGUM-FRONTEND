@@ -1,7 +1,12 @@
 <template>
-  <div class="pds-view-container q-pa-sm">
-    <!-- Top Employee Header Card -->
-    <q-card class="employee-header-card q-mb-md" flat bordered>
+  <div
+    class="pds-view-container q-pa-sm"
+    :class="{ 'pds-view-container--with-docs': showDocsPane }"
+  >
+    <div class="pds-workspace-layout row no-wrap items-start">
+      <div class="pds-main-column col">
+        <!-- Top Employee Header Card -->
+        <q-card class="employee-header-card q-mb-md" flat bordered>
       <!-- Skeleton Header Loading -->
       <div v-if="loading" class="q-pa-md">
         <PdsHeaderSkeleton />
@@ -73,6 +78,26 @@
 
         <div class="row items-center q-gutter-sm">
           <q-btn
+            :outline="!showDocsPane"
+            :unelevated="showDocsPane"
+            :color="showDocsPane ? 'primary' : 'grey-8'"
+            :icon="showDocsPane ? 'chevron_right' : 'folder_open'"
+            :label="docsToggleLabel"
+            no-caps
+            dense
+            class="q-px-sm"
+            :disable="loading || !documentControlNo"
+            @click="toggleDocsPane"
+          >
+            <q-tooltip>
+              {{
+                showDocsPane
+                  ? 'Hide supporting documents panel'
+                  : 'View supporting documents & browse folders'
+              }}
+            </q-tooltip>
+          </q-btn>
+          <q-btn
             outline
             color="grey-8"
             icon="arrow_back"
@@ -99,15 +124,30 @@
       </div>
     </q-card>
 
-    <!-- Main Navigation & Content Layout -->
-    <PdsViewer
-      v-model="currentTab"
-      :record-id="recordId"
-      :personal-info="personalInfo"
-      :loading="loading"
-      :can-edit="canEdit"
-      @refresh="loadPdsRecord(recordId)"
-    />
+        <!-- Main Navigation & Content Layout -->
+        <PdsViewer
+          v-model="currentTab"
+          :record-id="recordId"
+          :personal-info="personalInfo"
+          :loading="loading"
+          :can-edit="canEdit"
+          :dense="showDocsPane"
+          @refresh="loadPdsRecord(recordId)"
+        />
+      </div>
+
+      <!-- Side-by-Side Supporting Documents Pane -->
+      <aside v-if="documentControlNo" v-show="showDocsPane" class="pds-docs-aside column no-wrap">
+        <EmployeeSupportingDocsPane
+          ref="supportingDocsPaneRef"
+          :control-no="documentControlNo"
+          default-category-key="pds"
+          class="col"
+          @close="showDocsPane = false"
+          @counts-updated="onSupportingDocCountsUpdated"
+        />
+      </aside>
+    </div>
   </div>
 </template>
 
@@ -122,6 +162,7 @@ import pdsService from '@/services/pdsService'
 
 import PdsViewer from '@/components/pds/PdsViewer.vue'
 import { PdsHeaderSkeleton } from '@/components/pds/skeleton'
+import EmployeeSupportingDocsPane from '@/components/employee/EmployeeSupportingDocsPane.vue'
 import { usePermissions } from '@/composables/usePermissions'
 
 const props = defineProps({
@@ -143,6 +184,9 @@ const currentTab = ref('personalInfo')
 const hoverAvatar = ref(false)
 const uploadingAvatar = ref(false)
 const fileInput = ref(null)
+const showDocsPane = ref(false)
+const pdsDocsCount = ref(null)
+const supportingDocsPaneRef = ref(null)
 
 const canEdit = computed(() => can('employeesPDS', 'edit'))
 
@@ -152,6 +196,22 @@ const recordId = computed(() => props.id || route.params.id || route.query.id)
 
 const personalInfo = computed(() => pdsStore.currentPds || createBasePDS())
 const loading = computed(() => pdsStore.loading)
+const documentControlNo = computed(() => String(personalInfo.value?.control_no ?? '').trim())
+
+const docsToggleLabel = computed(() => {
+  if (showDocsPane.value) return 'Hide Docs'
+  if (pdsDocsCount.value !== null) return `Supporting Docs (${pdsDocsCount.value})`
+  return 'Supporting Docs'
+})
+
+function toggleDocsPane() {
+  if (!documentControlNo.value) return
+  showDocsPane.value = !showDocsPane.value
+}
+
+function onSupportingDocCountsUpdated({ defaultCategoryCount }) {
+  pdsDocsCount.value = Number.isFinite(defaultCategoryCount) ? defaultCategoryCount : 0
+}
 
 const formattedName = computed(() => {
   const p = personalInfo.value
@@ -176,12 +236,19 @@ async function loadPdsRecord(id) {
 watch(
   () => recordId.value,
   (newId) => {
+    showDocsPane.value = false
+    pdsDocsCount.value = null
     if (newId) {
       loadPdsRecord(newId)
     }
   },
   { immediate: true },
 )
+
+watch(documentControlNo, () => {
+  pdsDocsCount.value = null
+  supportingDocsPaneRef.value?.resetToDefaultCategory?.()
+})
 
 function triggerFileInput() {
   if (fileInput.value) {
@@ -249,6 +316,50 @@ function goBack() {
 .pds-view-container {
   max-width: 1440px;
   margin: 0 auto;
+}
+
+.pds-view-container--with-docs {
+  max-width: 1860px;
+}
+
+.pds-workspace-layout {
+  gap: 14px;
+}
+
+.pds-main-column {
+  min-width: 0;
+  max-width: 1440px;
+}
+
+.pds-docs-aside {
+  width: 390px;
+  flex-shrink: 0;
+  position: sticky;
+  top: 60px;
+  height: calc(100vh - 76px);
+  min-height: 540px;
+  border: 1px solid #e5e7eb;
+  border-radius: 4px;
+  background: #f8fafc;
+  overflow: hidden;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
+}
+
+@media (max-width: 1120px) {
+  .pds-workspace-layout {
+    flex-direction: column;
+  }
+
+  .pds-main-column {
+    width: 100%;
+  }
+
+  .pds-docs-aside {
+    position: static;
+    width: 100%;
+    height: 560px;
+    min-height: 460px;
+  }
 }
 
 /* Header Card */
