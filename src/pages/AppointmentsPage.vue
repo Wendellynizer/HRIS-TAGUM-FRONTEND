@@ -33,7 +33,7 @@
           <div>
             <div class="text-subtitle2 text-weight-bold">Find {{ pageTitle.toLowerCase() }}</div>
             <div class="text-caption text-grey-7">
-              Use any filter to load the relevant employee group.
+              Select at least an employee status and office to load plant codes and appointments.
             </div>
           </div>
           <q-btn flat round dense icon="restart_alt" color="grey-7" @click="resetFilters">
@@ -55,6 +55,7 @@
             v-if="filters.status !== 'CASUAL'"
             v-model="filters.charges"
             :options="chargeOptions"
+            :loading="loadingCharges"
             outlined
             dense
             clearable
@@ -134,15 +135,7 @@
               :label="`Add ${pageLabel}`"
               @click="openAddDialog"
             />
-            <q-btn
-              v-if="filters.status === 'CONTRACTUAL'"
-              flat
-              dense
-              color="primary"
-              icon="edit"
-              label="Edit"
-              @click="openEditor"
-            />
+            <q-btn flat dense color="primary" icon="edit" label="Edit" @click="openEditor" />
             <q-btn
               flat
               dense
@@ -159,7 +152,8 @@
         <aside class="plant-column">
           <section class="table-panel plant-panel">
             <div class="panel-header">
-              <q-icon name="tag" size="17px" /><span>Plant codes</span>
+              <q-icon name="tag" size="17px" /><span>Plant codes</span><q-space />
+              <span v-if="plantRows.length" class="panel-count">{{ plantRows.length }} shown</span>
             </div>
             <q-table
               :rows="plantRows"
@@ -169,12 +163,19 @@
               square
               dense
               hide-bottom
-              :loading="loading"
-              :no-data-label="plantMessage"
-              class="compact-table"
+              :rows-per-page-options="[0]"
+              :loading="loadingPlantCodes || loading"
+              :no-data-label="loadingPlantCodes || loading ? '' : plantMessage"
+              class="compact-table plant-table"
               @row-click="selectPlant"
               @row-dblclick="exportPlantCode"
             >
+              <template #loading>
+                <q-inner-loading showing color="primary">
+                  <q-spinner color="primary" size="28px" />
+                  <div class="table-loading-label">Loading plant codes…</div>
+                </q-inner-loading>
+              </template>
               <template #body-cell-plant_code="props"
                 ><q-td
                   :props="props"
@@ -219,13 +220,18 @@
               flat
               square
               dense
-              :loading="loading"
+              :loading="loadingEmployees || loading"
               :rows-per-page-options="[10, 25, 50]"
-              :no-data-label="employeeMessage"
+              :no-data-label="loadingEmployees || loading ? '' : employeeMessage"
               class="compact-table"
-              @request="onRequest"
               @row-click="selectEmployee"
             >
+              <template #loading>
+                <q-inner-loading showing color="primary">
+                  <q-spinner color="primary" size="34px" />
+                  <div class="table-loading-label">Loading employees…</div>
+                </q-inner-loading>
+              </template>
               <template #body-cell-number="props"
                 ><q-td :props="props" class="text-grey-7">{{ props.rowIndex + 1 }}</q-td></template
               >
@@ -238,7 +244,10 @@
                 ><q-td :props="props">{{ props.value || '—' }}</q-td></template
               >
             </q-table>
-            <div v-if="!loading && employeeRows.length === 0" class="empty-employee-state">
+            <div
+              v-if="!loadingEmployees && !loading && employeeRows.length === 0"
+              class="empty-employee-state"
+            >
               <q-icon name="group_add" size="46px" />
               <div class="text-weight-bold q-mt-sm">Employee list is ready when you are</div>
               <div class="text-caption q-mt-xs">{{ employeeMessage }}</div>
@@ -249,86 +258,24 @@
     </section>
   </div>
 
-  <q-dialog v-model="editDialog" full-width transition-show="scale" transition-hide="scale">
-    <q-card class="edit-card">
-      <q-bar class="bg-blue-grey-9 text-white"
-        ><span>Appointment Editor · {{ groupLabel }}</span
-        ><q-space /><q-btn v-close-popup dense flat icon="close"
-      /></q-bar>
-      <q-card-section class="q-pa-md edit-content">
-        <aside class="editor-form">
-          <div class="form-title">Appointment details</div>
-          <q-input v-model="form.type" outlined dense label="Nature of appointment" />
-          <q-select
-            v-model="form.fund"
-            :options="fundOptions"
-            outlined
-            dense
-            emit-value
-            map-options
-            label="Fund"
-            class="q-mt-sm"
-          />
-          <q-select
-            v-model="form.charge"
-            :options="chargeOptions"
-            outlined
-            dense
-            emit-value
-            map-options
-            label="Charge"
-            class="q-mt-sm"
-          />
-          <q-input v-model="form.head" outlined dense label="Head" class="q-mt-sm" />
-          <q-input v-model="form.hrm" outlined dense label="HRM" class="q-mt-sm" />
-          <q-input v-model="form.mayor" outlined dense label="Mayor" class="q-mt-sm" />
-          <q-input
-            v-model="form.datePrepared"
-            outlined
-            dense
-            type="date"
-            label="Date prepared"
-            class="q-mt-sm"
-          />
-          <q-input
-            v-model="form.dateIssued"
-            outlined
-            dense
-            type="date"
-            label="Date issued"
-            class="q-mt-sm"
-          />
-        </aside>
-        <section class="editor-selection">
-          <div class="text-subtitle1 text-weight-bold">
-            Employees in the first Plant Code result
-          </div>
-          <div class="text-caption text-grey-7 q-mb-md">
-            {{ groupLabel }} · {{ employeeRows.length }} employee{{
-              employeeRows.length === 1 ? '' : 's'
-            }}
-            displayed
-          </div>
-          <q-table
-            :rows="employeeRows"
-            :columns="editorColumns"
-            row-key="id"
-            flat
-            bordered
-            dense
-            hide-bottom
-          />
-        </section>
-      </q-card-section>
-      <q-card-actions align="right" class="q-pa-md"
-        ><q-btn v-close-popup flat label="Cancel" /><q-btn
-          unelevated
-          color="primary"
-          label="Apply [F2]"
-          @click="saveEditor"
-      /></q-card-actions>
-    </q-card>
-  </q-dialog>
+  <AppointmentEditorDialog
+    v-model="editDialog"
+    :plant="selectedPlants[0] || null"
+    :plant-data="currentPlantData"
+    :employees="employeeRows"
+    :status="filters.status || ''"
+    :offices="offices"
+    :fund-options="newFundOptions"
+    :charge-options="editorChargeOptions"
+    :office-assignments="officeAssignmentValues"
+    :default-hrm="defaultHrm"
+    :default-mayor="defaultMayor"
+    :initial-filters="filters"
+    :reloading="reloadingEditor"
+    :saving="savingEditor"
+    @reload="reloadEditor"
+    @save="saveEditor"
+  />
 
   <q-dialog
     v-model="addDialog"
@@ -422,12 +369,44 @@
               :loading="loadingAddSections"
               @filter="filterAddSectionOptions"
             />
-            <q-input
-              v-model="newAppointment.officeAssignment"
+            <q-select
+              v-if="showOfficeAssignment"
+              :model-value="newAppointment.officeAssignment"
+              :options="filteredOfficeAssignments"
               outlined
               dense
+              clearable
+              use-input
+              hide-selected
+              fill-input
+              input-debounce="0"
+              new-value-mode="add-unique"
               label="Office assignment"
-            />
+              :input-value="officeAssignmentInput"
+              @update:model-value="updateOfficeAssignment"
+              @filter="filterOfficeAssignments"
+              @new-value="addCustomOfficeAssignment"
+              @input-value="officeAssignmentInput = $event"
+              @blur="commitCustomOfficeAssignment"
+              @popup-hide="commitCustomOfficeAssignment"
+            >
+              <template #no-option>
+                <q-item
+                  v-if="officeAssignmentInput.trim()"
+                  clickable
+                  @click="commitCustomOfficeAssignment"
+                >
+                  <q-item-section class="text-caption">
+                    Use "{{ officeAssignmentInput.trim() }}"
+                  </q-item-section>
+                </q-item>
+                <q-item v-else>
+                  <q-item-section class="text-grey-7 text-caption">
+                    Type an office assignment
+                  </q-item-section>
+                </q-item>
+              </template>
+            </q-select>
           </div>
         </section>
 
@@ -454,6 +433,24 @@
             />
           </div>
           <q-markup-table v-if="newEmployees.length" flat dense class="employee-list-table q-mt-sm">
+            <thead>
+              <tr>
+                <th class="employee-check-cell">
+                  <q-checkbox
+                    :model-value="allNewEmployeesChecked"
+                    :indeterminate="someNewEmployeesChecked"
+                    dense
+                    size="xs"
+                    color="primary"
+                    aria-label="Check all employees"
+                    @update:model-value="setAllNewEmployeesChecked"
+                  />
+                </th>
+                <th class="text-left employee-pmis-cell">PMIS</th>
+                <th class="text-left">Employee</th>
+                <th class="employee-action-cell"></th>
+              </tr>
+            </thead>
             <tbody>
               <tr
                 v-for="employee in newEmployees"
@@ -461,7 +458,17 @@
                 :class="{ 'employee-list-selected': selectedNewEmployee?.id === employee.id }"
                 @click="selectNewEmployee(employee)"
               >
-                <td class="text-grey-7">{{ employee.pmis }}</td>
+                <td class="employee-check-cell" @click.stop>
+                  <q-checkbox
+                    :model-value="checkedNewEmployeeIds.includes(employee.id)"
+                    dense
+                    size="xs"
+                    color="primary"
+                    :aria-label="`Check ${employee.name}`"
+                    @update:model-value="toggleCheckedNewEmployee(employee.id)"
+                  />
+                </td>
+                <td class="text-grey-7 employee-pmis-cell">{{ employee.pmis }}</td>
                 <td
                   :class="{ 'text-negative text-weight-bold': !employee.detailsComplete }"
                   class="employee-name-cell"
@@ -471,7 +478,7 @@
                   >
                   <EmployeeAgeFlag :employee="employee" />
                 </td>
-                <td class="text-grey-3">
+                <td class="text-grey-3 employee-action-cell">
                   <q-btn
                     flat
                     dense
@@ -533,6 +540,7 @@
               v-if="newAppointment.status !== 'CASUAL'"
               v-model="newAppointment.charge"
               :options="newChargeOptions"
+              :loading="loadingNewCharges"
               outlined
               dense
               use-input
@@ -542,6 +550,7 @@
               new-value-mode="add-unique"
               label="Charge"
               :input-value="newChargeInput"
+              @filter="filterNewCharges"
               @new-value="addCustomCharge"
               @input-value="newChargeInput = $event"
               @blur="commitCustomCharge"
@@ -571,6 +580,11 @@
         <section class="add-employee-details-card">
           <div class="add-section-title">
             <q-icon name="assignment_ind" size="16px" /> Each employee's appointment details
+            <EmployeeAgeFlag
+              v-if="selectedNewEmployee"
+              :employee="selectedNewEmployee"
+              class="q-ml-xs"
+            />
           </div>
           <div v-if="selectedNewEmployee" class="inline-employee-details q-mt-sm">
             <div class="employee-core-row">
@@ -664,7 +678,7 @@
                 />
               </div>
               <div class="separation-fields">
-                <div class="separation-label">Separated from previous appointment</div>
+                <div class="separation-label">If separated from previous appointment:</div>
                 <div class="separation-inputs">
                   <q-input
                     v-model="employeeDetails.separationDate"
@@ -683,6 +697,30 @@
                   />
                 </div>
               </div>
+            </div>
+            <div class="apply-checked-bar q-mt-sm">
+              <span class="text-caption text-grey-7">
+                {{
+                  checkedNewEmployeesCount
+                    ? `${checkedNewEmployeesCount} employee${checkedNewEmployeesCount === 1 ? '' : 's'} checked in list`
+                    : 'Check employees in the list to apply these details.'
+                }}
+              </span>
+              <q-btn
+                outline
+                dense
+                no-caps
+                color="primary"
+                icon="done_all"
+                class="apply-checked-btn"
+                :label="
+                  checkedNewEmployeesCount
+                    ? `Apply to all checked items (${checkedNewEmployeesCount})`
+                    : 'Apply to all checked items'
+                "
+                :disable="!checkedNewEmployeesCount"
+                @click="applyDetailsToCheckedEmployees"
+              />
             </div>
           </div>
           <div v-else class="add-empty-table q-mt-sm">
@@ -728,7 +766,25 @@
       <q-card-section v-if="drafts.length" class="q-pa-md drafts-list">
         <article v-for="draft in drafts" :key="draft.id" class="draft-item">
           <div class="draft-item-main">
-            <div class="draft-item-title">{{ draft.title }}</div>
+            <div class="draft-item-title-row">
+              <div class="draft-item-title">{{ draft.title }}</div>
+              <q-badge
+                v-if="draft.flaggedCount"
+                class="draft-age-flag"
+                color="amber-2"
+                text-color="brown-10"
+              >
+                <q-icon name="warning_amber" size="13px" class="q-mr-xs" />
+                {{ draft.flaggedCount }}
+                {{ draft.flaggedCount === 1 ? 'employee' : 'employees' }} 65+
+                <q-tooltip>
+                  This draft includes {{ draft.flaggedCount }} employee{{
+                    draft.flaggedCount === 1 ? '' : 's'
+                  }}
+                  aged 65 or older.
+                </q-tooltip>
+              </q-badge>
+            </div>
             <div class="draft-item-meta">
               {{ draft.employeeCount }} employee{{ draft.employeeCount === 1 ? '' : 's' }} ·
               {{ draft.officeLabel }}
@@ -993,14 +1049,22 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import AppointmentEditorDialog from '@/components/appointments/AppointmentEditorDialog.vue'
 import AppointmentExportPreview from '@/components/appointments/AppointmentExportPreview.vue'
 import EmployeeAgeFlag from '@/components/appointments/EmployeeAgeFlag.vue'
-import { getEmployeeAgeData } from '@/utils/employeeAge'
+import { countFlaggedEmployees, getEmployeeAgeData } from '@/utils/employeeAge'
 import draftService from '@/services/draftService'
 import appointmentService from '@/services/appointmentService'
 import libraryService from '@/services/libraryService'
 import lookupService from '@/services/lookupService'
 import { getAppointmentEndDate } from '@/utils/appointmentDates'
+import {
+  flattenSalarySchedules,
+  getAppointmentSalaryBreakdown,
+  getAppointmentSalaryGradeOptions,
+  getAppointmentStepOptions,
+} from '@/utils/appointmentSalaries'
+import { fetchAllPages } from '@/utils/fetchAllPages'
 
 const props = defineProps({
   mode: { type: String, default: 'appointment' },
@@ -1012,6 +1076,10 @@ const exportStatus = ref(null)
 const exportInitialDocument = ref('')
 const exportAppointmentDetails = ref(null)
 const loading = ref(false),
+  loadingPlantCodes = ref(false),
+  loadingEmployees = ref(false),
+  loadingCharges = ref(false),
+  loadingNewCharges = ref(false),
   loadingSections = ref(false),
   loadingAddSections = ref(false),
   loadingAvailableEmployees = ref(false),
@@ -1023,10 +1091,14 @@ const filters = ref({ charges: null, office: null, division: null, section: null
 const pagination = ref({
   page: 1,
   rowsPerPage: 10,
-  rowsNumber: 0,
   sortBy: 'name',
   descending: false,
 })
+let plantCodesRequestId = 0
+let appointmentsRequestId = 0
+let openDraftRequest = 0
+let chargesRequest = 0
+let newChargesRequest = 0
 const offices = ref([]),
   filteredOffices = ref([]),
   sections = ref([]),
@@ -1037,8 +1109,15 @@ const offices = ref([]),
   employmentStatuses = ref([]),
   chargeValues = ref([]),
   filteredCharges = ref([]),
+  newChargeValues = ref([]),
+  filteredNewCharges = ref([]),
   plantRows = ref([]),
   editDialog = ref(false),
+  reloadingEditor = ref(false),
+  savingEditor = ref(false),
+  currentPlantData = ref(null),
+  defaultHrm = ref(''),
+  defaultMayor = ref(''),
   addDialog = ref(false),
   employeePickerDialog = ref(false),
   employeeDetailsDialog = ref(false),
@@ -1049,19 +1128,6 @@ const offices = ref([]),
   currentDraftId = ref(null),
   restoringDraft = ref(false)
 const today = new Date().toISOString().slice(0, 10)
-const form = ref({
-  type: 'original',
-  fund: 'none',
-  charge: null,
-  head: '',
-  hrm: '',
-  mayor: '',
-  datePrepared: today,
-  dateIssued: today,
-  office: null,
-  division: null,
-  section: null,
-})
 const newAppointment = ref({
   type: 'original',
   officeAssignment: '',
@@ -1074,9 +1140,88 @@ const newAppointment = ref({
   datePrepared: today,
   dateIssued: today,
 })
+const showOfficeAssignment = computed(
+  () => !['CASUAL', 'HONORARIUM'].includes(newAppointment.value.status),
+)
+const officeAssignmentValues = ref([])
+const filteredOfficeAssignments = ref([])
+const officeAssignmentInput = ref('')
+let officeAssignmentsRequest = 0
+async function loadOfficeAssignments(status = newAppointment.value.status) {
+  if (['CASUAL', 'HONORARIUM'].includes(status)) {
+    officeAssignmentValues.value = []
+    filteredOfficeAssignments.value = []
+    officeAssignmentInput.value = ''
+    if (!restoringDraft.value) newAppointment.value.officeAssignment = ''
+    return
+  }
+  const requestId = ++officeAssignmentsRequest
+  try {
+    const response = await lookupService.getOfficeAssignments(status ? { status } : {})
+    if (requestId !== officeAssignmentsRequest) return
+    const items = Array.isArray(response.data) ? response.data : response.data?.data || []
+    officeAssignmentValues.value = [
+      ...new Set(items.map((item) => String(item || '').trim()).filter(Boolean)),
+    ]
+    filteredOfficeAssignments.value = [...officeAssignmentValues.value]
+  } catch {
+    if (requestId === officeAssignmentsRequest) {
+      officeAssignmentValues.value = []
+      filteredOfficeAssignments.value = []
+    }
+  }
+}
+function filterOfficeAssignments(value, update) {
+  const needle = String(value || '')
+    .trim()
+    .toLowerCase()
+  update(() => {
+    filteredOfficeAssignments.value = !needle
+      ? [...officeAssignmentValues.value]
+      : officeAssignmentValues.value.filter((item) => item.toLowerCase().includes(needle))
+  })
+}
+function registerOfficeAssignment(value) {
+  const normalized = String(value || '').trim()
+  if (!normalized) return ''
+  const existing = officeAssignmentValues.value.find(
+    (item) => item.toLowerCase() === normalized.toLowerCase(),
+  )
+  if (existing) return existing
+  officeAssignmentValues.value = [...officeAssignmentValues.value, normalized].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  )
+  filteredOfficeAssignments.value = [...officeAssignmentValues.value]
+  return normalized
+}
+function addCustomOfficeAssignment(value, done) {
+  const entry = registerOfficeAssignment(value)
+  officeAssignmentInput.value = ''
+  done(entry || undefined, 'add-unique')
+}
+function commitCustomOfficeAssignment() {
+  if (!showOfficeAssignment.value) {
+    officeAssignmentInput.value = ''
+    return
+  }
+  const entry = registerOfficeAssignment(officeAssignmentInput.value)
+  if (entry) newAppointment.value.officeAssignment = entry
+  officeAssignmentInput.value = ''
+}
+function updateOfficeAssignment(value) {
+  newAppointment.value.officeAssignment = value ? registerOfficeAssignment(value) : ''
+  officeAssignmentInput.value = ''
+}
+watch(
+  () => newAppointment.value.status,
+  (status) => {
+    loadOfficeAssignments(status)
+  },
+)
 const newEmployees = ref([])
 const employeeSearch = ref('')
 const pendingEmployeeIds = ref([])
+const checkedNewEmployeeIds = ref([])
 const selectedNewEmployee = ref(null)
 const availableEmployees = ref([])
 const employeeDetails = ref({
@@ -1101,16 +1246,6 @@ const employeeColumns = [
   { name: 'name', label: 'Name', field: 'surname', align: 'left' },
   { name: 'designation', label: 'Designation', field: 'designation', align: 'left' },
 ]
-const editorColumns = [
-  { name: 'plant_code', label: 'Plant Code', field: 'plant_code', align: 'left' },
-  { name: 'name', label: 'Name', field: (row) => employeeName(row), align: 'left' },
-  { name: 'designation', label: 'Designation', field: 'designation', align: 'left' },
-]
-const fundOptions = [
-  { label: 'None', value: 'none' },
-  { label: 'General Fund', value: 'general' },
-  { label: 'Special Fund', value: 'special' },
-]
 const appointmentTypeOptions = ref([
   { label: 'Original', value: 'original' },
   { label: 'Promotion', value: 'promotion' },
@@ -1121,40 +1256,19 @@ const appointmentTypeOptions = ref([
 const newFundOptions = ref([])
 const newAppointmentTypeInput = ref('')
 const newChargeInput = ref('')
+const salaries = ref([])
 const salarySchedules = ref([])
-
-function flattenSalarySchedules(responseData) {
-  const paginated = responseData?.data ?? responseData
-  const rows = Array.isArray(paginated) ? paginated : (paginated?.data ?? [])
-
-  return rows.flatMap((row) =>
-    Array.from({ length: 8 }, (_, index) => {
-      const step = index + 1
-      const rate = row[`step${step}`]
-      return rate === null || rate === undefined
-        ? []
-        : {
-            // The salary-schedule API returns SQL Server column names.
-            status: row.status ?? row.Status,
-            grade: row.salary_grade ?? row.Grade,
-            steps: step,
-            rate,
-          }
-    }).flat(),
-  )
-}
 const statusOptions = [
   { label: 'Casual', value: 'CASUAL' },
-  { label: 'Contractual', value: 'CONTRACTUAL' },
+  { label: 'Job Order', value: 'CONTRACTUAL' },
   { label: 'Honorarium', value: 'HONORARIUM' },
 ]
 const pageLabel = computed(() => (props.mode === 'renewal' ? 'Renewal' : 'Appointment'))
 const pageTitle = computed(() => (props.mode === 'renewal' ? 'Renewals' : 'Appointments'))
-const groupLabel = computed(
-  () =>
-    [filters.value.office, filters.value.division, filters.value.section]
-      .filter(Boolean)
-      .join(' / ') || 'All offices',
+const editorChargeOptions = computed(() =>
+  [...new Set([...chargeValues.value, ...newChargeValues.value])].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  ),
 )
 const activeFilters = computed(() =>
   [
@@ -1229,7 +1343,7 @@ const filteredAddSectionOptions = computed(() => filteredAddSections.value)
 const chargeOptions = computed(() =>
   filteredCharges.value.map((item) => ({ label: item, value: item })),
 )
-const newChargeOptions = computed(() => chargeValues.value)
+const newChargeOptions = computed(() => filteredNewCharges.value)
 const employeeRows = computed(() => records.value.data)
 const designationOptions = computed(() => {
   const status = employmentStatuses.value.find(
@@ -1242,67 +1356,48 @@ const designationOptions = computed(() => {
   const fallback = availableEmployees.value.map((employee) => employee.designation)
   return [...new Set([...fromStatus, ...fallback])].sort()
 })
-function salaryScheduleMatchesStatus(scheduleStatus, selectedStatus) {
-  const selected = String(selectedStatus || '')
-    .trim()
-    .toUpperCase()
-  if (!selected) return true
-
-  return String(scheduleStatus || '')
-    .split(':')
-    .some((status) => status.trim().toUpperCase() === selected)
-}
-const employeeSalaryGradeOptions = computed(() => {
-  const status = String(newAppointment.value.status || '')
-    .trim()
-    .toUpperCase()
-  const grades = salarySchedules.value
-    .filter((schedule) => salaryScheduleMatchesStatus(schedule.status, status))
-    .map((schedule) => String(schedule.grade || '').trim())
-    .filter(Boolean)
-
-  return grades.length ? [...new Set(grades)].sort((a, b) => Number(a) - Number(b)) : []
-})
-const employeeStepOptions = computed(() => {
-  const status = String(newAppointment.value.status || '')
-    .trim()
-    .toUpperCase()
-  const selectedGrade = String(employeeDetails.value.salaryGrade || '').replace(/\D/g, '')
-
-  if (!status || !selectedGrade) return []
-
-  return [
-    ...new Set(
-      salarySchedules.value
-        .filter(
-          (schedule) =>
-            salaryScheduleMatchesStatus(schedule.status, status) &&
-            String(schedule.grade || '').replace(/\D/g, '') === selectedGrade,
-        )
-        .map((schedule) => String(schedule.steps || '').replace(/\D/g, ''))
-        .filter(Boolean),
-    ),
-  ]
-    .sort((a, b) => Number(a) - Number(b))
-    .map((step) => `Step ${step}`)
-})
-const selectedSalaryRate = computed(() => {
-  const grade = String(employeeDetails.value.salaryGrade || '').replace(/\D/g, '')
-  const step = String(employeeDetails.value.step || '').replace(/\D/g, '')
-  const status = String(newAppointment.value.status || '')
-    .trim()
-    .toUpperCase()
-  const schedule = salarySchedules.value.find(
-    (item) =>
-      String(item.grade || '').replace(/\D/g, '') === grade &&
-      String(item.steps || '').replace(/\D/g, '') === step &&
-      salaryScheduleMatchesStatus(item.status, status),
-  )
-  return Number(schedule?.rate || 0)
-})
-const calculatedDailySalary = computed(() => selectedSalaryRate.value / 22)
-const calculatedMonthlySalary = computed(() => selectedSalaryRate.value)
-const calculatedAnnualSalary = computed(() => selectedSalaryRate.value * 12)
+const employeeSalaryGradeOptions = computed(() =>
+  getAppointmentSalaryGradeOptions({
+    status: newAppointment.value.status,
+    salaries: salaries.value,
+    salarySchedules: salarySchedules.value,
+  }),
+)
+const employeeStepOptions = computed(() =>
+  getAppointmentStepOptions({
+    status: newAppointment.value.status,
+    salaryGrade: employeeDetails.value.salaryGrade,
+    salaries: salaries.value,
+    salarySchedules: salarySchedules.value,
+  }),
+)
+const calculatedSalaryBreakdown = computed(() =>
+  getAppointmentSalaryBreakdown({
+    status: newAppointment.value.status,
+    salaryGrade: employeeDetails.value.salaryGrade,
+    step: employeeDetails.value.step,
+    salaries: salaries.value,
+    salarySchedules: salarySchedules.value,
+  }),
+)
+const calculatedDailySalary = computed(() => calculatedSalaryBreakdown.value.daily)
+const calculatedMonthlySalary = computed(() => calculatedSalaryBreakdown.value.monthly)
+const calculatedAnnualSalary = computed(() => calculatedSalaryBreakdown.value.annual)
+const checkedNewEmployeesCount = computed(
+  () =>
+    newEmployees.value.filter((employee) => checkedNewEmployeeIds.value.includes(employee.id))
+      .length,
+)
+const allNewEmployeesChecked = computed(
+  () =>
+    newEmployees.value.length > 0 &&
+    newEmployees.value.every((employee) => checkedNewEmployeeIds.value.includes(employee.id)),
+)
+const someNewEmployeesChecked = computed(
+  () =>
+    newEmployees.value.some((employee) => checkedNewEmployeeIds.value.includes(employee.id)) &&
+    !allNewEmployeesChecked.value,
+)
 const filteredAvailableEmployees = computed(() => {
   const search = employeeSearch.value.trim().toLowerCase()
   const addedIds = new Set(newEmployees.value.map((employee) => employee.id))
@@ -1314,18 +1409,18 @@ const filteredAvailableEmployees = computed(() => {
     )
   })
 })
-const hasPlantFilters = computed(() => Boolean(filters.value.status))
+const hasPlantFilters = computed(() => Boolean(filters.value.status && filters.value.office))
 const plantMessage = computed(() =>
   hasPlantFilters.value
     ? 'No plant codes match the selected filters'
-    : 'Choose an office or employee status to load plant codes',
+    : 'Select an employee status and office to load plant codes',
 )
 const employeeMessage = computed(() =>
   selectedPlants.value.length
     ? 'No employees found for this plant code'
     : hasPlantFilters.value
       ? 'No employee list is available for the selected filters'
-      : 'Choose an office, charge, or employee status to load appointments',
+      : 'Select an employee status and office to load appointments',
 )
 function employeeName(row) {
   if (row.displayName) return row.displayName
@@ -1342,11 +1437,111 @@ function filterOffices(value, update) {
     )
   })
 }
+function extractChargeNames(responseData) {
+  const items = Array.isArray(responseData) ? responseData : responseData?.data || []
+  return items
+    .map((item) =>
+      typeof item === 'string' ? item : (item?.charge ?? item?.description ?? item?.name ?? ''),
+    )
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+}
+async function fetchChargeListByStatus(status) {
+  const normalizedStatus = String(status || '').toUpperCase()
+  if (normalizedStatus === 'CASUAL') return []
+
+  const statuses =
+    normalizedStatus === 'CONTRACTUAL' || normalizedStatus === 'HONORARIUM'
+      ? [normalizedStatus]
+      : ['CONTRACTUAL', 'HONORARIUM']
+
+  const results = await Promise.allSettled(
+    statuses.map((item) => lookupService.getRenewalCharges(item)),
+  )
+  const fulfilled = results.filter((result) => result.status === 'fulfilled')
+  if (!fulfilled.length) throw results[0]?.reason || new Error('Unable to load charges.')
+
+  return [...new Set(fulfilled.flatMap((result) => extractChargeNames(result.value?.data)))].sort(
+    (a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  )
+}
+async function loadCharges(status = filters.value.status) {
+  const requestId = ++chargesRequest
+  if (status === 'CASUAL') {
+    chargeValues.value = []
+    filteredCharges.value = []
+    loadingCharges.value = false
+    return
+  }
+  loadingCharges.value = true
+  try {
+    const items = await fetchChargeListByStatus(status)
+    if (requestId !== chargesRequest || filters.value.status !== status) return
+    chargeValues.value = items
+    filteredCharges.value = items
+    if (filters.value.charges && !items.includes(filters.value.charges)) {
+      filters.value.charges = null
+    }
+  } catch {
+    if (requestId === chargesRequest && filters.value.status === status) {
+      chargeValues.value = []
+      filteredCharges.value = []
+      $q.notify({ type: 'negative', message: 'Unable to load charges.' })
+    }
+  } finally {
+    if (requestId === chargesRequest) loadingCharges.value = false
+  }
+}
+async function loadNewCharges(
+  status = newAppointment.value.status,
+  { clearInvalid = !restoringDraft.value } = {},
+) {
+  const requestId = ++newChargesRequest
+  if (status === 'CASUAL') {
+    newChargeValues.value = []
+    filteredNewCharges.value = []
+    loadingNewCharges.value = false
+    return
+  }
+  loadingNewCharges.value = true
+  try {
+    const items = await fetchChargeListByStatus(status)
+    if (requestId !== newChargesRequest || newAppointment.value.status !== status) return
+    const currentCharge = String(newAppointment.value.charge || '').trim()
+    if (clearInvalid && currentCharge && !items.includes(currentCharge)) {
+      newAppointment.value.charge = null
+    }
+    const merged =
+      !clearInvalid && currentCharge && !items.includes(currentCharge)
+        ? [...items, currentCharge].sort((a, b) =>
+            a.localeCompare(b, undefined, { sensitivity: 'base' }),
+          )
+        : items
+    newChargeValues.value = merged
+    filteredNewCharges.value = merged
+  } catch {
+    if (requestId === newChargesRequest && newAppointment.value.status === status) {
+      newChargeValues.value = []
+      filteredNewCharges.value = []
+    }
+  } finally {
+    if (requestId === newChargesRequest) loadingNewCharges.value = false
+  }
+}
+function filterChargeList(source, value) {
+  const needle = String(value || '')
+    .trim()
+    .toLowerCase()
+  return !needle ? [...source] : source.filter((item) => item.toLowerCase().includes(needle))
+}
 function filterCharges(value, update) {
   update(() => {
-    filteredCharges.value = chargeValues.value.filter((item) =>
-      item.toLowerCase().includes(value.toLowerCase()),
-    )
+    filteredCharges.value = filterChargeList(chargeValues.value, value)
+  })
+}
+function filterNewCharges(value, update) {
+  update(() => {
+    filteredNewCharges.value = filterChargeList(newChargeValues.value, value)
   })
 }
 function registerCustomAppointmentType(value) {
@@ -1373,10 +1568,11 @@ function registerCustomCharge(value) {
   const charge = String(value || '').trim()
   if (!charge) return ''
 
-  if (!chargeValues.value.some((item) => item.toLowerCase() === charge.toLowerCase())) {
-    chargeValues.value.push(charge)
-    chargeValues.value.sort()
-    filteredCharges.value = [...chargeValues.value]
+  if (!newChargeValues.value.some((item) => item.toLowerCase() === charge.toLowerCase())) {
+    newChargeValues.value = [...newChargeValues.value, charge].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' }),
+    )
+    filteredNewCharges.value = [...newChargeValues.value]
   }
   return charge
 }
@@ -1457,27 +1653,36 @@ async function loadAppointmentSignatories() {
     const hrmIndex = [1, 2, 3, 4].find((index) =>
       /human resource/i.test(signatories[`position${index}`] || ''),
     )
-    newAppointment.value.hrm = signatories[`signatory${hrmIndex || 2}`] || ''
+    const hrmName = signatories[`signatory${hrmIndex || 2}`] || ''
+    defaultHrm.value = hrmName
+    newAppointment.value.hrm = hrmName
   }
   if (mayor.status === 'fulfilled') {
-    newAppointment.value.mayor = mayor.value.data?.fullname || ''
+    const mayorName = mayor.value.data?.fullname || ''
+    defaultMayor.value = mayorName
+    newAppointment.value.mayor = mayorName
   }
 }
 async function fetchAppointments() {
   const plant = selectedPlants.value[0]
-  if (!plant?.id || !filters.value.status) {
+  const requestId = ++appointmentsRequestId
+  if (!plant?.id || !hasPlantFilters.value) {
+    currentPlantData.value = null
     records.value = { data: [], total: 0 }
-    pagination.value.rowsNumber = 0
+    loadingEmployees.value = false
     return
   }
-  loading.value = true
+  loadingEmployees.value = true
   try {
     const response = await appointmentService.show(plant.id, appointmentQuery())
+    if (requestId !== appointmentsRequestId) return
     const data = response.data?.data || response.data || {}
-    const namedServices = await resolveServiceNames(data.services || [])
+    currentPlantData.value = data
+    const services = Array.isArray(data.services) ? data.services : data.services?.data || []
+    const namedServices = await resolveServiceNames(services)
+    if (requestId !== appointmentsRequestId) return
     const employees = namedServices.map((service) => normalizeAppointmentService(service, data))
     records.value = { data: employees, total: employees.length }
-    pagination.value.rowsNumber = employees.length
     chargeValues.value = [
       ...new Set([
         ...chargeValues.value,
@@ -1489,34 +1694,43 @@ async function fetchAppointments() {
       records.value.data.some((item) => item.id === row.id),
     )
   } catch {
+    if (requestId !== appointmentsRequestId) return
     records.value = { data: [], total: 0 }
     $q.notify({ type: 'negative', message: 'Unable to load appointments.' })
   } finally {
-    loading.value = false
+    if (requestId === appointmentsRequestId) loadingEmployees.value = false
   }
 }
 async function fetchPlantCodes() {
+  const requestId = ++plantCodesRequestId
+  appointmentsRequestId++
   selectedPlants.value = []
   selected.value = []
+  currentPlantData.value = null
   records.value = { data: [], total: 0 }
-  pagination.value.rowsNumber = 0
   if (!hasPlantFilters.value) {
     plantRows.value = []
+    loadingPlantCodes.value = false
+    loadingEmployees.value = false
     return
   }
-  loading.value = true
+  loadingPlantCodes.value = true
+  loadingEmployees.value = false
   try {
     const response = await appointmentService.list(appointmentQuery())
+    if (requestId !== plantCodesRequestId) return
     plantRows.value = Array.isArray(response.data) ? response.data : response.data?.data || []
+    loadingPlantCodes.value = false
     if (plantRows.value.length) {
       selectedPlants.value = [plantRows.value[0]]
       await fetchAppointments()
     }
   } catch {
+    if (requestId !== plantCodesRequestId) return
     plantRows.value = []
     $q.notify({ type: 'negative', message: 'Unable to load plant codes.' })
   } finally {
-    loading.value = false
+    if (requestId === plantCodesRequestId) loadingPlantCodes.value = false
   }
 }
 function appointmentQuery() {
@@ -1632,10 +1846,6 @@ async function resolveServiceNames(services) {
     }
   })
 }
-function onRequest(props) {
-  pagination.value = { ...pagination.value, ...props.pagination }
-  fetchAppointments()
-}
 function resetFilters() {
   filters.value = { charges: null, office: null, division: null, section: null, status: null }
 }
@@ -1652,10 +1862,10 @@ function selectEmployee(_event, row) {
   selected.value = [row]
 }
 async function openExportPreview() {
-  if (!filters.value.status) {
+  if (!hasPlantFilters.value) {
     $q.notify({
       type: 'warning',
-      message: 'Select an employee status before opening an export preview.',
+      message: 'Select an employee status and office before opening an export preview.',
     })
     return
   }
@@ -1722,7 +1932,16 @@ async function openEditor() {
     $q.notify({ type: 'warning', message: 'Choose filters that return employees first.' })
     return
   }
+  await Promise.all([loadAppointmentSignatories(), loadOfficeAssignments(filters.value.status)])
   editDialog.value = true
+}
+async function reloadEditor() {
+  reloadingEditor.value = true
+  try {
+    await fetchAppointments()
+  } finally {
+    reloadingEditor.value = false
+  }
 }
 async function openAddDialog() {
   currentDraftId.value = null
@@ -1739,7 +1958,11 @@ async function openAddDialog() {
   filteredAddOffices.value = allAddOfficeOptions.value
   filteredAddDivisions.value = addDivisionOptions.value
   addDialog.value = true
-  await Promise.all([fetchAddSections(), loadAppointmentSignatories()])
+  await Promise.all([
+    fetchAddSections(),
+    loadAppointmentSignatories(),
+    loadNewCharges(newAppointment.value.status, { clearInvalid: false }),
+  ])
 }
 let employeeLookupRequest = 0
 function employeeLookupName(employee) {
@@ -1790,7 +2013,9 @@ function makeAppointmentDraftPayload() {
     office_code: newAppointment.value.office,
     division_code: newAppointment.value.division,
     section_code: newAppointment.value.section,
-    office_assignment: newAppointment.value.officeAssignment.trim(),
+    office_assignment: showOfficeAssignment.value
+      ? newAppointment.value.officeAssignment.trim()
+      : '',
     nature_of_appointment: newAppointment.value.type,
     charge: newAppointment.value.charge,
     fund_code: newAppointment.value.fund,
@@ -1866,6 +2091,7 @@ function normaliseAppointmentDraft(draft) {
     employees,
     selectedEmployeeId: payload.selected_employee_id || null,
     employeeCount: employees.length,
+    flaggedCount: countFlaggedEmployees(employees),
     officeLabel: appointment.office || 'Office assignment pending',
     updatedAt: formatDraftUpdatedAt(draft.updated_at),
   }
@@ -1881,6 +2107,7 @@ async function loadDrafts() {
   }
 }
 async function saveDraft() {
+  commitCustomOfficeAssignment()
   syncSelectedEmployeeDetails()
   try {
     const payload = {
@@ -1907,26 +2134,90 @@ async function saveDraft() {
     })
   }
 }
-async function openDraft(draft) {
-  restoringDraft.value = true
-  newAppointment.value = { ...draft.appointment }
-  newEmployees.value = (draft.employees || []).map((employee) => ({ ...employee }))
-  selectedNewEmployee.value = null
-  currentDraftId.value = draft.id
-  draftsDialogOpen.value = false
-  addDialog.value = true
-  await nextTick()
-  await fetchAddSections()
-  const selectedEmployee = newEmployees.value.find(
-    (employee) => String(employee.id) === String(draft.selectedEmployeeId),
-  )
-  if (selectedEmployee || newEmployees.value.length) {
-    selectNewEmployee(selectedEmployee || newEmployees.value[0])
-    await nextTick()
-    syncSelectedEmployeeDetails()
+async function hydrateDraftEmployeeAges(requestId, draftId) {
+  if (typeof lookupService.getEmployees !== 'function') return
+  const missingControlNos = [
+    ...new Set(
+      newEmployees.value
+        .filter((employee) => {
+          const { birthdate, age } = getEmployeeAgeData(employee)
+          return !birthdate && age === null
+        })
+        .map((employee) => String(employee.pmis || employee.id || '').trim())
+        .filter((controlNo) => controlNo && controlNo !== '—'),
+    ),
+  ]
+  if (!missingControlNos.length) return
+
+  const ageByControlNo = new Map()
+  for (let index = 0; index < missingControlNos.length; index += 5) {
+    if (requestId !== openDraftRequest) return
+    const batch = missingControlNos.slice(index, index + 5)
+    const results = await Promise.all(
+      batch.map(async (controlNo) => {
+        try {
+          const response = await lookupService.getEmployees({ search: controlNo, per_page: 5 })
+          const rows = Array.isArray(response.data) ? response.data : response.data?.data || []
+          const match = rows.find((item) => String(item.control_no) === controlNo)
+          return match ? [controlNo, getEmployeeAgeData(match)] : null
+        } catch {
+          return null
+        }
+      }),
+    )
+    results
+      .filter(Boolean)
+      .forEach(([controlNo, ageData]) => ageByControlNo.set(controlNo, ageData))
   }
-  restoringDraft.value = false
-  $q.notify({ type: 'info', message: 'Draft loaded. Continue editing, then save the appointment.' })
+  if (requestId !== openDraftRequest || !ageByControlNo.size) return
+  newEmployees.value.forEach((employee) => {
+    const controlNo = String(employee.pmis || employee.id || '').trim()
+    const ageData = ageByControlNo.get(controlNo)
+    if (!ageData) return
+    Object.assign(employee, ageData)
+  })
+  const activeDraft = drafts.value.find((item) => item.id === draftId)
+  if (activeDraft) activeDraft.flaggedCount = countFlaggedEmployees(newEmployees.value)
+}
+async function openDraft(draft) {
+  const requestId = ++openDraftRequest
+  restoringDraft.value = true
+  try {
+    newAppointment.value = { ...draft.appointment }
+    if (showOfficeAssignment.value && newAppointment.value.officeAssignment) {
+      registerOfficeAssignment(newAppointment.value.officeAssignment)
+    }
+    if (newAppointment.value.status !== 'CASUAL' && newAppointment.value.charge) {
+      registerCustomCharge(newAppointment.value.charge)
+    }
+    loadNewCharges(newAppointment.value.status, { clearInvalid: false })
+    newEmployees.value = (draft.employees || []).map((employee) => ({ ...employee }))
+    checkedNewEmployeeIds.value = []
+    selectedNewEmployee.value = null
+    currentDraftId.value = draft.id
+    draftsDialogOpen.value = false
+    addDialog.value = true
+    await nextTick()
+    if (requestId !== openDraftRequest) return
+    await fetchAddSections()
+    if (requestId !== openDraftRequest) return
+    const selectedEmployee = newEmployees.value.find(
+      (employee) => String(employee.id) === String(draft.selectedEmployeeId),
+    )
+    if (selectedEmployee || newEmployees.value.length) {
+      selectNewEmployee(selectedEmployee || newEmployees.value[0])
+      await nextTick()
+      if (requestId !== openDraftRequest) return
+      syncSelectedEmployeeDetails()
+    }
+    void hydrateDraftEmployeeAges(requestId, draft.id)
+    $q.notify({
+      type: 'info',
+      message: 'Draft loaded. Continue editing, then save the appointment.',
+    })
+  } finally {
+    if (requestId === openDraftRequest) restoringDraft.value = false
+  }
 }
 async function deleteDraft(id) {
   try {
@@ -1942,6 +2233,8 @@ async function deleteDraft(id) {
   }
 }
 function handleAddDialogHidden() {
+  openDraftRequest++
+  restoringDraft.value = false
   newAppointment.value = {
     type: props.mode === 'renewal' ? 'renewal' : 'original',
     officeAssignment: '',
@@ -1960,6 +2253,7 @@ function handleAddDialogHidden() {
   newEmployees.value = []
   selectedNewEmployee.value = null
   pendingEmployeeIds.value = []
+  checkedNewEmployeeIds.value = []
   employeeSearch.value = ''
   employeeDetails.value = {
     designation: '',
@@ -2004,6 +2298,7 @@ function removeEmployee(employee) {
   const wasSelected = selectedNewEmployee.value?.id === employee.id
   newEmployees.value = newEmployees.value.filter((item) => item.id !== employee.id)
   pendingEmployeeIds.value = pendingEmployeeIds.value.filter((id) => id !== employee.id)
+  checkedNewEmployeeIds.value = checkedNewEmployeeIds.value.filter((id) => id !== employee.id)
 
   if (!wasSelected) return
 
@@ -2072,6 +2367,39 @@ function syncSelectedEmployeeDetails() {
     ),
   })
 }
+function toggleCheckedNewEmployee(id) {
+  checkedNewEmployeeIds.value = checkedNewEmployeeIds.value.includes(id)
+    ? checkedNewEmployeeIds.value.filter((employeeId) => employeeId !== id)
+    : [...checkedNewEmployeeIds.value, id]
+}
+function setAllNewEmployeesChecked(checked) {
+  checkedNewEmployeeIds.value = checked
+    ? newEmployees.value.map((employee) => employee.id)
+    : []
+}
+function applyDetailsToCheckedEmployees() {
+  if (!selectedNewEmployee.value) return
+  syncSelectedEmployeeDetails()
+
+  const checkedIds = new Set(checkedNewEmployeeIds.value)
+  const targets = newEmployees.value.filter((employee) => checkedIds.has(employee.id))
+  if (!targets.length) {
+    $q.notify({ type: 'warning', message: 'Check at least one employee in the list first.' })
+    return
+  }
+
+  const sharedDetails = { ...employeeDetails.value }
+  const detailsComplete = Boolean(sharedDetails.designation && sharedDetails.salaryGrade)
+
+  targets.forEach((employee) => {
+    Object.assign(employee, sharedDetails, { detailsComplete })
+  })
+
+  $q.notify({
+    type: 'positive',
+    message: `Applied appointment details to ${targets.length} checked employee${targets.length === 1 ? '' : 's'}.`,
+  })
+}
 function updateAppointmentEndDate(from) {
   employeeDetails.value.appointmentTo = getAppointmentEndDate(from)
   syncSelectedEmployeeDetails()
@@ -2089,6 +2417,7 @@ function saveEmployeeDetails() {
 }
 
 async function addAppointment() {
+  commitCustomOfficeAssignment()
   if (!newAppointment.value.status) {
     $q.notify({ type: 'warning', message: 'Choose an employee status first.' })
     return
@@ -2148,7 +2477,9 @@ async function addAppointment() {
       office_code: officeCode(selectedOffice) || newAppointment.value.office,
       division_code: divisionCode(selectedDivision) || newAppointment.value.division,
       section_code: sectionCode(selectedSection) || newAppointment.value.section,
-      office_assignment: newAppointment.value.officeAssignment.trim(),
+      office_assignment: showOfficeAssignment.value
+        ? newAppointment.value.officeAssignment.trim()
+        : '',
       nature_of_appointment: newAppointment.value.type,
       charge:
         newAppointment.value.status === 'CASUAL'
@@ -2174,8 +2505,14 @@ async function addAppointment() {
         separation_cause: employee.separationCause || 'N/A',
       })),
     })
+    await Promise.all([
+      loadOfficeAssignments(),
+      loadCharges(filters.value.status),
+      loadNewCharges(newAppointment.value.status, { clearInvalid: false }),
+    ])
     addDialog.value = false
     newEmployees.value = []
+    checkedNewEmployeeIds.value = []
     selectedNewEmployee.value = null
     if (finalizedDraftId) {
       try {
@@ -2236,14 +2573,35 @@ function confirmDelete() {
       })
   })
 }
-function saveEditor() {
-  editDialog.value = false
-  $q.notify({ type: 'positive', message: 'Appointment details are ready for export.' })
+async function saveEditor({ plantId, payload }) {
+  if (!plantId) {
+    $q.notify({ type: 'warning', message: 'Choose a plant code before saving changes.' })
+    return
+  }
+  savingEditor.value = true
+  try {
+    await appointmentService.update(plantId, payload)
+    await Promise.all([
+      loadOfficeAssignments(filters.value.status),
+      loadCharges(filters.value.status),
+      fetchAppointments(),
+    ])
+    editDialog.value = false
+    $q.notify({ type: 'positive', message: 'Appointment updated successfully.' })
+  } catch (err) {
+    $q.notify({
+      type: 'negative',
+      message: err.response?.data?.message || 'Unable to update appointment.',
+    })
+  } finally {
+    savingEditor.value = false
+  }
 }
 async function fetchPlantCodeEmployees(plant) {
   const response = await appointmentService.show(plant.id, appointmentQuery())
   const data = response.data?.data || response.data || {}
-  const namedServices = await resolveServiceNames(data.services || [])
+  const services = Array.isArray(data.services) ? data.services : data.services?.data || []
+  const namedServices = await resolveServiceNames(services)
   return namedServices.map((service) => normalizeAppointmentService(service, data))
 }
 async function exportPlantCode(_event, row) {
@@ -2254,44 +2612,40 @@ async function exportPlantCode(_event, row) {
   }
 }
 watch(
-  () => filters.value.charges,
-  () => {
-    pagination.value.page = 1
-    fetchPlantCodes()
-  },
-)
-watch(
   () => filters.value.office,
   () => {
     filters.value.division = null
     filters.value.section = null
-    pagination.value.page = 1
-    fetchPlantCodes()
   },
 )
 watch(
   () => filters.value.division,
-  async () => {
+  async (division) => {
     filters.value.section = null
-    await fetchSections()
-    pagination.value.page = 1
-    fetchPlantCodes()
-  },
-)
-watch(
-  () => filters.value.section,
-  () => {
-    pagination.value.page = 1
-    fetchPlantCodes()
+    if (division) await fetchSections()
+    else sections.value = []
   },
 )
 watch(
   () => filters.value.status,
   (status) => {
     if (status === 'CASUAL') filters.value.charges = null
+    loadCharges(status)
+  },
+)
+watch(
+  [
+    () => filters.value.status,
+    () => filters.value.office,
+    () => filters.value.division,
+    () => filters.value.section,
+    () => filters.value.charges,
+  ],
+  () => {
     pagination.value.page = 1
     fetchPlantCodes()
   },
+  { flush: 'post' },
 )
 watch(
   () => newAppointment.value.office,
@@ -2315,6 +2669,7 @@ watch(
 watch(
   () => newAppointment.value.status,
   (status) => {
+    loadNewCharges(status, { clearInvalid: !restoringDraft.value })
     if (restoringDraft.value) return
     if (status === 'CASUAL') {
       newAppointment.value.charge = null
@@ -2338,6 +2693,9 @@ watch(
 )
 onMounted(async () => {
   loadDrafts()
+  loadOfficeAssignments()
+  loadCharges(filters.value.status)
+  loadNewCharges(newAppointment.value.status)
   try {
     const response = await lookupService.getOffices()
     offices.value = Array.isArray(response.data) ? response.data : response.data?.data || []
@@ -2364,6 +2722,16 @@ onMounted(async () => {
     salarySchedules.value = flattenSalarySchedules(response.data)
   } catch {
     // Salary fields remain at zero until the salary schedule is available.
+  }
+  try {
+    const rows = await fetchAllPages(
+      (params) => libraryService.getSalaries(params),
+      'salaries-cache',
+      { force: true },
+    )
+    salaries.value = Array.isArray(rows) ? rows : []
+  } catch {
+    // Salary fields remain at zero until the salaries table is available.
   }
   try {
     const response = await lookupService.getEmploymentStatus()
@@ -2429,6 +2797,12 @@ onMounted(async () => {
   min-width: 0;
   flex: 1;
 }
+.draft-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .draft-item-title {
   overflow: hidden;
   color: #234332;
@@ -2436,6 +2810,13 @@ onMounted(async () => {
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.draft-age-flag {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
 }
 .draft-item-meta,
 .draft-item-updated {
@@ -2571,13 +2952,13 @@ onMounted(async () => {
   height: 100%;
 }
 .plant-panel {
+  position: relative;
   min-height: 470px;
   border-right: 0;
 }
 .employee-panel {
   position: relative;
   min-height: 470px;
-  border: 1px solid #e0e7ec;
   border-radius: 9px;
 }
 .plant-panel .panel-header {
@@ -2609,7 +2990,27 @@ onMounted(async () => {
   font-weight: 500;
 }
 .compact-table {
+  min-height: 420px;
   height: calc(100% - 42px);
+}
+.plant-table {
+  max-height: clamp(420px, 60vh, 520px);
+}
+.plant-table :deep(.q-table__middle) {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.plant-table :deep(thead tr th) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+}
+.table-loading-label {
+  margin-top: 8px;
+  color: #4f6475;
+  font-size: 12px;
+  font-weight: 500;
 }
 .compact-table :deep(thead tr th) {
   background: #fff;
@@ -2650,34 +3051,6 @@ onMounted(async () => {
   background: #e7f1fb !important;
   box-shadow: inset 3px 0 0 #1976d2;
 }
-.edit-card {
-  width: 65vw !important;
-  max-width: 65vw !important;
-  max-height: 88vh;
-  overflow: hidden;
-  border-radius: 14px;
-  background: #f7f9fb;
-  box-shadow: 0 20px 56px rgba(15, 23, 42, 0.18);
-}
-.edit-card :deep(.q-bar) {
-  min-height: 62px;
-  padding: 11px 16px;
-  color: #28465a !important;
-  background: linear-gradient(135deg, #f4f8fc 0%, #ffffff 78%) !important;
-  border-bottom: 1px solid #d9e0e6;
-}
-.edit-content {
-  display: grid;
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 18px;
-}
-.editor-form,
-.editor-selection {
-  background: white;
-  border: 1px solid #d9e0e6;
-  border-radius: 8px;
-  padding: 16px;
-}
 .form-title {
   font-weight: 700;
   color: #28465a;
@@ -2687,8 +3060,8 @@ onMounted(async () => {
   width: min(520px, 92vw);
 }
 .add-dialog {
-  width: 65vw;
-  max-width: 65vw;
+  width: 70vw;
+  max-width: 70vw;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -2717,7 +3090,7 @@ onMounted(async () => {
   overflow-y: auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(250px, 31%) minmax(0, 1fr);
+  grid-template-columns: minmax(275px, 35%) minmax(0, 1fr);
   grid-template-areas:
     'office details'
     'employees employee-details';
@@ -2858,25 +3231,39 @@ onMounted(async () => {
   width: 100%;
   table-layout: fixed;
 }
+.employee-list-table :deep(th) {
+  height: 30px;
+  padding: 4px 6px;
+  color: #526878;
+  background: #f6f9fb;
+  font-size: 11px;
+  font-weight: 700;
+}
 .employee-list-table :deep(td) {
   height: 34px;
-  padding: 5px 7px;
+  padding: 5px 6px;
   font-size: 12px;
 }
 .employee-list-table :deep(tbody tr) {
   cursor: pointer;
 }
-.employee-list-table :deep(td:first-child) {
-  width: 64px;
+.employee-list-table :deep(.employee-check-cell) {
+  width: 32px;
+  padding: 2px 4px;
+  text-align: center;
 }
-.employee-list-table :deep(td:last-child) {
-  width: 46px;
+.employee-list-table :deep(.employee-pmis-cell) {
+  width: 64px;
+  white-space: nowrap;
+}
+.employee-list-table :deep(.employee-action-cell) {
+  width: 42px;
   padding: 2px;
   text-align: center;
   white-space: nowrap;
 }
-.employee-list-table :deep(td:last-child .q-btn) {
-  min-width: 36px;
+.employee-list-table :deep(.employee-action-cell .q-btn) {
+  min-width: 34px;
 }
 .employee-name-cell {
   overflow: hidden;
@@ -2933,6 +3320,20 @@ onMounted(async () => {
   color: #243a4e;
   font-size: 13px;
   font-weight: 500;
+}
+.apply-checked-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed #d5e0e8;
+}
+.apply-checked-btn {
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 600;
 }
 .new-employees-table {
   overflow: hidden;
@@ -3048,8 +3449,12 @@ onMounted(async () => {
   .plant-panel {
     min-height: 260px;
   }
-  .edit-content {
-    grid-template-columns: 1fr;
+  .plant-panel .compact-table {
+    min-height: 218px;
+    max-height: 280px;
+  }
+  .employee-panel .compact-table {
+    min-height: 308px;
   }
   .add-content,
   .office-fields {
@@ -3077,6 +3482,10 @@ onMounted(async () => {
   .separation-inputs {
     grid-template-columns: 1fr;
   }
+  .apply-checked-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
   .details-wide {
     grid-column: auto;
   }
@@ -3093,10 +3502,6 @@ onMounted(async () => {
   .casual-export-trigger {
     margin: 0 6px;
     padding: 0 8px;
-  }
-  .edit-card {
-    width: 92vw !important;
-    max-width: 92vw !important;
   }
   .page-heading {
     align-items: flex-start;
