@@ -1,25 +1,25 @@
 <template>
   <div class="q-pa-md notifications-page">
-    <div class="col items-center justify-between q-mb-xs">
-      <div class="text-h6 text-weight-semibold text-dark">Notifications</div>
-      <div class="row items-center justify-between">
+    <div class="row items-center justify-between q-mb-md">
+      <div>
+        <div class="text-h6 text-weight-semibold text-dark">Notifications</div>
         <div class="text-caption text-grey-7">
           Stay updated with your service record and PDS request activities
         </div>
-
-        <q-btn
-          flat
-          color="primary"
-          label="Mark all as read"
-          class="text-weight-medium text-caption"
-          :disable="unreadTotal === 0 || markingAll"
-          :loading="markingAll"
-          @click="markAllRead"
-        />
       </div>
+
+      <q-btn
+        flat
+        color="primary"
+        label="Mark all as read"
+        class="text-weight-medium text-caption"
+        :disable="unreadTotal === 0 || markingAll"
+        :loading="markingAll"
+        @click="markAllRead"
+      />
     </div>
 
-    <q-card class="list-card">
+    <q-card class="card list-card">
       <q-tabs
         v-model="filter"
         dense
@@ -48,6 +48,8 @@
       </q-tabs>
 
       <q-separator />
+
+      <q-linear-progress v-if="loading" indeterminate color="primary" />
 
       <q-list separator>
         <template v-for="group in notificationGroups" :key="group.label">
@@ -144,33 +146,69 @@
 
       <q-separator v-if="meta.total > 0" />
 
-      <div v-if="meta.total > 0" class="row items-center justify-between q-pa-md">
-        <div class="text-caption text-grey-7">
-          Page {{ meta.current_page }} of {{ meta.last_page }} · {{ meta.total }} notification{{
-            meta.total === 1 ? '' : 's'
-          }}
-        </div>
-
+      <div
+        v-if="meta.total > 0"
+        class="row items-center justify-between q-px-md q-py-sm text-caption text-grey-8"
+      >
         <div class="row items-center q-gutter-sm">
+          <span>Records per page:</span>
           <q-select
             v-model="rowsPerPage"
-            :options="[10, 15, 25, 50]"
+            :options="[5, 10, 25, 50]"
             dense
-            outlined
             borderless
             emit-value
             map-options
             options-dense
             class="rows-per-page-select"
           />
-          <q-pagination
-            v-model="meta.current_page"
-            :max="meta.last_page"
-            :max-pages="5"
-            boundary-links
-            direction-links
-            color="primary"
-            @update:model-value="loadNotifications"
+        </div>
+
+        <div class="row items-center q-gutter-xs">
+          <span class="q-mr-sm text-grey-7"> {{ pageFrom }}-{{ pageTo }} of {{ meta.total }} </span>
+          <q-btn
+            flat
+            round
+            dense
+            size="sm"
+            icon="first_page"
+            color="grey-7"
+            aria-label="First page"
+            :disable="meta.current_page <= 1 || loading"
+            @click="goToPage(1)"
+          />
+          <q-btn
+            flat
+            round
+            dense
+            size="sm"
+            icon="chevron_left"
+            color="grey-7"
+            aria-label="Previous page"
+            :disable="meta.current_page <= 1 || loading"
+            @click="goToPage(meta.current_page - 1)"
+          />
+          <q-btn
+            flat
+            round
+            dense
+            size="sm"
+            icon="chevron_right"
+            color="grey-7"
+            aria-label="Next page"
+            :disable="meta.current_page >= meta.last_page || loading"
+            @click="goToPage(meta.current_page + 1)"
+          />
+          <q-btn
+            flat
+            round
+            dense
+            size="sm"
+            icon="last_page"
+            color="grey-7"
+            aria-label="Last page"
+            :disable="meta.current_page >= meta.last_page || loading"
+            @click="goToPage(meta.last_page)"
           />
         </div>
       </div>
@@ -200,16 +238,20 @@ const notifications = ref([])
 const loading = ref(false)
 const markingAll = ref(false)
 const filter = ref('all')
-const rowsPerPage = ref(15)
+const rowsPerPage = ref(10)
 
 const meta = reactive({
   current_page: 1,
   last_page: 1,
-  per_page: 15,
+  per_page: 10,
   total: 0,
 })
 
 const unreadTotal = computed(() => notificationStore.unreadCount)
+const pageFrom = computed(() =>
+  meta.total === 0 ? 0 : (meta.current_page - 1) * meta.per_page + 1,
+)
+const pageTo = computed(() => Math.min(meta.current_page * meta.per_page, meta.total))
 
 const notificationGroups = computed(() => {
   const now = new Date()
@@ -269,10 +311,10 @@ async function loadNotifications() {
       ? payload.data.map((item, index) => normalizeNotification(item, index))
       : []
 
-    meta.current_page = Number(payload.meta?.current_page) || 1
-    meta.last_page = Math.max(1, Number(payload.meta?.last_page) || 1)
-    meta.per_page = Number(payload.meta?.per_page) || rowsPerPage.value
-    meta.total = Number(payload.meta?.total) || 0
+    meta.current_page = Number(payload.meta?.current_page ?? payload.current_page) || 1
+    meta.last_page = Math.max(1, Number(payload.meta?.last_page ?? payload.last_page) || 1)
+    meta.per_page = Number(payload.meta?.per_page ?? payload.per_page) || rowsPerPage.value
+    meta.total = Number(payload.meta?.total ?? payload.total) || 0
 
     notificationStore.unreadCount = Number(payload.meta?.unread_count) || 0
   } catch (error) {
@@ -281,6 +323,13 @@ async function loadNotifications() {
   } finally {
     loading.value = false
   }
+}
+
+function goToPage(page) {
+  const target = Math.min(Math.max(1, page), meta.last_page)
+  if (target === meta.current_page) return
+  meta.current_page = target
+  loadNotifications()
 }
 
 function onFilterChange() {
@@ -349,8 +398,8 @@ function confirmDelete(notification) {
       notify('positive', 'Notification deleted.', 'delete')
       if (!notifications.value.length && meta.current_page > 1) {
         meta.current_page -= 1
-        loadNotifications()
       }
+      await loadNotifications()
     } catch (error) {
       notify('negative', error.response?.data?.message || 'Failed to delete notification.', 'error')
     }
@@ -362,14 +411,12 @@ onMounted(loadNotifications)
 
 <style scoped>
 .notifications-page {
-  max-width: 80%;
+  max-width: 1100px;
   margin: 0 auto;
 }
 
 .list-card {
-  border-radius: 10px;
-  width: min(90%);
-  margin: 0 auto;
+  border-radius: 12px;
 }
 
 .notification-item {
@@ -399,11 +446,11 @@ onMounted(loadNotifications)
 }
 
 .notification-unread {
-  background: rgba(25, 118, 210, 0.06);
+  background: rgba(0, 100, 48, 0.06);
 }
 
 .notification-unread:hover {
-  background: rgba(25, 118, 210, 0.1);
+  background: rgba(0, 100, 48, 0.1);
 }
 
 .notification-message {
