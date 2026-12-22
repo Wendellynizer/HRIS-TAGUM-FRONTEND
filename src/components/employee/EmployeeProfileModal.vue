@@ -380,106 +380,108 @@
             </q-tab-panel>
 
             <!-- Tab 2: Personal Information -->
-            <q-tab-panel name="personal-info" class="q-pa-none">
-              <div class="row q-col-gutter-md">
-                <!-- Left Column: Personal Information Panel -->
-                <div class="col-12 col-md-7">
-                  <q-card flat bordered class="surface-panel full-height">
-                    <div class="panel-header row items-center q-gutter-x-xs q-px-md q-py-sm">
-                      <q-icon name="badge" color="primary" size="18px" />
-                      <span class="panel-header-title">Personal Information</span>
-                    </div>
-                    <div class="column">
-                      <!-- Top Row: Full Name -->
-                      <div class="q-pa-md">
+            <q-tab-panel name="personal-info" class="q-pa-none personal-info-tab">
+              <div class="personal-info-stack">
+                <!-- Personal Information Panel -->
+                <q-card flat bordered class="surface-panel">
+                  <div class="panel-header row items-center q-gutter-x-xs q-px-md">
+                    <q-icon name="badge" color="primary" size="18px" />
+                    <span class="panel-header-title">Personal Information</span>
+                  </div>
+                  <div>
+                    <!-- Row 1: Full Name and Phone Number -->
+                    <div class="hairline-grid hairline-grid-no-top row items-stretch">
+                      <div class="col-12 col-sm-7 hairline-grid-cell">
                         <div class="data-label">Full Name</div>
-                        <div class="text-subtitle1 text-weight-semibold text-ink">
+                        <div class="data-value text-weight-semibold text-ink">
                           {{ profile?.fullname || '—' }}
                         </div>
                       </div>
-
-                      <!-- Middle 3-column hairline grid: Sex, Civil Status, Blood Type -->
-                      <div class="hairline-grid row items-stretch">
-                        <div class="col-4 hairline-grid-cell">
-                          <div class="data-label">Sex</div>
-                          <div class="text-subtitle2 text-weight-semibold text-ink q-mt-xs">
-                            {{ employeeSex || '—' }}
-                          </div>
-                        </div>
-                        <div class="col-4 hairline-grid-cell">
-                          <div class="data-label">Civil Status</div>
-                          <div class="text-subtitle2 text-weight-semibold text-ink q-mt-xs">
-                            {{ profile?.civil_status || '—' }}
-                          </div>
-                        </div>
-                        <div class="col-4 hairline-grid-cell">
-                          <div class="data-label">Blood Type</div>
-                          <div class="text-subtitle2 text-weight-semibold text-ink q-mt-xs">
-                            {{ profile?.blood_type || '—' }}
-                          </div>
-                        </div>
-                      </div>
-
-                      <!-- Bottom 2-column hairline grid: Birthdate and Birth Place -->
-                      <div class="hairline-grid row items-stretch">
-                        <div class="col-6 hairline-grid-cell">
-                          <div class="data-label">Birthdate</div>
-                          <div
-                            class="text-subtitle2 text-weight-semibold text-ink font-mono q-mt-xs"
-                          >
-                            {{ formatDate(profile?.birth_date) }}
-                          </div>
-                        </div>
-                        <div class="col-6 hairline-grid-cell">
-                          <div class="data-label">Birth Place</div>
-                          <div class="text-subtitle2 text-weight-semibold text-ink q-mt-xs">
-                            {{ profile?.birth_place || '—' }}
-                          </div>
+                      <div class="col-12 col-sm-5 hairline-grid-cell">
+                        <div class="data-label">Phone Number</div>
+                        <div class="data-value text-weight-semibold text-ink font-mono">
+                          {{ phoneNumber || '—' }}
                         </div>
                       </div>
                     </div>
-                  </q-card>
-                </div>
 
-                <!-- Right Column: Stacked Address & Family Panels -->
-                <div class="col-12 col-md-5 column q-gutter-y-md">
-                  <!-- Top Panel: Home Address -->
-                  <q-card flat bordered class="surface-panel">
-                    <div class="panel-header row items-center q-gutter-x-xs q-px-md q-py-sm">
-                      <q-icon name="place" color="primary" size="18px" />
-                      <span class="panel-header-title">Residential Address</span>
-                    </div>
-                    <div class="q-pa-md">
-                      <div class="address-text text-weight-semibold q-mt-xs">
-                        {{ profile?.address || '—' }}
-                      </div>
-                    </div>
-                  </q-card>
-
-                  <!-- Bottom Panel: Family Background -->
-                  <q-card flat bordered class="surface-panel col-grow">
-                    <div class="panel-header row items-center q-gutter-x-xs q-px-md q-py-sm">
-                      <q-icon name="family_restroom" color="primary" size="18px" />
-                      <span class="panel-header-title">Family Background</span>
-                    </div>
-
+                    <!-- Row 2: Sex, Civil Status, Blood Type -->
                     <div class="hairline-grid row items-stretch">
-                      <div class="col-12 hairline-grid-cell">
-                        <div class="data-label">Father's Name</div>
-                        <div class="text-subtitle2 text-weight-semibold text-ink q-mt-xs">
-                          {{ profile?.father_fullname || '—' }}
+                      <div class="col-12 col-sm-4 hairline-grid-cell">
+                        <div class="data-label">Sex</div>
+                        <div class="data-value text-weight-semibold text-ink">
+                          {{ employeeSex || '—' }}
                         </div>
                       </div>
-
-                      <div class="col-12 hairline-grid-cell">
-                        <div class="data-label">Mother's Name</div>
-                        <div class="text-subtitle2 text-weight-semibold text-ink q-mt-xs">
-                          {{ profile?.mother_fullname || '—' }}
+                      <div class="col-12 col-sm-4 hairline-grid-cell">
+                        <div class="data-label">Civil Status</div>
+                        <div class="data-value text-weight-semibold text-ink">
+                          {{ profile?.civil_status || '—' }}
+                        </div>
+                      </div>
+                      <div class="col-12 col-sm-4 hairline-grid-cell">
+                        <div class="data-label">Blood Type</div>
+                        <div class="data-value text-weight-semibold text-ink">
+                          {{ profile?.blood_type || '—' }}
                         </div>
                       </div>
                     </div>
-                  </q-card>
-                </div>
+
+                    <!-- Row 3: Birthdate and Birth Place -->
+                    <div class="hairline-grid row items-stretch">
+                      <div class="col-12 col-sm-6 hairline-grid-cell">
+                        <div class="data-label">Birthdate</div>
+                        <div class="data-value text-weight-semibold text-ink font-mono">
+                          {{ formatDate(profile?.birth_date) }}
+                        </div>
+                      </div>
+                      <div class="col-12 col-sm-6 hairline-grid-cell">
+                        <div class="data-label">Birth Place</div>
+                        <div class="data-value text-weight-semibold text-ink">
+                          {{ profile?.birth_place || '—' }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </q-card>
+
+                <!-- Residential Address Panel -->
+                <q-card flat bordered class="surface-panel">
+                  <div class="panel-header row items-center q-gutter-x-xs q-px-md">
+                    <q-icon name="place" color="primary" size="18px" />
+                    <span class="panel-header-title">Residential Address</span>
+                  </div>
+                  <div class="personal-info-address-body">
+                    <div class="data-label">Current Address</div>
+                    <div class="address-text text-weight-semibold">
+                      {{ profile?.address || '—' }}
+                    </div>
+                  </div>
+                </q-card>
+
+                <!-- Family Background Panel -->
+                <q-card flat bordered class="surface-panel">
+                  <div class="panel-header row items-center q-gutter-x-xs q-px-md">
+                    <q-icon name="family_restroom" color="primary" size="18px" />
+                    <span class="panel-header-title">Family Background</span>
+                  </div>
+
+                  <div class="hairline-grid hairline-grid-no-top row items-stretch">
+                    <div class="col-12 col-sm-6 hairline-grid-cell">
+                      <div class="data-label">Father's Name</div>
+                      <div class="data-value text-weight-semibold text-ink">
+                        {{ profile?.father_fullname || '—' }}
+                      </div>
+                    </div>
+
+                    <div class="col-12 col-sm-6 hairline-grid-cell">
+                      <div class="data-label">Mother's Name</div>
+                      <div class="data-value text-weight-semibold text-ink">
+                        {{ profile?.mother_fullname || '—' }}
+                      </div>
+                    </div>
+                  </div>
+                </q-card>
               </div>
             </q-tab-panel>
 
@@ -761,6 +763,22 @@ const savingRemark = ref(false)
 
 const employeeSex = computed(() => {
   return profile.value?.sex || ''
+})
+
+const phoneNumber = computed(() => {
+  const p = profile.value
+  if (!p) return ''
+  return (
+    p.phone_number ||
+    p.phone ||
+    p.mobile_no ||
+    p.mobile ||
+    p.contact_no ||
+    p.contact_number ||
+    p.tel_no ||
+    p.personal_addt?.mobile_no ||
+    ''
+  )
 })
 
 const isInactive = computed(() => {
@@ -1120,12 +1138,49 @@ watch(
 .hairline-grid {
   border-top: 1px solid #e3e0d8;
 
+  &.hairline-grid-no-top {
+    border-top: 0;
+  }
+
   .hairline-grid-cell {
     padding: 12px 16px;
 
     &:not(:last-child) {
       border-right: 1px solid #e3e0d8;
     }
+
+    @media (max-width: 599px) {
+      &:not(:last-child) {
+        border-right: none;
+        border-bottom: 1px solid #e3e0d8;
+      }
+    }
+  }
+}
+
+.personal-info-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.personal-info-tab {
+  .panel-header {
+    min-height: 34px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .hairline-grid-cell {
+    padding: 8px 16px;
+  }
+
+  .data-label {
+    margin-bottom: 2px;
+  }
+
+  .personal-info-address-body {
+    padding: 8px 16px;
   }
 }
 
