@@ -15,11 +15,13 @@ export async function buildRaiWorkbook(template, options) {
   await workbook.xlsx.load(template)
   const worksheet = workbook.getWorksheet('RAI')
   if (!worksheet) throw new Error('The RAI template is missing its RAI worksheet.')
+  const checklistWorksheet = workbook.getWorksheet('Checklist')
 
-  // The source file contains example employees and extra reference sheets.
-  // Only the populated RAI form belongs in this download.
+  // The source file contains example employees and an extra duplicate sheet (RAI2).
+  // Keep only the populated RAI form and its Checklist sheet in this download.
+  const keepSheetIds = new Set([worksheet.id, checklistWorksheet?.id].filter(Boolean))
   workbook.worksheets
-    .filter((sheet) => sheet.id !== worksheet.id)
+    .filter((sheet) => !keepSheetIds.has(sheet.id))
     .forEach((sheet) => workbook.removeWorksheet(sheet.id))
   workbook.creator = 'LGU Tagum City HRIS'
   workbook.created = new Date()
@@ -118,5 +120,9 @@ export async function buildRaiWorkbook(template, options) {
   worksheet.pageSetup.fitToHeight = 0
   worksheet.pageSetup.paperSize = 5 // Legal landscape, independent of the template's printer.
   worksheet.views = [{ ...worksheet.views[0], activeCell: 'A1' }]
+  if (checklistWorksheet) {
+    checklistWorksheet.pageSetup.paperSize = 5 // Legal landscape, independent of the template's printer.
+    checklistWorksheet.views = [{ ...(checklistWorksheet.views?.[0] || {}), activeCell: 'A1' }]
+  }
   return workbook
 }
