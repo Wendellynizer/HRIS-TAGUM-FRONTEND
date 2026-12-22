@@ -13,54 +13,74 @@
     </q-card-section>
 
     <q-card-section class="manpower-body">
-      <div class="donut-wrap">
-        <svg viewBox="0 0 120 120" class="donut" role="img" :aria-label="ariaLabel">
+      <div class="donut-wrap" :aria-busy="loading">
+        <svg
+          viewBox="0 0 120 120"
+          class="donut"
+          :class="{ 'donut--loading': loading }"
+          role="img"
+          :aria-label="loading ? 'Loading daily manpower' : ariaLabel"
+        >
           <circle cx="60" cy="60" :r="radius" :pathLength="circumference" class="donut-track" />
           <circle
-            v-for="segment in displayedSegments"
-            :key="segment.key"
+            v-if="loading"
             cx="60"
             cy="60"
             :r="radius"
             :pathLength="circumference"
-            class="donut-segment"
-            :class="{
-              active: focusedSegmentKey === segment.key,
-              dimmed: Boolean(focusedSegmentKey) && focusedSegmentKey !== segment.key,
-            }"
-            :stroke="segment.color"
-            :stroke-dasharray="`${ringAnimated ? segment.length : 0} ${circumference}`"
-            :stroke-dashoffset="-segment.offset"
-            tabindex="0"
-            role="button"
-            :aria-label="
-              isLeaveMode
-                ? `${segment.label}: ${segment.displayCount}`
-                : `${segment.label}: ${segment.displayValue} (${formatPercent(segment.percent)}%)`
-            "
-            @click="handleSegmentClick(segment.key)"
-            @keydown.enter.prevent="handleSegmentClick(segment.key)"
-            @keydown.space.prevent="handleSegmentClick(segment.key)"
-            @mouseenter="handleSegmentHover(segment.key)"
-            @mouseleave="handleSegmentHover('')"
+            class="donut-loading-arc"
+            :stroke-dasharray="`${circumference * 0.28} ${circumference}`"
           />
+          <template v-else>
+            <circle
+              v-for="segment in displayedSegments"
+              :key="segment.key"
+              cx="60"
+              cy="60"
+              :r="radius"
+              :pathLength="circumference"
+              class="donut-segment"
+              :class="{
+                active: focusedSegmentKey === segment.key,
+                dimmed: Boolean(focusedSegmentKey) && focusedSegmentKey !== segment.key,
+              }"
+              :stroke="segment.color"
+              :stroke-dasharray="`${ringAnimated ? segment.length : 0} ${circumference}`"
+              :stroke-dashoffset="-segment.offset"
+              tabindex="0"
+              role="button"
+              :aria-label="
+                isLeaveMode
+                  ? `${segment.label}: ${segment.displayCount}`
+                  : `${segment.label}: ${segment.displayValue} (${formatPercent(segment.percent)}%)`
+              "
+              @click="handleSegmentClick(segment.key)"
+              @keydown.enter.prevent="handleSegmentClick(segment.key)"
+              @keydown.space.prevent="handleSegmentClick(segment.key)"
+              @mouseenter="handleSegmentHover(segment.key)"
+              @mouseleave="handleSegmentHover('')"
+            />
+          </template>
         </svg>
         <div class="donut-center">
-          <div
-            class="donut-value"
-            :class="{ 'donut-value--compact': String(centerDisplay).length >= 5 }"
-            :style="{ color: centerColor }"
-          >
-            {{ centerDisplay }}
-          </div>
-          <div class="donut-label" :style="{ color: centerLabelColor }">
-            <span
-              v-if="showCenterDot"
-              class="donut-label-dot"
-              :style="{ background: centerDotColor }"
-            />
-            <span class="donut-label-text">{{ centerLabel }}</span>
-          </div>
+          <div v-if="loading" class="donut-loading-text">Loading</div>
+          <template v-else>
+            <div
+              class="donut-value"
+              :class="{ 'donut-value--compact': String(centerDisplay).length >= 5 }"
+              :style="{ color: centerColor }"
+            >
+              {{ centerDisplay }}
+            </div>
+            <div class="donut-label" :style="{ color: centerLabelColor }">
+              <span
+                v-if="showCenterDot"
+                class="donut-label-dot"
+                :style="{ background: centerDotColor }"
+              />
+              <span class="donut-label-text">{{ centerLabel }}</span>
+            </div>
+          </template>
         </div>
       </div>
 
@@ -208,6 +228,7 @@ const props = defineProps({
   data: { type: Object, default: null },
   // Optional explicit leave breakdown array or object override.
   leaveBreakdown: { type: [Array, Object], default: null },
+  loading: { type: Boolean, default: false },
 })
 
 const radius = 46
@@ -507,8 +528,14 @@ function countUp(target) {
 
 function load() {
   cancelRingFrames()
+  if (frame) cancelAnimationFrame(frame)
   animated.value = false
   ringAnimated.value = false
+  if (props.loading) {
+    counts.value = { present: 0, absent: 0, on_leave: 0 }
+    displayCounts.value = { present: 0, absent: 0, on_leave: 0 }
+    return
+  }
   counts.value = props.data
     ? {
         present: Number(props.data.present_count) || 0,
@@ -526,7 +553,7 @@ function load() {
   })
 }
 
-watch(() => [props.date, props.data], load, { immediate: true, deep: true })
+watch(() => [props.date, props.data, props.loading], load, { immediate: true, deep: true })
 
 onBeforeUnmount(() => {
   if (frame) cancelAnimationFrame(frame)
@@ -570,10 +597,31 @@ onBeforeUnmount(() => {
   transform: rotate(-90deg);
 }
 
+.donut--loading {
+  animation: donut-spin 0.95s linear infinite;
+}
+
 .donut-track {
   fill: none;
   stroke: #eef2f5;
   stroke-width: 12;
+}
+
+.donut-loading-arc {
+  fill: none;
+  stroke: #2e9e5b;
+  stroke-width: 12;
+  stroke-linecap: round;
+  opacity: 0.9;
+}
+
+@keyframes donut-spin {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
 }
 
 .donut-segment {
@@ -609,6 +657,13 @@ onBeforeUnmount(() => {
   padding: 0 22px;
   text-align: center;
   pointer-events: none;
+}
+
+.donut-loading-text {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  letter-spacing: 0.02em;
 }
 
 .donut-value {

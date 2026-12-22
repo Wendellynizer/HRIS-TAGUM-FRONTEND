@@ -99,7 +99,7 @@
 
     <div class="dashboard-overview-grid" :class="overviewGridClass">
       <div class="demographics-stack">
-        <DailyManpowerCard :date="selectedDate" :data="dashboard.dtr_today" />
+        <DailyManpowerCard :date="selectedDate" :data="dashboard.dtr_today" :loading="loading" />
 
         <q-card v-if="showWorkforceCard" class="card workforce-card shadow-2">
           <q-card-section class="demographics-header">
@@ -278,6 +278,16 @@
               :disable="loading || !!loadingPage || !dashboard.senior_employees?.prev_cursor"
               @click="changePage('senior_employees', 'seniors_cursor', 'prev')"
             />
+            <q-btn
+              flat
+              round
+              dense
+              icon="chevron_right"
+              color="primary"
+              aria-label="Next page of employees aged 65 and above"
+              :disable="loading || !!loadingPage || !dashboard.senior_employees?.next_cursor"
+              @click="changePage('senior_employees', 'seniors_cursor', 'next')"
+              />
             <q-btn
               flat
               round
