@@ -348,15 +348,25 @@
 </template>
 
 <script setup>
-import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { computed, reactive, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/authStore'
 import { useRequestCountsStore } from '@/stores/requestCountsStore'
 import pdsService from '@/services/pdsService'
 import employeeProfileService from '@/services/employeeProfileService'
+import lookupService from '@/services/lookupService'
 import { getInitials } from '@/utils/stringUtils'
-import { flattenUpdateFields, sectionDataColumns, sectionLabel } from '@/utils/pdsUpdateRequest'
+import {
+  extractCollectionRows,
+  extractEmployeeSummary,
+  flattenUpdateFields,
+  matchesControlNo,
+  mergeEmployeeSummary,
+  normalizeControlNo,
+  sectionDataColumns,
+  sectionLabel,
+} from '@/utils/pdsUpdateRequest'
 
 const $q = useQuasar()
 const route = useRoute()
@@ -366,7 +376,9 @@ const requestCountsStore = useRequestCountsStore()
 
 const canReview = computed(() => authStore.can('employeesPDS', 'edit'))
 
-const employee = ref(route.params.employee || '')
+const employee = computed(() => normalizeControlNo(route.params.employee))
+
+let fetchGeneration = 0
 
 const loading = ref(false)
 const errorMessage = ref('')
@@ -588,46 +600,140 @@ function goBack() {
   router.push('/request-status/pds-requests')
 }
 
+function findMatchingEmployee(rows, controlNo) {
+  return rows.find((item) => matchesControlNo(item, controlNo)) || null
+}
+
+function readNavigationEmployeeSummary(controlNo) {
+  const candidate = typeof window !== 'undefined' ? window.history.state?.employeeInfo : null
+  if (!candidate || !matchesControlNo(candidate, controlNo)) return null
+  return extractEmployeeSummary(candidate)
+}
+
+async function fetchEmployeeFromPendingList(controlNo) {
+  const seenCursors = new Set()
+  let cursor = null
+  let safetyLimit = 25
+
+  do {
+    const params = { per_page: 100 }
+    if (cursor) params.cursor = cursor
+
+    const response = await pdsService.listEmployeesWithPendingUpdates(params)
+    const body = response?.data
+    const rows = extractCollectionRows(body)
+    const match = findMatchingEmployee(rows, controlNo)
+    if (match) return extractEmployeeSummary(match)
+
+    const nextCursor = Array.isArray(body) ? null : body?.next_cursor || null
+    if (!nextCursor || seenCursors.has(nextCursor)) {
+      cursor = null
+    } else {
+      seenCursors.add(nextCursor)
+      cursor = nextCursor
+    }
+  } while (cursor && safetyLimit-- > 0)
+
+  return null
+}
+
+async function resolveEmployeeSummary(controlNo, initialProfileRes, requestPayload, generation) {
+  let summary = readNavigationEmployeeSummary(controlNo)
+  let foundExactProfile = false
+
+  const requestEmployee =
+    requestPayload?.employee || requestPayload?.employee_profile || requestPayload?.profile || null
+  if (requestEmployee) {
+    summary = mergeEmployeeSummary(extractEmployeeSummary(requestEmployee), summary)
+  }
+
+  const exactListMatch = findMatchingEmployee(
+    extractCollectionRows(initialProfileRes?.data),
+    controlNo,
+  )
+  if (exactListMatch) {
+    foundExactProfile = true
+    summary = mergeEmployeeSummary(extractEmployeeSummary(exactListMatch), summary)
+  }
+
+  if (
+    !foundExactProfile ||
+    !summary?.fullname ||
+    !summary?.position ||
+    !summary?.office ||
+    !summary?.profile_picture
+  ) {
+    const directRes = await employeeProfileService.get(controlNo).catch(() => null)
+    if (generation !== fetchGeneration) return null
+
+    const rawDirect = directRes?.data?.data || directRes?.data
+    const directProfile = Array.isArray(rawDirect)
+      ? findMatchingEmployee(rawDirect, controlNo)
+      : rawDirect && typeof rawDirect === 'object'
+        ? rawDirect
+        : null
+
+    if (directProfile) {
+      foundExactProfile = true
+      summary = mergeEmployeeSummary(summary, extractEmployeeSummary(directProfile))
+    }
+  }
+
+  if (!foundExactProfile || !summary?.fullname || !summary?.position || !summary?.office) {
+    const [searchRes, lookupRes] = await Promise.all([
+      employeeProfileService.list({ search: controlNo, page: 1, per_page: 100 }).catch(() => null),
+      lookupService.getEmployees({ search: controlNo, per_page: 50 }).catch(() => null),
+    ])
+    if (generation !== fetchGeneration) return null
+
+    const searchMatch = findMatchingEmployee(extractCollectionRows(searchRes?.data), controlNo)
+    if (searchMatch) {
+      summary = mergeEmployeeSummary(summary, extractEmployeeSummary(searchMatch))
+    }
+
+    const lookupMatch = findMatchingEmployee(extractCollectionRows(lookupRes?.data), controlNo)
+    if (lookupMatch) {
+      summary = mergeEmployeeSummary(summary, extractEmployeeSummary(lookupMatch))
+    }
+  }
+
+  if (!summary?.fullname || !summary?.position || !summary?.office) {
+    const pendingListSummary = await fetchEmployeeFromPendingList(controlNo).catch(() => null)
+    if (generation !== fetchGeneration) return null
+    if (pendingListSummary) {
+      summary = mergeEmployeeSummary(summary, pendingListSummary)
+    }
+  }
+
+  return summary ? { ...summary, control_no: summary.control_no || controlNo } : null
+}
+
 async function fetchData() {
-  if (!employee.value) {
+  const controlNo = employee.value
+  if (!controlNo) {
     errorMessage.value = 'No employee was specified for this request.'
     return
   }
 
+  const generation = ++fetchGeneration
   loading.value = true
   errorMessage.value = ''
+  employeeInfo.value = readNavigationEmployeeSummary(controlNo)
+
   try {
     const [profileRes, requestsRes] = await Promise.all([
       employeeProfileService
-        .list({ control_no: employee.value, page: 1, per_page: 100 })
+        .list({ control_no: controlNo, page: 1, per_page: 100 })
         .catch(() => null),
-      pdsService.listUpdateRequests(employee.value),
+      pdsService.listUpdateRequests(controlNo),
     ])
-    const profiles = profileRes?.data?.data || profileRes?.data || []
-    // control_no is a prefix filter, so only use the exact employee's profile.
-    const profile = Array.isArray(profiles)
-      ? profiles.find((row) => row.control_no === employee.value)
-      : null
+    if (generation !== fetchGeneration) return
+
     const rawPayload = requestsRes?.data
     const grouped =
       rawPayload?.data && typeof rawPayload.data === 'object' && !Array.isArray(rawPayload.data)
         ? rawPayload.data
         : rawPayload || {}
-
-    employeeInfo.value = profile
-      ? {
-          control_no: profile.control_no,
-          fullname: [
-            profile.surname,
-            [profile.firstname, profile.middlename].filter(Boolean).join(' '),
-          ]
-            .filter(Boolean)
-            .join(', '),
-          profile_picture: profile.profile_picture,
-          position: profile.services?.designation,
-          office: profile.services?.office,
-        }
-      : null
 
     const serverRows = flattenUpdateFields(grouped).map((row, index) => buildRow(row, index))
 
@@ -637,10 +743,17 @@ async function fetchData() {
       .map((row, index) => buildRow(row, index, '-cached'))
 
     fieldRows.value = [...cachedRows, ...serverRows]
+
+    const resolvedInfo = await resolveEmployeeSummary(controlNo, profileRes, rawPayload, generation)
+    if (generation !== fetchGeneration) return
+    employeeInfo.value = resolvedInfo
   } catch (error) {
+    if (generation !== fetchGeneration) return
     errorMessage.value = error.response?.data?.message || 'Failed to load PDS update requests.'
   } finally {
-    loading.value = false
+    if (generation === fetchGeneration) {
+      loading.value = false
+    }
   }
 }
 
@@ -796,7 +909,14 @@ watch(
   { immediate: true },
 )
 
-onMounted(fetchData)
+watch(
+  employee,
+  () => {
+    processedState.clear()
+    fetchData()
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>

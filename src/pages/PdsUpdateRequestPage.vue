@@ -543,9 +543,15 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import pdsService from '@/services/pdsService'
 import employeeProfileService from '@/services/employeeProfileService'
+import lookupService from '@/services/lookupService'
 import { getInitials } from '@/utils/stringUtils'
 import {
+  extractCollectionRows,
+  extractEmployeeSummary,
   flattenUpdateFields,
+  matchesControlNo,
+  mergeEmployeeSummary,
+  normalizeControlNo,
   normalizeStatus,
   recordTableColumns,
   sectionLabel,
@@ -871,19 +877,25 @@ function normalizePendingEmployeeRow(row) {
   const pendingCount = getInitialPendingCount(row)
   const oldestRequestDate = getInitialRequestDate(row)
   const agingDays = getInitialAgingDays(row)
+  const summary = extractEmployeeSummary(row)
+  const controlNo = summary?.control_no || normalizeControlNo(row.control_no)
   const hasBackendSummary =
     pendingCount !== null &&
     ('aging_in_days' in row || 'oldest_request_date' in row || 'profile_pic' in row)
-  const hasProfileInfo = Boolean(row.office) && Boolean(row.profile_pic ?? row.profile_picture)
+  const hasProfileInfo =
+    Boolean(summary?.fullname) &&
+    Boolean(summary?.office) &&
+    Boolean(summary?.position) &&
+    Boolean(summary?.profile_picture)
   const hasRequestStats = pendingCount !== null && agingDays !== null
 
   return {
-    rowKey: row.control_no,
-    control_no: row.control_no,
-    name: row.fullname || row.control_no,
-    office: row.office || '—',
-    designation: row.designation || '—',
-    profile_picture: row.profile_pic ?? row.profile_picture ?? '',
+    rowKey: controlNo,
+    control_no: controlNo,
+    name: summary?.fullname || controlNo,
+    office: summary?.office || '—',
+    designation: summary?.position || '—',
+    profile_picture: summary?.profile_picture || '',
     pendingCount,
     oldestRequestDate,
     agingDays,
@@ -960,7 +972,14 @@ async function loadPendingEmployeeDetails(rows, generation) {
     while (generation === fetchGeneration && nextIndex < targetRows.length) {
       const row = targetRows[nextIndex++]
       try {
-        const needsProfile = !row.office || row.office === '—' || !row.profile_picture
+        const needsProfile =
+          !row.office ||
+          row.office === '—' ||
+          !row.designation ||
+          row.designation === '—' ||
+          !row.name ||
+          row.name === row.control_no ||
+          !row.profile_picture
         const needsRequests = row.pendingCount === null || row.agingDays === null
 
         const [profileResult, requestsResult] = await Promise.allSettled([
@@ -976,14 +995,73 @@ async function loadPendingEmployeeDetails(rows, generation) {
 
         if (generation !== fetchGeneration) return
 
-        if (needsProfile && profileResult.status === 'fulfilled' && profileResult.value) {
-          // The backend control_no filter matches prefixes; select the exact employee.
-          const profile = extractRows(profileResult.value?.data || {}).find(
-            (item) => item.control_no === row.control_no,
-          )
-          if (profile) {
-            row.office = profile.services?.office || row.office
-            row.profile_picture = profile.profile_picture || row.profile_picture
+        if (needsProfile) {
+          let resolvedSummary = extractEmployeeSummary({
+            control_no: row.control_no,
+            fullname: row.name,
+            office: row.office,
+            designation: row.designation,
+            profile_picture: row.profile_picture,
+          })
+
+          if (profileResult.status === 'fulfilled' && profileResult.value) {
+            // The backend control_no filter matches prefixes; select the exact employee.
+            const profile = extractCollectionRows(profileResult.value?.data).find((item) =>
+              matchesControlNo(item, row.control_no),
+            )
+            if (profile) {
+              resolvedSummary = mergeEmployeeSummary(
+                extractEmployeeSummary(profile),
+                resolvedSummary,
+              )
+            }
+          }
+
+          if (
+            !resolvedSummary?.fullname ||
+            !resolvedSummary?.office ||
+            !resolvedSummary?.position ||
+            !resolvedSummary?.profile_picture
+          ) {
+            const [directRes, lookupRes] = await Promise.allSettled([
+              employeeProfileService.get(row.control_no),
+              lookupService.getEmployees({ search: row.control_no, per_page: 20 }),
+            ])
+            if (generation !== fetchGeneration) return
+
+            if (directRes.status === 'fulfilled' && directRes.value) {
+              const rawDirect = directRes.value?.data?.data || directRes.value?.data
+              const directProfile = Array.isArray(rawDirect)
+                ? rawDirect.find((item) => matchesControlNo(item, row.control_no))
+                : rawDirect
+              if (directProfile) {
+                resolvedSummary = mergeEmployeeSummary(
+                  resolvedSummary,
+                  extractEmployeeSummary(directProfile),
+                )
+              }
+            }
+
+            if (lookupRes.status === 'fulfilled' && lookupRes.value) {
+              const lookupProfile = extractCollectionRows(lookupRes.value?.data).find((item) =>
+                matchesControlNo(item, row.control_no),
+              )
+              if (lookupProfile) {
+                resolvedSummary = mergeEmployeeSummary(
+                  resolvedSummary,
+                  extractEmployeeSummary(lookupProfile),
+                )
+              }
+            }
+          }
+
+          if (resolvedSummary) {
+            if (resolvedSummary.fullname) row.name = resolvedSummary.fullname
+            if (resolvedSummary.office) row.office = resolvedSummary.office
+            if (resolvedSummary.position) row.designation = resolvedSummary.position
+            if (resolvedSummary.profile_picture) {
+              row.profile_picture = resolvedSummary.profile_picture
+            }
           }
         }
 
@@ -1040,13 +1118,19 @@ async function loadPendingEmployeeDetails(rows, generation) {
   await Promise.all(Array.from({ length: Math.min(4, targetRows.length) }, () => loadNext()))
 }
 
-function extractRows(body) {
-  if (Array.isArray(body)) return body
-  return Array.isArray(body.data) ? body.data : []
-}
-
 function openRequests(row) {
-  router.push(`/request-status/pds-requests/${row.control_no}`)
+  router.push({
+    path: `/request-status/pds-requests/${row.control_no}`,
+    state: {
+      employeeInfo: {
+        control_no: row.control_no,
+        fullname: row.name && row.name !== row.control_no ? row.name : '',
+        office: row.office && row.office !== '—' ? row.office : '',
+        position: row.designation && row.designation !== '—' ? row.designation : '',
+        profile_picture: row.profile_picture || '',
+      },
+    },
+  })
 }
 
 const HISTORY_META_KEYS = new Set([

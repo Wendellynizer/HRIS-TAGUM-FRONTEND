@@ -735,3 +735,123 @@ export function isPdsImageValue(value) {
     (value.startsWith('data:image') || value.startsWith('data:') || value.startsWith('http'))
   )
 }
+
+function cleanEmployeeField(value) {
+  const text = String(value ?? '').trim()
+  return text && text !== '—' && text !== '-' ? text : ''
+}
+
+function cleanEmployeeName(value, controlNo) {
+  const text = cleanEmployeeField(value)
+  if (!text) return ''
+  return controlNo && text === controlNo ? '' : text
+}
+
+/**
+ * Normalizes a control number to a trimmed string for reliable matching.
+ */
+export function normalizeControlNo(value) {
+  return String(value ?? '').trim()
+}
+
+/**
+ * Checks whether a backend employee/profile record matches the target control number.
+ */
+export function matchesControlNo(record, controlNo) {
+  const target = normalizeControlNo(controlNo)
+  if (!target || !record || typeof record !== 'object') return false
+  return [record.control_no, record.ControlNo, record.controlno, record.Controlno].some(
+    (candidate) => normalizeControlNo(candidate) === target,
+  )
+}
+
+/**
+ * Extracts an array of rows from array, `{ data: [...] }`, or nested `{ data: { data: [...] } }` payloads.
+ */
+export function extractCollectionRows(payload) {
+  if (Array.isArray(payload)) return payload
+  if (Array.isArray(payload?.data)) return payload.data
+  if (Array.isArray(payload?.data?.data)) return payload.data.data
+  return []
+}
+
+/**
+ * Extracts normalized employee header fields from employee-profile, lookup, or pending-list records.
+ */
+export function extractEmployeeSummary(record) {
+  if (!record || typeof record !== 'object') return null
+
+  const controlNo = normalizeControlNo(
+    record.control_no ?? record.ControlNo ?? record.controlno ?? record.Controlno,
+  )
+  const service = Array.isArray(record.services)
+    ? record.services[0] || {}
+    : record.services || record.service || record.service_record_summary || {}
+
+  const composedName = [
+    record.surname || record.last_name,
+    [record.firstname || record.first_name, record.middlename || record.middle_name]
+      .filter(Boolean)
+      .join(' '),
+  ]
+    .filter(Boolean)
+    .join(', ')
+
+  const fullname =
+    cleanEmployeeName(composedName, controlNo) ||
+    cleanEmployeeName(
+      record.fullname ||
+        record.full_name ||
+        record.fullName ||
+        record.employee_name ||
+        record.name1 ||
+        record.Name1 ||
+        record.name3 ||
+        record.Name3 ||
+        record.name,
+      controlNo,
+    )
+
+  const profilePicture = cleanEmployeeField(
+    record.profile_picture || record.profile_pic || record.photo || record.Photo,
+  )
+  const position = cleanEmployeeField(
+    service?.designation ||
+      service?.position ||
+      record.designation ||
+      record.designation_name ||
+      record.position ||
+      record.position_title,
+  )
+  const office = cleanEmployeeField(
+    service?.office || service?.office_name || record.office || record.office_name,
+  )
+
+  if (!controlNo && !fullname && !profilePicture && !position && !office) {
+    return null
+  }
+
+  return {
+    control_no: controlNo,
+    fullname,
+    profile_picture: profilePicture,
+    position,
+    office,
+  }
+}
+
+/**
+ * Merges two normalized employee summaries, preferring populated fields from `primary`.
+ */
+export function mergeEmployeeSummary(primary, fallback) {
+  if (!primary && !fallback) return null
+  const first = primary || {}
+  const second = fallback || {}
+  return {
+    control_no: first.control_no || second.control_no || '',
+    fullname: first.fullname || second.fullname || '',
+    profile_picture: first.profile_picture || second.profile_picture || '',
+    position: first.position || second.position || '',
+    office: first.office || second.office || '',
+  }
+}
