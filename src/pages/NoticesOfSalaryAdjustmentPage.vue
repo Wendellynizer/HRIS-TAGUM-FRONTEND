@@ -36,7 +36,7 @@
           unelevated
           icon="update"
           label="Update all"
-          :disable="!effectivityDate || !(records.total || records.data?.length)"
+          :disable="!(records.total || records.data?.length)"
           :loading="updatingAll"
           @click="updateAllNotices"
         />
@@ -142,6 +142,7 @@
         v-model:selected="selectedEmployees"
         :rows="records.data || []"
         :columns="columns"
+        :rows-per-page-options="PAGINATION_ROWS_PER_PAG_OPTION"
         :loading="loading"
         selection="multiple"
         row-key="id"
@@ -158,6 +159,23 @@
         <template #body-cell-status="props">
           <q-td :props="props">
             <q-badge :color="statusColor(props.value)" outline>{{ props.value || '—' }}</q-badge>
+          </q-td>
+        </template>
+        <template #body-cell-rate_flag="props">
+          <q-td :props="props">
+            <q-badge
+              v-if="rateComparisonFor(props.row).flagged"
+              color="negative"
+              outline
+              class="rate-flag-badge"
+            >
+              <q-icon name="warning" size="14px" class="q-mr-xs" />
+              Above schedule
+              <q-tooltip>
+                Current: ₱{{ formatMoney(rateComparisonFor(props.row).currentRate) }} &gt; Schedule:
+                ₱{{ formatMoney(rateComparisonFor(props.row).scheduleRate) }}
+              </q-tooltip>
+            </q-badge>
           </q-td>
         </template>
         <template #body-cell-notice_status="props">
@@ -189,35 +207,6 @@
             />
             <!-- :label="noticeDrafts.has(props.row.id) ? 'Edit notice' : 'Prepare NOSA'" -->
           </q-td>
-        </template>
-        <template #bottom>
-          <div class="row items-center justify-between full-width q-py-sm">
-            <div class="row items-center q-gutter-sm text-caption text-grey-7">
-              <span class="text-weight-medium">Records Per Page:</span>
-              <q-select
-                v-model="pagination.rowsPerPage"
-                :options="PAGINATION_ROWS_PER_PAG_OPTION"
-                dense
-                outlined
-                options-dense
-                class="rows-select"
-                @update:model-value="onRowsPerPageChange"
-              />
-              {{ records.from || 0 }}–{{ records.to || 0 }} of {{ records.total || 0 }} employees
-            </div>
-            <q-pagination
-              v-model="pagination.page"
-              :max="records.last_page || 1"
-              :max-pages="6"
-              boundary-numbers
-              direction-links
-              flat
-              color="blue-grey-6"
-              active-color="primary"
-              active-design="unelevated"
-              @update:model-value="fetchRecords"
-            />
-          </div>
         </template>
       </q-table>
     </q-card>
@@ -294,9 +283,9 @@
             </div>
           </div>
 
-          <div class="form-section-title">
+          <!-- <div class="form-section-title">
             {{ isNosi ? 'Salary increment' : 'Salary adjustment' }}
-          </div>
+          </div> -->
           <div class="row q-col-gutter-md">
             <div class="col-12 col-sm-6">
               <q-input
@@ -311,7 +300,7 @@
                 readonly
               />
             </div>
-            <div class="col-12 col-sm-6">
+            <!-- <div class="col-12 col-sm-6">
               <q-input
                 v-model="noticeForm.adjustedSalary"
                 outlined
@@ -323,7 +312,7 @@
                 prefix="₱"
                 readonly
               />
-            </div>
+            </div> -->
 
             <div class="col-12 col-sm-6">
               <q-input
@@ -390,7 +379,6 @@
             </div>
           </div>
           <div class="row q-gutter-sm">
-            <q-btn flat label="Close" @click="exportPreviewOpen = false" />
             <q-btn flat round dense icon="remove" aria-label="Zoom out" @click="zoomOut" />
             <div class="nosa-zoom-readout">{{ Math.round(previewScale * 100) }}%</div>
             <q-btn flat round dense icon="add" aria-label="Zoom in" @click="zoomIn" />
@@ -410,6 +398,7 @@
               :loading="exportingPdf"
               @click="downloadNoticesPdf"
             />
+            <q-btn flat label="Close" @click="exportPreviewOpen = false" />
           </div>
         </q-card-section>
 
@@ -430,86 +419,144 @@
                   </div>
                 </div>
                 <div class="nosa-office-bar">CITY HUMAN RESOURCE MANAGEMENT OFFICE</div>
-                <div class="nosa-document-title">{{ documentTitle(employee) }}</div>
+                <div class="nosa-body-content">
+                  <div class="nosa-budget-box">
+                    <div>TAGUM CITY BUDGET OFFICE</div>
+                    <div>PASSED &amp; REVIEWED</div>
+                  </div>
 
-                <div class="nosa-date">Date: {{ formatDate(asOfDate) }}</div>
-                <div class="nosa-addressee">
-                  <div>{{ noticeFor(employee).name || employee.name }}</div>
-                  <div>{{ noticeFor(employee).position || employee.designation }}</div>
-                  <div>{{ employee.office }}</div>
-                </div>
+                  <div class="nosa-document-title">{{ documentTitle(employee) }}</div>
 
-                <p>Dear {{ noticeFor(employee).heading || employee.firstname || 'Employee' }}:</p>
-                <p>
-                  Pursuant to National Budget Circular No. ____ dated ______________, implementing
-                  Executive Order No. 64 dated August 2, 2024, your {{ payTerm(employee) }} is
-                  hereby {{ isNosi ? 'incremented' : 'adjusted' }} effective
-                  {{ formatDate(noticeFor(employee).effectivityDate || effectivityDate) }}, as
-                  follows:
-                </p>
-                <ol class="nosa-adjustments">
-                  <li>
-                    {{ isNosi ? 'Adjusted monthly basic salary' : adjustedPayLabel(employee) }}
-                    effective
-                    {{ formatDate(noticeFor(employee).effectivityDate || effectivityDate) }}, under
-                    the new Salary Schedule; SG {{ noticeFor(employee).plantilla || '____' }}, Step
-                    {{
-                      isNosi
-                        ? noticeFor(employee).nextStep || '____'
-                        : noticeFor(employee).step || '____'
-                    }}
-                    <span
-                      >₱
-                      {{
-                        formatMoney(
-                          noticeFor(employee).adjustedSalary || noticeFor(employee).previousSalary,
-                        )
-                      }}</span
+                  <div class="nosa-date">
+                    Date: <span class="nosa-date-line">{{ formatDate(asOfDate) }}</span>
+                  </div>
+
+                  <div class="nosa-addressee">
+                    <div class="text-uppercase">
+                      {{ noticeFor(employee).name || employee.name }}
+                    </div>
+                    <div
+                      v-if="
+                        noticeFor(employee).position ||
+                        (employee.designation && employee.designation !== '—')
+                      "
+                      class="text-uppercase"
                     >
-                  </li>
-                  <li>
-                    {{ previousPayLabel(employee) }} as of
-                    {{
-                      noticeFor(employee).previousDate
-                        ? formatDate(noticeFor(employee).previousDate)
-                        : 'December 31, 2025'
-                    }}; SG {{ noticeFor(employee).plantilla || '____' }}, Step
-                    {{ noticeFor(employee).step || '____' }}
-                    <span>₱ {{ formatMoney(noticeFor(employee).previousSalary) }}</span>
-                  </li>
-                  <li>
-                    {{ isNosi ? 'Monthly salary increment' : adjustmentLabel(employee) }} effective
-                    {{ formatDate(noticeFor(employee).effectivityDate || effectivityDate) }} (1-2)
-                    <span>₱ {{ formatMoney(salaryDifference(noticeFor(employee))) }}</span>
-                  </li>
-                </ol>
-                <p>
-                  It is understood that this salary adjustment is subject to review and post-audit,
-                  and to appropriate re-adjustment and refund if found not in order.
-                </p>
-                <p v-if="noticeFor(employee).remarks">
-                  <strong>Remarks:</strong> {{ noticeFor(employee).remarks }}
-                </p>
-                <div class="nosa-signature">
-                  <div>Very truly yours,</div>
-                  <strong>HEAD OF AGENCY</strong>
-                </div>
-                <div class="nosa-footer-details">
-                  <div>
-                    Position Title:
-                    {{
-                      noticeFor(employee).title ||
-                      noticeFor(employee).position ||
-                      employee.designation
-                    }}
+                      {{ noticeFor(employee).position || employee.designation }}
+                    </div>
+                    <div v-if="employee.office && employee.office !== '—'" class="text-uppercase">
+                      {{ employee.office }}
+                    </div>
+                    <div>Tagum City</div>
                   </div>
-                  <div>Salary Grade: {{ noticeFor(employee).plantilla || '____' }}</div>
-                  <div v-if="!isCasual(employee)">
-                    Item No./Unique Item No., FY ____ Personnel Services Itemization
+
+                  <div class="nosa-salutation">
+                    Dear {{ noticeFor(employee).heading || employee.firstname || 'Employee' }}:
                   </div>
-                  <div v-if="!isCasual(employee)">
-                    and/or Plantilla of Personnel:
-                    {{ noticeFor(employee).pmisNo || employee.control_no || '____________' }}
+
+                  <p class="nosa-paragraph">
+                    Pursuant to Local Budget Circular No.
+                    {{ noticeFor(employee).issuanceReference || '____' }} dated
+                    {{
+                      noticeFor(employee).issuanceDate
+                        ? formatDate(noticeFor(employee).issuanceDate)
+                        : '____________'
+                    }}, implementing Executive Order No.
+                    {{ noticeFor(employee).eoNumber || '____' }} dated
+                    {{
+                      noticeFor(employee).eoDate
+                        ? formatDate(noticeFor(employee).eoDate)
+                        : '____________'
+                    }}, your {{ payTerm(employee) }} is hereby
+                    {{ isNosi ? 'incremented' : 'adjusted' }} effective
+                    {{ formatDate(noticeFor(employee).effectivityDate || effectivityDate) }}, as
+                    follows:
+                  </p>
+
+                  <ol class="nosa-adjustments">
+                    <li>
+                      <div class="nosa-adjustment-row">
+                        <div class="nosa-adjustment-text">
+                          {{
+                            isNosi ? 'Adjusted monthly basic salary' : adjustedPayLabel(employee)
+                          }}
+                          effective
+                          {{ formatDate(noticeFor(employee).effectivityDate || effectivityDate) }},
+                          <br />
+                          under the New Salary Schedule; SG
+                          {{ noticeFor(employee).plantilla || '____' }}, Step
+                          {{
+                            isNosi
+                              ? noticeFor(employee).nextStep || '____'
+                              : noticeFor(employee).step || '____'
+                          }}
+                        </div>
+                        <!-- <span class="nosa-amount-line">
+                          ₱ {{ formatMoney(noticeFor(employee).adjustedSalary) }}
+                        </span> -->
+                      </div>
+                    </li>
+                    <li>
+                      <div class="nosa-adjustment-row">
+                        <div class="nosa-adjustment-text">
+                          {{ previousPayLabel(employee) }} as of
+                          {{ formatDate(previousAsOfDate(noticeFor(employee))) }};
+                          <br />
+                          SG
+                          {{ noticeFor(employee).plantilla || '____' }}, Step
+                          {{ noticeFor(employee).step || '____' }}
+                        </div>
+                        <span class="nosa-amount-line">
+                          ₱ {{ formatMoney(noticeFor(employee).previousSalary) }}
+                        </span>
+                      </div>
+                    </li>
+                    <li>
+                      <div class="nosa-adjustment-row">
+                        <div class="nosa-adjustment-text">
+                          {{ isNosi ? 'Monthly salary increment' : adjustmentLabel(employee) }}
+                          effective
+                          {{ formatDate(noticeFor(employee).effectivityDate || effectivityDate) }}
+                        </div>
+                        <!-- <span class="nosa-amount-line">
+                          ₱ {{ formatMoney(salaryDifference(noticeFor(employee))) }}
+                        </span> -->
+                      </div>
+                    </li>
+                  </ol>
+
+                  <p class="nosa-paragraph">
+                    It is understood that this salary adjustment is subject to usual accounting and
+                    auditing rules and regulations, and to appropriate re-adjustment and refund if
+                    found not in order.
+                  </p>
+
+                  <p v-if="noticeFor(employee).remarks" class="nosa-remarks">
+                    <strong>Remarks:</strong> {{ noticeFor(employee).remarks }}
+                  </p>
+
+                  <div class="nosa-signature">
+                    <div>Very truly yours,</div>
+                    <div class="nosa-signatory-name">
+                      {{ employee.mayor || 'HEAD OF AGENCY' }}
+                    </div>
+                  </div>
+
+                  <div class="nosa-footer-details">
+                    <div>
+                      Position Title :
+                      {{
+                        noticeFor(employee).title ||
+                        noticeFor(employee).position ||
+                        (employee.designation !== '—' ? employee.designation : '')
+                      }}
+                    </div>
+                    <div>Salary Grade : {{ noticeFor(employee).plantilla || '____' }}</div>
+                    <div v-if="!isCasual(employee)">
+                      Item No. FY {{ effectivityYear(noticeFor(employee)) }} Plantilla of Personnel
+                      : {{ noticeFor(employee).pmisNo || employee.control_no || '____________' }}
+                    </div>
+                    <div class="nosa-copy-furnished">Copy Furnished: GSIS</div>
                   </div>
                 </div>
               </section>
@@ -527,6 +574,8 @@ import { useQuasar } from 'quasar'
 import { jsPDF } from 'jspdf'
 import html2canvas from 'html2canvas'
 import PageTitle from '@/components/common/PageTitle.vue'
+import libraryService from '@/services/libraryService'
+import lookupService from '@/services/lookupService'
 import noticeService from '@/services/noticeService'
 import { usePaginatedTable } from '@/composables/usePaginatedTable'
 import { PAGINATION_ROWS_PER_PAG_OPTION } from '@/constants/constants'
@@ -554,7 +603,7 @@ const pageSubtitle = computed(() =>
 )
 const today = new Date().toISOString().slice(0, 10)
 const asOfDate = ref(today)
-const effectivityDate = ref('')
+const effectivityDate = ref(today)
 const search = ref('')
 const office = ref(null)
 const employeeStatus = ref('all')
@@ -562,6 +611,18 @@ const selectedEmployees = ref([])
 const updatingAll = ref(false)
 const allOffices = ref([])
 const officeOptions = ref([])
+const salarySchedules = ref([])
+let lookupsLoaded = false
+const REGULAR_STATUSES = new Set([
+  'REGULAR',
+  'PERMANENT',
+  'ELECTIVE',
+  'CO-TERMINOUS',
+  'APPOINTED',
+  'TEMPORARY',
+])
+const REGULAR_SCHEDULE_GROUP = 'REGULAR:ELECTIVE:CO-TERMINOUS:APPOINTED:TEMPORARY'
+const CASUAL_STATUSES = new Set(['CASUAL'])
 const updatedEmployeeIds = ref(new Set())
 const noticeDrafts = ref(new Map())
 const noticeDialog = ref(false)
@@ -588,6 +649,7 @@ const columns = [
   { name: 'designation', label: 'Designation', field: 'designation', align: 'left' },
   { name: 'office', label: 'Office', field: 'office', align: 'left' },
   { name: 'status', label: 'Employee status', field: 'status', align: 'left' },
+  { name: 'rate_flag', label: '', field: 'rate_flag', align: 'left' },
   // { name: 'notice_status', label: 'Update status', field: 'notice_status', align: 'left' },
   { name: 'actions', label: '', field: 'actions', align: 'right' },
 ]
@@ -612,10 +674,11 @@ function createEmptyNoticeForm() {
 
 function mapEmployee(row) {
   const service = row.services || {}
+  const controlNo = String(row.control_no ?? row.ControlNo ?? '').trim()
   return {
     ...row,
-    id: row.id ?? row.control_no,
-    control_no: row.control_no ?? row.ControlNo,
+    id: row.id ?? controlNo,
+    control_no: controlNo,
     name:
       row.fullname ||
       [[row.surname], [row.firstname, row.middlename].filter(Boolean).join(' ')]
@@ -625,9 +688,9 @@ function mapEmployee(row) {
     designation: row.designation || service.designation || '—',
     office: service.office || '—',
     status: service.status || '—',
-    notice_status: updatedEmployeeIds.value.has(row.id)
+    notice_status: updatedEmployeeIds.value.has(row.id ?? controlNo)
       ? 'Updated'
-      : noticeDrafts.value.has(row.id)
+      : noticeDrafts.value.has(row.id ?? controlNo)
         ? 'Prepared'
         : 'Not updated',
   }
@@ -635,7 +698,7 @@ function mapEmployee(row) {
 
 function mapPrintDetail(detail) {
   const service = detail.latest_service || {}
-  const adjustment = detail.salary_adjustment || {}
+  const controlNo = String(detail.control_no ?? '').trim()
   const name =
     detail.name ||
     [[detail.surname], [detail.firstname, detail.middlename].filter(Boolean).join(' ')]
@@ -644,10 +707,14 @@ function mapPrintDetail(detail) {
       .join(', ')
 
   return {
-    id: detail.control_no,
-    control_no: detail.control_no,
+    id: controlNo,
+    control_no: controlNo,
     name,
-    firstname: detail.firstname,
+    firstname: detail.firstname || '',
+    surname: detail.surname || '',
+    middlename: detail.middlename || '',
+    mayor: detail.mayor || '',
+    budgetOfficer: detail.budget_officer || '',
     designation: service.designation || '—',
     office: service.office || '—',
     status: service.status || '—',
@@ -656,70 +723,251 @@ function mapPrintDetail(detail) {
       plantilla: service.grade || '',
       salary: service.rate_month ?? '',
       monthly_salary: service.rate_month ?? '',
+      from_date: service.from_date || '',
+      to_date: service.to_date || '',
     },
-    salaryAdjustment: adjustment,
+  }
+}
+
+function normalizeKeyPart(value) {
+  const str = String(value ?? '').trim()
+  if (!str) return ''
+  return /^\d+$/.test(str) ? String(Number(str)) : str.toUpperCase()
+}
+
+function expandLibraryScheduleRows(rows = []) {
+  const expanded = []
+  rows.forEach((row) => {
+    const status = String(row.Status ?? row.status ?? '').trim()
+    const grade = row.Grade ?? row.salary_grade ?? row.grade ?? ''
+    const effectivity = row.EffectivityDate ?? row.effectivity_date ?? ''
+    const issuanceReference = row.IssuanceReference ?? row.issuance_reference ?? ''
+    for (let step = 1; step <= 8; step += 1) {
+      const salary = row[`step${step}`]
+      if (salary === undefined || salary === null || Number(salary) <= 0) continue
+      expanded.push({
+        status,
+        grade,
+        steps: String(step),
+        salary: Number(salary),
+        effectivityDate: effectivity ? String(effectivity).slice(0, 10) : '',
+        issuanceReference: issuanceReference ? String(issuanceReference).trim() : '',
+      })
+    }
+  })
+  return expanded
+}
+
+function findMatchedSchedule(service = {}) {
+  if (!salarySchedules.value.length) return null
+  const grade = normalizeKeyPart(service.grade ?? service.plantilla)
+  const step = normalizeKeyPart(service.step)
+  const status = String(service.status ?? '')
+    .trim()
+    .toUpperCase()
+  if (!grade || !step || !status) return null
+
+  const matchByStatus = (targetStatus) =>
+    salarySchedules.value.find(
+      (item) =>
+        String(item.status || '')
+          .trim()
+          .toUpperCase() === targetStatus &&
+        normalizeKeyPart(item.grade) === grade &&
+        normalizeKeyPart(item.steps) === step,
+    )
+
+  return (
+    matchByStatus(status) ||
+    (REGULAR_STATUSES.has(status)
+      ? matchByStatus(REGULAR_SCHEDULE_GROUP) ||
+        matchByStatus('REGULAR') ||
+        matchByStatus('PERMANENT')
+      : null)
+  )
+}
+
+function rateComparisonFor(employee) {
+  const service = employee?.services || {}
+  const rawRate = service.rate_month ?? service.salary ?? service.monthly_salary
+  if (rawRate === '' || rawRate === null || rawRate === undefined) {
+    return { flagged: false, currentRate: null, scheduleRate: null }
+  }
+  const currentRate = Number(rawRate)
+  const matched = findMatchedSchedule(service)
+  const scheduleRate = matched ? Number(matched.salary) : NaN
+  if (!Number.isFinite(currentRate) || !Number.isFinite(scheduleRate)) {
+    return { flagged: false, currentRate: null, scheduleRate: null }
+  }
+  return {
+    flagged: Math.round(currentRate * 100) > Math.round(scheduleRate * 100),
+    currentRate,
+    scheduleRate,
+  }
+}
+
+async function ensureLookupsLoaded() {
+  if (lookupsLoaded) return
+  lookupsLoaded = true
+  const [officesRes, lookupSchedulesRes, librarySchedulesRes] = await Promise.allSettled([
+    lookupService.getOffices(),
+    lookupService.getSalarySchedules(),
+    libraryService.getSalarySchedules({ per_page: 50 }),
+  ])
+
+  if (officesRes.status === 'fulfilled') {
+    const officeNames = (officesRes.value.data || [])
+      .map((item) => item.description || item.office_name || item.name)
+      .filter(Boolean)
+    allOffices.value = [...new Set([...allOffices.value, ...officeNames])].sort()
+    officeOptions.value = allOffices.value
+  }
+
+  const combinedSchedules = []
+  if (lookupSchedulesRes.status === 'fulfilled' && Array.isArray(lookupSchedulesRes.value.data)) {
+    combinedSchedules.push(...lookupSchedulesRes.value.data)
+  }
+  if (librarySchedulesRes.status === 'fulfilled') {
+    const paginated = librarySchedulesRes.value.data?.data
+    const libraryRows = Array.isArray(paginated?.data) ? paginated.data : []
+    combinedSchedules.push(...expandLibraryScheduleRows(libraryRows))
+  }
+  salarySchedules.value = combinedSchedules
+}
+
+async function ensureSalarySchedulesForEmployees(employees = []) {
+  await ensureLookupsLoaded()
+  const missingPairs = new Map()
+  employees.forEach((employee) => {
+    const service = employee.services || {}
+    if (findMatchedSchedule(service)) return
+    const grade = String(service.grade ?? service.plantilla ?? '').trim()
+    const status = String(service.status ?? '')
+      .trim()
+      .toUpperCase()
+    if (!grade || !status) return
+    const candidateStatuses = REGULAR_STATUSES.has(status)
+      ? [status, REGULAR_SCHEDULE_GROUP, 'REGULAR', 'PERMANENT']
+      : [status]
+    candidateStatuses.forEach((candidate) => {
+      const key = `${candidate}__${grade}`
+      if (!missingPairs.has(key)) missingPairs.set(key, { status: candidate, grade })
+    })
+  })
+
+  if (!missingPairs.size) return
+
+  const fetched = await Promise.allSettled(
+    Array.from(missingPairs.values()).map(({ status, grade }) =>
+      libraryService.getSalarySchedule(status, grade),
+    ),
+  )
+
+  const addedRows = fetched
+    .filter((res) => res.status === 'fulfilled' && res.value?.data)
+    .map((res) => res.value.data)
+  if (addedRows.length) {
+    salarySchedules.value = [...salarySchedules.value, ...expandLibraryScheduleRows(addedRows)]
   }
 }
 
 function isEligible(status) {
-  const value = String(status || '').toLowerCase()
+  const value = String(status || '')
+    .trim()
+    .toUpperCase()
   if (!value || value === '—') return true
-  if (isNosi.value) return value.includes('regular')
-  if (employeeStatus.value === 'regular') return value.includes('regular')
-  if (employeeStatus.value === 'casual') return value.includes('casual')
-  return value.includes('regular') || value.includes('casual')
+  if (isNosi.value || employeeStatus.value === 'regular') return REGULAR_STATUSES.has(value)
+  if (employeeStatus.value === 'casual') return CASUAL_STATUSES.has(value)
+  return REGULAR_STATUSES.has(value) || CASUAL_STATUSES.has(value)
 }
 
-const { records, pagination, loading, fetchRecords, onRequest, onRowsPerPageChange } =
-  usePaginatedTable(
-    async (params) => {
-      const response = await (isNosi.value
-        ? noticeService.listStepIncrements({
-            ...params,
-            search: search.value || undefined,
-            office: office.value || undefined,
-          })
-        : noticeService.listNosa({
-            ...params,
-            search: search.value || undefined,
-            office: office.value || undefined,
-            status: employeeStatus.value,
-            as_of_date: asOfDate.value || undefined,
-          }))
-      const payload = response.data
-      let rows = (payload.data || []).map(mapEmployee)
+function matchesClientFilters(row) {
+  if (!isEligible(row.status)) return false
+  if (office.value && row.office !== office.value) return false
+  const query = search.value?.trim().toLowerCase()
+  if (query) {
+    const haystack =
+      `${row.control_no || ''} ${row.name || ''} ${row.designation || ''}`.toLowerCase()
+    if (!haystack.includes(query)) return false
+  }
+  return true
+}
 
-      if (!isNosi.value && rows.length) {
-        try {
-          const detailsResponse = await noticeService.getNosaPrintDetails(
-            rows.map((row) => row.control_no).filter(Boolean),
-            effectivityDate.value || undefined,
-          )
-          const detailsByControlNo = new Map(
-            (detailsResponse.data || []).map((detail) => [
-              detail.control_no,
-              mapPrintDetail(detail),
-            ]),
-          )
-          const scheduleEffectivityDate = (detailsResponse.data || []).find(
-            (detail) => detail.salary_adjustment?.effectivity_date,
-          )?.salary_adjustment?.effectivity_date
-          if (scheduleEffectivityDate) effectivityDate.value = scheduleEffectivityDate
-          rows = rows.map((row) => ({ ...row, ...(detailsByControlNo.get(row.control_no) || {}) }))
-        } catch (error) {
-          // The list route still gives a usable employee list if print details are unavailable.
-          console.warn('Unable to enrich NOSA employees with print details.', error)
-        }
-      }
+async function enrichEmployeesWithPrintDetails(employees) {
+  const controlNos = employees.map((employee) => employee.control_no).filter(Boolean)
+  if (!controlNos.length) return employees
 
-      rows = rows.filter((row) => isEligible(row.status))
-      const offices = rows.map((row) => row.office).filter((value) => value && value !== '—')
-      allOffices.value = [...new Set([...allOffices.value, ...offices])].sort()
-      officeOptions.value = allOffices.value
-      return { ...payload, data: rows, total: payload.total }
-    },
-    { initialPagination: { sortBy: 'name', descending: false, rowsPerPage: 10 }, immediate: false },
+  const response = await noticeService.getNosaPrintDetails(controlNos)
+  const detailsByControlNo = new Map(
+    (response.data || []).map((detail) => [
+      String(detail.control_no ?? '').trim(),
+      mapPrintDetail(detail),
+    ]),
   )
+
+  return employees.map((employee) => {
+    const detail = detailsByControlNo.get(employee.control_no)
+    if (!detail) return employee
+    return {
+      ...employee,
+      ...detail,
+      name: employee.name || detail.name,
+      designation:
+        detail.designation && detail.designation !== '—'
+          ? detail.designation
+          : employee.designation,
+    }
+  })
+}
+
+const { records, pagination, loading, fetchRecords, onRequest } = usePaginatedTable(
+  async (params) => {
+    if (!isNosi.value) {
+      await ensureLookupsLoaded()
+    }
+
+    const response = await (isNosi.value
+      ? noticeService.listStepIncrements({
+          page: params.page,
+          per_page: params.per_page,
+          search: search.value?.trim() || undefined,
+        })
+      : noticeService.listNosa({
+          page: params.page,
+          per_page: params.per_page,
+          status: employeeStatus.value || 'all',
+        }))
+    const payload = response.data
+    let rows = (payload.data || []).map(mapEmployee)
+
+    if (!isNosi.value && rows.length) {
+      try {
+        rows = await enrichEmployeesWithPrintDetails(rows)
+        await ensureSalarySchedulesForEmployees(rows)
+      } catch (error) {
+        // The list route still gives a usable employee list if print details are unavailable.
+        console.warn('Unable to enrich NOSA employees with print details.', error)
+      }
+    }
+
+    const rowOffices = rows.map((row) => row.office).filter((value) => value && value !== '—')
+    allOffices.value = [...new Set([...allOffices.value, ...rowOffices])].sort()
+    officeOptions.value = allOffices.value
+
+    rows = rows.filter(matchesClientFilters)
+    return { ...payload, data: rows, total: payload.total }
+  },
+  {
+    initialPagination: { sortBy: 'name', descending: false, rowsPerPage: 10 },
+    immediate: false,
+    onError: (err) => {
+      $q.notify({
+        type: 'negative',
+        message: err?.response?.data?.message || 'Unable to load NOSA employees.',
+      })
+    },
+  },
+)
 
 function refreshTable() {
   selectedEmployees.value = []
@@ -738,28 +986,35 @@ function filterOffices(value, update) {
   })
 }
 
-function openNoticeDialog(employee) {
+function buildNoticeData(employee) {
+  const service = employee.services || {}
+  const designation = employee.designation === '—' ? '' : employee.designation
+  const matchedSchedule = findMatchedSchedule(service)
+  return {
+    ...createEmptyNoticeForm(),
+    pmisNo: employee.control_no || employee.pmid || '',
+    name: employee.name || '',
+    position: designation,
+    title: service.title || designation || '',
+    heading: employee.firstname || '',
+    plantilla: service.plantilla || service.grade || '',
+    step: service.step || '',
+    previousSalary: service.salary ?? service.monthly_salary ?? '',
+    adjustedSalary: matchedSchedule ? matchedSchedule.salary : '',
+    previousDate: service.from_date || '',
+    effectivityDate: effectivityDate.value || matchedSchedule?.effectivityDate || today,
+    issuanceReference: matchedSchedule?.issuanceReference || '',
+  }
+}
+
+async function openNoticeDialog(employee) {
+  await ensureSalarySchedulesForEmployees([employee])
   activeNoticeEmployee.value = employee
   const savedDraft = noticeDrafts.value.get(employee.id)
-  const service = employee.services || {}
-  const adjustment = employee.salaryAdjustment || {}
+  const baseData = buildNoticeData(employee)
   noticeForm.value = savedDraft
     ? { ...savedDraft }
-    : {
-        ...createEmptyNoticeForm(),
-        pmisNo: employee.control_no || employee.pmid || '',
-        name: employee.name || '',
-        position: employee.designation === '—' ? '' : employee.designation,
-        title: service.title || employee.designation || '',
-        heading: employee.name || '',
-        plantilla: service.plantilla || service.plantilla_no || '',
-        step: service.step || '',
-        previousSalary:
-          adjustment.previous_salary ?? service.salary ?? service.monthly_salary ?? '',
-        adjustedSalary: adjustment.adjusted_salary ?? '',
-        previousDate: adjustment.previous_date || '',
-        effectivityDate: adjustment.effectivity_date || effectivityDate.value || today,
-      }
+    : { ...baseData, heading: baseData.heading || baseData.name }
   noticeDialog.value = true
 }
 
@@ -800,7 +1055,7 @@ function closeNoticeDialog() {
 // }
 
 async function updateAllNotices() {
-  if (!effectivityDate.value || updatingAll.value) return
+  if (updatingAll.value) return
 
   updatingAll.value = true
   try {
@@ -808,10 +1063,10 @@ async function updateAllNotices() {
       employeeStatus.value === 'casual'
         ? ['CASUAL']
         : employeeStatus.value === 'regular'
-          ? ['REGULAR:ELECTIVE:CO-TERMINOUS:APPOINTED:TEMPORARY']
-          : ['REGULAR:ELECTIVE:CO-TERMINOUS:APPOINTED:TEMPORARY', 'CASUAL']
+          ? [REGULAR_SCHEDULE_GROUP]
+          : [REGULAR_SCHEDULE_GROUP, 'CASUAL']
     const responses = await Promise.all(
-      statuses.map((status) => noticeService.updateAllNosaSalaries(status, effectivityDate.value)),
+      statuses.map((status) => noticeService.updateAllNosaSalaries(status)),
     )
     const affectedRows = responses.reduce(
       (total, response) => total + Number(response.data?.affected_rows || 0),
@@ -829,9 +1084,14 @@ async function updateAllNotices() {
       icon: 'check_circle',
       message: `${affectedRows} employee${affectedRows === 1 ? '' : 's'} updated.`,
     })
+    await fetchRecords()
   } catch (error) {
     console.error('Failed to update all NOSA notices:', error)
-    $q.notify({ type: 'negative', message: 'Unable to update all NOSA notices. Please try again.' })
+    $q.notify({
+      type: 'negative',
+      message:
+        error?.response?.data?.message || 'Unable to update all NOSA notices. Please try again.',
+    })
   } finally {
     updatingAll.value = false
   }
@@ -849,37 +1109,67 @@ function refreshNoticeStatuses(updated = updatedEmployeeIds.value) {
 }
 
 function statusColor(status) {
-  return String(status).toLowerCase().includes('regular') ? 'positive' : 'secondary'
+  return REGULAR_STATUSES.has(
+    String(status || '')
+      .trim()
+      .toUpperCase(),
+  )
+    ? 'positive'
+    : 'secondary'
 }
 
 function formatDate(value) {
+  if (!value) return '______________'
   return new Intl.DateTimeFormat('en-PH', { dateStyle: 'long' }).format(
     new Date(`${value}T00:00:00`),
   )
 }
 
 function noticeFor(employee) {
-  return (
-    noticeDrafts.value.get(employee.id) || {
-      name: employee.name,
-      position: employee.designation,
-      title: employee.designation,
-      effectivityDate: effectivityDate.value,
-    }
-  )
+  return noticeDrafts.value.get(employee.id) || buildNoticeData(employee)
 }
 
 function formatMoney(value) {
+  if (value === '' || value === null || value === undefined) return '____________'
   const amount = Number(value)
   return Number.isFinite(amount)
     ? amount.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : '____________'
 }
 
-function salaryDifference(draft) {
-  const adjusted = Number(draft.adjustedSalary || draft.previousSalary)
-  const previous = Number(draft.previousSalary)
-  return Number.isFinite(adjusted) && Number.isFinite(previous) ? adjusted - previous : ''
+// function salaryDifference(draft) {
+//   const hasPrevious =
+//     draft.previousSalary !== '' &&
+//     draft.previousSalary !== null &&
+//     draft.previousSalary !== undefined
+//   const hasAdjusted =
+//     draft.adjustedSalary !== '' &&
+//     draft.adjustedSalary !== null &&
+//     draft.adjustedSalary !== undefined
+//   if (!hasPrevious || !hasAdjusted) return ''
+
+//   const adjusted = Number(draft.adjustedSalary)
+//   const previous = Number(draft.previousSalary)
+//   return Number.isFinite(adjusted) && Number.isFinite(previous) ? adjusted - previous : ''
+// }
+
+function previousAsOfDate(notice) {
+  const eff = notice.effectivityDate || effectivityDate.value
+  if (eff) {
+    const date = new Date(`${eff}T00:00:00`)
+    if (!Number.isNaN(date.getTime())) {
+      date.setDate(date.getDate() - 1)
+      return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(
+        date.getDate(),
+      ).padStart(2, '0')}`
+    }
+  }
+  return notice.previousDate || ''
+}
+
+function effectivityYear(notice) {
+  const eff = notice.effectivityDate || effectivityDate.value || today
+  return String(eff).slice(0, 4) || '____'
 }
 
 function isCasual(employee) {
@@ -936,17 +1226,9 @@ async function openExportPreview() {
   if (!isNosi.value) {
     loadingPrintDetails.value = true
     try {
-      const controlNos = selectedEmployees.value
-        .map((employee) => employee.control_no)
-        .filter(Boolean)
-      const response = await noticeService.getNosaPrintDetails(controlNos, effectivityDate.value)
-      const detailsByControlNo = new Map(
-        (response.data || []).map((detail) => [detail.control_no, mapPrintDetail(detail)]),
-      )
-      selectedEmployees.value = selectedEmployees.value.map((employee) => ({
-        ...employee,
-        ...(detailsByControlNo.get(employee.control_no) || {}),
-      }))
+      const enriched = await enrichEmployeesWithPrintDetails(selectedEmployees.value)
+      await ensureSalarySchedulesForEmployees(enriched)
+      selectedEmployees.value = enriched
     } catch (error) {
       console.error('Failed to load NOSA print details:', error)
       $q.notify({ type: 'warning', message: 'Showing the available notice details.' })
@@ -1037,16 +1319,16 @@ watch([search, office, employeeStatus, asOfDate], () => {
   if (!isNosi.value) refreshTable()
 })
 
-watch(effectivityDate, () => {
-  if (!isNosi.value && effectivityDate.value) refreshTable()
-})
-
-fetchRecords()
+fetchRecords().catch(() => {})
 </script>
 
 <style scoped>
 .nosa-card {
   border-color: rgba(0, 0, 0, 0.1);
+}
+.rate-flag-badge {
+  font-weight: 600;
+  padding: 4px 8px;
 }
 .prepare-notice-btn {
   min-height: 34px;
@@ -1146,13 +1428,6 @@ fetchRecords()
 .refresh-btn {
   margin-bottom: 2px;
 }
-.rows-select {
-  width: 76px;
-}
-.rows-select :deep(.q-field__control) {
-  min-height: 34px;
-  height: 34px;
-}
 .nosa-export {
   width: 1040px;
   max-width: 95vw;
@@ -1244,53 +1519,101 @@ fetchRecords()
   line-height: 1;
 }
 
+.nosa-body-content {
+  padding: 12px 34px 0;
+  font-family: 'Times New Roman', Times, Georgia, serif;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #111;
+}
+
+.nosa-budget-box {
+  width: 220px;
+  min-height: 62px;
+  margin: 4px 0 10px auto;
+  padding: 4px 8px;
+  border: 1px solid #222;
+  font-family: Arial, sans-serif;
+  font-size: 9px;
+  line-height: 1.3;
+}
+
 .nosa-document-title {
-  margin: 50px 0 12px;
-  font-size: 15px;
+  margin: 8px 0 18px;
+  font-size: 18px;
   font-weight: 700;
   text-align: center;
+  letter-spacing: 0.3px;
 }
 .nosa-date {
-  margin: 20px 0 22px;
+  margin: 14px 0 22px;
   text-align: right;
+}
+.nosa-date-line {
+  display: inline-block;
+  min-width: 170px;
+  border-bottom: 1px solid #222;
+  text-align: center;
+  padding: 0 6px 1px;
 }
 .nosa-addressee {
-  min-height: 70px;
-  margin-bottom: 24px;
-  line-height: 1.55;
-  text-transform: uppercase;
+  min-height: 60px;
+  margin-bottom: 18px;
+  line-height: 1.45;
+}
+.nosa-salutation {
+  margin-bottom: 12px;
+}
+.nosa-paragraph {
+  margin: 0 0 14px;
+  text-indent: 36px;
+  text-align: justify;
 }
 .nosa-adjustments {
-  padding-left: 26px;
+  margin: 10px 0 14px;
+  padding-left: 52px;
 }
 .nosa-adjustments li {
-  position: relative;
-  min-height: 44px;
-  margin: 13px 0;
-  padding-right: 120px;
+  margin: 12px 0;
+  padding-left: 6px;
 }
-.nosa-adjustments span {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  min-width: 105px;
-  border-bottom: 1px solid #555;
+.nosa-adjustment-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 20px;
+}
+.nosa-adjustment-text {
+  flex: 1;
+}
+.nosa-amount-line {
+  flex: 0 0 130px;
+  border-bottom: 1px solid #222;
   text-align: right;
+  font-weight: 700;
+  padding-bottom: 1px;
+  white-space: nowrap;
+}
+.nosa-remarks {
+  margin: 8px 0 12px;
 }
 .nosa-signature {
-  width: 180px;
-  margin: 44px 0 24px auto;
+  width: 240px;
+  margin: 34px 16px 36px auto;
   text-align: center;
 }
-.nosa-signature strong {
-  display: block;
-  margin-top: 70px;
-  border-top: 1px solid #333;
-  font-size: 11px;
+.nosa-signatory-name {
+  margin-top: 56px;
+  font-weight: 700;
+  text-transform: uppercase;
 }
 .nosa-footer-details {
-  margin-top: 28px;
-  font-size: 11px;
+  margin-top: 24px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.nosa-copy-furnished {
+  margin-top: 16px;
 }
 
 .official-page .preview-header {
