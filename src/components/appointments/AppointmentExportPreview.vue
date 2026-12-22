@@ -120,317 +120,420 @@
           </div>
 
           <!-- PLANTILLA EXPORT PDF -->
-          <div ref="previewPages" class="pages" :style="{ zoom: scale }" @dblclick="scale = 1">
-            <CasualPlantillaDocument
-              v-if="isCasual && isPlantilla"
-              :form-number="plantillaForm"
-              :employees="employees"
-              :hrmo-name="hrmoName"
-              :hrmo-position="hrmoPosition"
-              :mayor-name="mayorName"
-              :mayor-position="mayorPosition"
-              :issued-date="issuedDate"
-              :resolution-no="resolutionNo"
-              :accreditation-date="accreditationDate"
-            />
+          <div class="pages-stage">
+            <div ref="previewPages" class="pages" :style="{ zoom: scale }" @dblclick="scale = 1">
+              <CasualPlantillaDocument
+                v-if="isCasual && isPlantilla"
+                :form-number="plantillaForm"
+                :employees="employees"
+                :hrmo-name="hrmoName"
+                :hrmo-position="hrmoPosition"
+                :mayor-name="mayorName"
+                :mayor-position="mayorPosition"
+                :issued-date="issuedDate"
+                :resolution-no="resolutionNo"
+                :accreditation-date="accreditationDate"
+              />
 
-            <!-- RAI EXPORT EXCEL -->
-            <template v-else-if="isCasual">
-              <section v-if="isRai" class="page rai">
-                <header class="rai-header">
-                  <div class="rai-form">
-                    <em><strong>Enhanced CS Form No. 2</strong><br />Revised 2025</em>
-                  </div>
-                  <div class="rai-accredited">For Use of Accredited Agencies Only</div>
-                  <div class="rai-title">
-                    <strong>REPORT ON APPOINTMENTS ISSUED (RAI)</strong
-                    ><em
-                      >For the month of <span>{{ reportMonth }}</span></em
-                    >
-                  </div>
-                  <div class="rai-csc-use"><em>For CSC RO/FO's use:</em><br />Date Received:</div>
-                  <div class="rai-agency">
-                    <strong>AGENCY:</strong><span>LGU - TAGUM CITY</span>
-                  </div>
-                  <div class="rai-resolution">CSC Resolution No:<span></span></div>
-                  <div class="rai-instructions">
-                    <strong>INSTRUCTIONS</strong>
-                    <ol>
-                      <li>Fill out the data needed in the form completely and accurately.</li>
-                      <li>Do not abbreviate entries in the form.</li>
-                      <li>
-                        Accomplish the Checklist of Common Requirements and sign the certification.
-                      </li>
-                      <li>
-                        Submit the duly accomplished form in electronic and printed copy (2 copies)
-                        to the CSC Field Office<br />together with the original CSC copy of
-                        appointments and supporting documents within the 30th day of the succeeding
-                        month.
-                      </li>
-                    </ol>
-                  </div>
-                </header>
-                <div class="rai-caption">Pertinent data on appointment/s issued</div>
-                <table class="rai-table">
-                  <colgroup>
-                    <col class="rai-col-number" />
-                    <col class="rai-col-date" />
-                    <col class="rai-col-last-name" />
-                    <col class="rai-col-first-name" />
-                    <col class="rai-col-extension" />
-                    <col class="rai-col-middle-name" />
-                    <col class="rai-col-sex" />
-                    <col class="rai-col-pwd" />
-                    <col class="rai-col-level" />
-                    <col class="rai-col-position" />
-                    <col class="rai-col-item" />
-                    <col class="rai-col-grade" />
-                    <col class="rai-col-rate" />
-                    <col class="rai-col-status" />
-                    <col class="rai-col-period" />
-                    <col class="rai-col-nature" />
-                    <col class="rai-col-publication-date" />
-                    <col class="rai-col-publication-code" />
-                    <col class="rai-col-identification" />
-                    <col class="rai-col-validation" />
-                    <col class="rai-col-action-date" />
-                    <col class="rai-col-release-date" />
-                  </colgroup>
-                  <thead>
-                    <tr>
-                      <th rowspan="2" class="rai-no"></th>
-                      <th rowspan="2">Date Issued/<br />Effectivity<br />(mm/dd/yyyy)</th>
-                      <th colspan="4">NAME OF APPOINTEE/S</th>
-                      <th rowspan="2">Sex (M/F)</th>
-                      <th rowspan="2">PWD (Y/N)</th>
-                      <th rowspan="2">
-                        Level of<br />Position<br />(1<sup>st</sup>/2<sup>nd</sup>)
-                      </th>
-                      <th rowspan="2">
-                        POSITION TITLE<br />(indicate parenthetical title, if applicable)
-                      </th>
-                      <th rowspan="2">ITEM NO.</th>
-                      <th rowspan="2">SALARY/<br />JOB/ PAY<br />GRADE</th>
-                      <th rowspan="2">SALARY RATE<br />(Monthly)</th>
-                      <th rowspan="2">EMPLOYMENT<br />STATUS</th>
-                      <th rowspan="2">
-                        PERIOD OF EMPLOYMENT<br />(For Temporary, Casual/<br />Contractual
-                        Appointments)<br />(mm/dd/yyyy to mm/dd/yyyy)
-                      </th>
-                      <th rowspan="2">NATURE OF<br />APPOINTMENT</th>
-                      <th colspan="2">PUBLICATION</th>
-                      <th colspan="4">CSC ACTION</th>
-                    </tr>
-                    <tr>
-                      <th>Last Name</th>
-                      <th>First Name</th>
-                      <th>Name Extension<br />(Jr./III)</th>
-                      <th>Middle Name</th>
-                      <th>
-                        DATE<br />(Indicate period of publication)<br />(mm/dd/yyyy to mm/dd/yyyy)
-                      </th>
-                      <th>
-                        CODE<br />(CSC Bulletin of Vacant Positions, Agency Website, Newspaper,
-                        etc.)
-                      </th>
-                      <th>Appointment Identification No.</th>
-                      <th>V-Validated INV-Invalidated</th>
-                      <th>Date of Action<br />(mm/dd/yyyy)</th>
-                      <th>Date of Release<br />(mm/dd/yyyy)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr v-for="(row, index) in raiRows" :key="row.id || `rai-row-${index}`">
-                      <td>{{ index < employees.length ? index + 1 : '' }}</td>
-                      <td>{{ index < employees.length ? shortDate(issuedDate) : '' }}</td>
-                      <td>{{ row.surname }}</td>
-                      <td>{{ row.firstname }}</td>
-                      <td></td>
-                      <td>{{ row.middlename }}</td>
-                      <td>{{ row.sex }}</td>
-                      <td>{{ row.pwd || (index < employees.length ? 'N' : '') }}</td>
-                      <td></td>
-                      <td>{{ row.designation }}</td>
-                      <td>{{ row.item_no }}</td>
-                      <td>{{ row.grade }}</td>
-                      <td>{{ row.rate_month ? money(row.rate_month) : '' }}</td>
-                      <td>{{ index < employees.length ? 'CASUAL' : '' }}</td>
-                      <td>
-                        {{
-                          row.from_date
-                            ? `${shortDate(row.from_date)} to ${shortDate(row.to_date)}`
-                            : ''
-                        }}
-                      </td>
-                      <td>
-                        {{
-                          index < employees.length ? row.nature_of_appointment || 'APPOINTMENT' : ''
-                        }}
-                      </td>
-                      <td></td>
-                      <td></td>
-                      <td></td>
-                      <td></td>
-                      <td></td>
-                      <td></td>
-                    </tr>
-                  </tbody>
-                </table>
-                <footer class="rai-footer">
-                  <div class="rai-certification">
-                    <div>
-                      <strong>CERTIFICATION:</strong>
-                      <p>
-                        This is to certify that the information contained in this report are true,
-                        correct, and complete based on the Plantilla of Personnel and appointment/s
-                        issued.
-                      </p>
-                    </div>
-                    <div class="rai-signature">
-                      <strong>{{ hrmoName || 'JANYLENE A. PALERMO, MM' }}</strong
-                      ><br />{{ hrmoPosition }}
-                    </div>
-                  </div>
-                  <div class="rai-certification">
-                    <div>
-                      <strong>CERTIFICATION:</strong>
-                      <p>
-                        This is to certify that the appointment/s issued is/are in accordance with
-                        existing Civil Service Law, rules, and regulations.
-                      </p>
-                    </div>
-                    <div class="rai-signature">
-                      <strong>{{ mayorName || 'REY T. UY' }}</strong
-                      ><br />City Mayor
-                    </div>
-                  </div>
-                  <div class="rai-post-audit">
-                    <strong>Post-Audited by:</strong>
-                    <div class="rai-signature">CSC Official</div>
-                  </div>
-                  <div class="rai-remarks">
-                    <em class="rai-remarks-use">For CSC Use Only:</em>
-                    <div class="rai-remarks-grid">
-                      <div class="rai-remarks-row">
-                        <strong>REMARKS/COMMENTS/RECOMMENDATIONS</strong>
-                        (e.g. Reasons for Invalidation):
+              <!-- RAI EXPORT EXCEL -->
+              <template v-else-if="isCasual">
+                <template v-if="isRai">
+                  <section class="page rai">
+                    <header class="rai-header">
+                      <div class="rai-form">
+                        <em><strong>Enhanced CS Form No. 2</strong><br />Revised 2025</em>
                       </div>
-                      <div class="rai-remarks-row"></div>
-                      <div class="rai-remarks-row"></div>
-                      <div class="rai-remarks-row"></div>
-                      <div class="rai-remarks-row"></div>
+                      <div class="rai-accredited">For Use of Accredited Agencies Only</div>
+                      <div class="rai-title">
+                        <strong>REPORT ON APPOINTMENTS ISSUED (RAI)</strong
+                        ><em
+                          >For the month of <span>{{ reportMonth }}</span></em
+                        >
+                      </div>
+                      <div class="rai-csc-use">
+                        <em>For CSC RO/FO's use:</em><br />Date Received:
+                      </div>
+                      <div class="rai-agency">
+                        <strong>AGENCY:</strong><span>LGU - TAGUM CITY</span>
+                      </div>
+                      <div class="rai-resolution">CSC Resolution No:<span></span></div>
+                      <div class="rai-instructions">
+                        <strong>INSTRUCTIONS</strong>
+                        <ol>
+                          <li>Fill out the data needed in the form completely and accurately.</li>
+                          <li>Do not abbreviate entries in the form.</li>
+                          <li>
+                            Accomplish the Checklist of Common Requirements and sign the
+                            certification.
+                          </li>
+                          <li>
+                            Submit the duly accomplished form in electronic and printed copy (2
+                            copies) to the CSC Field Office<br />together with the original CSC copy
+                            of appointments and supporting documents within the 30th day of the
+                            succeeding month.
+                          </li>
+                        </ol>
+                      </div>
+                    </header>
+                    <div class="rai-caption">Pertinent data on appointment/s issued</div>
+                    <table class="rai-table">
+                      <colgroup>
+                        <col class="rai-col-number" />
+                        <col class="rai-col-date" />
+                        <col class="rai-col-last-name" />
+                        <col class="rai-col-first-name" />
+                        <col class="rai-col-extension" />
+                        <col class="rai-col-middle-name" />
+                        <col class="rai-col-sex" />
+                        <col class="rai-col-pwd" />
+                        <col class="rai-col-level" />
+                        <col class="rai-col-position" />
+                        <col class="rai-col-item" />
+                        <col class="rai-col-grade" />
+                        <col class="rai-col-rate" />
+                        <col class="rai-col-status" />
+                        <col class="rai-col-period" />
+                        <col class="rai-col-nature" />
+                        <col class="rai-col-publication-date" />
+                        <col class="rai-col-publication-code" />
+                        <col class="rai-col-identification" />
+                        <col class="rai-col-validation" />
+                        <col class="rai-col-action-date" />
+                        <col class="rai-col-release-date" />
+                      </colgroup>
+                      <thead>
+                        <tr>
+                          <th rowspan="2" class="rai-no"></th>
+                          <th rowspan="2">Date Issued/<br />Effectivity<br />(mm/dd/yyyy)</th>
+                          <th colspan="4">NAME OF APPOINTEE/S</th>
+                          <th rowspan="2">Sex (M/F)</th>
+                          <th rowspan="2">PWD (Y/N)</th>
+                          <th rowspan="2">
+                            Level of<br />Position<br />(1<sup>st</sup>/2<sup>nd</sup>)
+                          </th>
+                          <th rowspan="2">
+                            POSITION TITLE<br />(indicate parenthetical title, if applicable)
+                          </th>
+                          <th rowspan="2">ITEM NO.</th>
+                          <th rowspan="2">SALARY/<br />JOB/ PAY<br />GRADE</th>
+                          <th rowspan="2">SALARY RATE<br />(Monthly)</th>
+                          <th rowspan="2">EMPLOYMENT<br />STATUS</th>
+                          <th rowspan="2">
+                            PERIOD OF EMPLOYMENT<br />(For Temporary, Casual/<br />Contractual
+                            Appointments)<br />(mm/dd/yyyy to mm/dd/yyyy)
+                          </th>
+                          <th rowspan="2">NATURE OF<br />APPOINTMENT</th>
+                          <th colspan="2">PUBLICATION</th>
+                          <th colspan="4">CSC ACTION</th>
+                        </tr>
+                        <tr>
+                          <th>Last Name</th>
+                          <th>First Name</th>
+                          <th>Name Extension<br />(Jr./III)</th>
+                          <th>Middle Name</th>
+                          <th>
+                            DATE<br />(Indicate period of publication)<br />(mm/dd/yyyy to
+                            mm/dd/yyyy)
+                          </th>
+                          <th>
+                            CODE<br />(CSC Bulletin of Vacant Positions, Agency Website, Newspaper,
+                            etc.)
+                          </th>
+                          <th>Appointment Identification No.</th>
+                          <th>V-Validated INV-Invalidated</th>
+                          <th>Date of Action<br />(mm/dd/yyyy)</th>
+                          <th>Date of Release<br />(mm/dd/yyyy)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr v-for="(row, index) in raiRows" :key="row.id || `rai-row-${index}`">
+                          <td>{{ index < employees.length ? index + 1 : '' }}</td>
+                          <td>{{ index < employees.length ? shortDate(issuedDate) : '' }}</td>
+                          <td>{{ row.surname }}</td>
+                          <td>{{ row.firstname }}</td>
+                          <td></td>
+                          <td>{{ row.middlename }}</td>
+                          <td>{{ row.sex }}</td>
+                          <td>{{ row.pwd || (index < employees.length ? 'N' : '') }}</td>
+                          <td></td>
+                          <td>{{ row.designation }}</td>
+                          <td>{{ row.item_no }}</td>
+                          <td>{{ row.grade }}</td>
+                          <td>{{ row.rate_month ? money(row.rate_month) : '' }}</td>
+                          <td>{{ index < employees.length ? 'CASUAL' : '' }}</td>
+                          <td>
+                            {{
+                              row.from_date
+                                ? `${shortDate(row.from_date)} to ${shortDate(row.to_date)}`
+                                : ''
+                            }}
+                          </td>
+                          <td>
+                            {{
+                              index < employees.length
+                                ? row.nature_of_appointment || 'APPOINTMENT'
+                                : ''
+                            }}
+                          </td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                          <td></td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <footer class="rai-footer">
+                      <div class="rai-certification">
+                        <div>
+                          <strong>CERTIFICATION:</strong>
+                          <p>
+                            This is to certify that the information contained in this report are
+                            true, correct, and complete based on the Plantilla of Personnel and
+                            appointment/s issued.
+                          </p>
+                        </div>
+                        <div class="rai-signature">
+                          <strong>{{ hrmoName || 'JANYLENE A. PALERMO, MM' }}</strong
+                          ><br />{{ hrmoPosition }}
+                        </div>
+                      </div>
+                      <div class="rai-certification">
+                        <div>
+                          <strong>CERTIFICATION:</strong>
+                          <p>
+                            This is to certify that the appointment/s issued is/are in accordance
+                            with existing Civil Service Law, rules, and regulations.
+                          </p>
+                        </div>
+                        <div class="rai-signature">
+                          <strong>{{ mayorName || 'REY T. UY' }}</strong
+                          ><br />City Mayor
+                        </div>
+                      </div>
+                      <div class="rai-post-audit">
+                        <strong>Post-Audited by:</strong>
+                        <div class="rai-signature">CSC Official</div>
+                      </div>
+                      <div class="rai-remarks">
+                        <em class="rai-remarks-use">For CSC Use Only:</em>
+                        <div class="rai-remarks-grid">
+                          <div class="rai-remarks-row">
+                            <strong>REMARKS/COMMENTS/RECOMMENDATIONS</strong>
+                            (e.g. Reasons for Invalidation):
+                          </div>
+                          <div class="rai-remarks-row"></div>
+                          <div class="rai-remarks-row"></div>
+                          <div class="rai-remarks-row"></div>
+                          <div class="rai-remarks-row"></div>
+                        </div>
+                      </div>
+                    </footer>
+                  </section>
+
+                  <section class="page rai rai-checklist">
+                    <table class="rai-checklist-table">
+                      <colgroup>
+                        <col class="rai-checklist-col-no" />
+                        <col class="rai-checklist-col-req" />
+                        <col class="rai-checklist-col-office" />
+                        <col class="rai-checklist-col-office" />
+                      </colgroup>
+                      <thead>
+                        <tr class="rai-checklist-title-row">
+                          <th colspan="2">CHECKLIST OF COMMON REQUIREMENTS</th>
+                          <th>HRMO</th>
+                          <th>CSC FO</th>
+                        </tr>
+                        <tr class="rai-checklist-instructions-row">
+                          <th colspan="4">
+                            Instructions: Put a check if the requirements are complete. If
+                            incomplete, use the space provided to indicate the name of appointee and
+                            the lacking requirement/s.
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr
+                          v-for="item in raiChecklistItems"
+                          :key="item.number"
+                          class="rai-checklist-item-row"
+                        >
+                          <td class="rai-checklist-no">{{ item.number }}</td>
+                          <td class="rai-checklist-req">{{ item.text }}</td>
+                          <td></td>
+                          <td></td>
+                        </tr>
+                        <tr class="rai-checklist-cert-row">
+                          <td colspan="2" class="rai-checklist-spacer"></td>
+                          <td class="rai-checklist-cert">
+                            <div class="rai-checklist-cert-box">
+                              <p>
+                                This is to certify that I have checked the veracity, authenticity,
+                                and completeness of all the requirements in support of the
+                                appointments attached herein.
+                              </p>
+                              <div class="rai-checklist-sign">HRMO</div>
+                            </div>
+                          </td>
+                          <td class="rai-checklist-cert">
+                            <div class="rai-checklist-cert-box">
+                              <p>
+                                This is to certify that I have checked all the requirements in
+                                support of the appointments attached herein and found these to be [
+                                &nbsp; ] complete / [ &nbsp; ] lacking.
+                              </p>
+                              <div class="rai-checklist-sign">CSC FO Receiving Officer</div>
+                            </div>
+                          </td>
+                        </tr>
+                      </tbody>
+                    </table>
+                    <div class="rai-checklist-page-number">Page 2 of 2</div>
+                  </section>
+                </template>
+
+                <section v-else-if="document === 'certificate'" class="page certificate">
+                  <header class="certificate-header">
+                    <div class="certificate-form">
+                      <strong>CS Form No. 13</strong><br />Series of 2025
+                    </div>
+                    <img :src="tagumLogo" alt="City of Tagum Seal" class="certificate-seal" />
+                    <div class="certificate-government">
+                      <div>REPUBLIC OF THE PHILIPPINES</div>
+                      <div>PROVINCE OF DAVAO DEL NORTE</div>
+                      <strong>CITY OF TAGUM</strong>
+                    </div>
+                  </header>
+                  <div class="certificate-bar"></div>
+                  <h1 class="certificate-title">
+                    CERTIFICATION FOR APPOINTMENTS ISSUED IN<br />LOCAL GOVERNMENT UNITS (LGUs)
+                  </h1>
+                  <div class="certificate-content">
+                    <p class="certificate-statement">
+                      This is to certify that all pertinent provisions of Sec. 325 of RA No. 7160
+                      (Local Government Code of 1991) have been complied with relative to the
+                      appointments issued on {{ longDate(issuedDate) }}.
+                    </p>
+                    <div class="certificate-names">
+                      <strong>1. {{ names }} ({{ displayEmployees.length }})</strong><br /><em
+                        >***Nothing follows***</em
+                      >
+                    </div>
+                    <div class="certificate-signature">
+                      <strong>{{ mayorName || 'City Mayor' }}</strong
+                      ><br />{{ mayorPosition }}
+                    </div>
+                    <div class="certificate-date">
+                      Date: <u>{{ longDate(issuedDate) }}</u>
+                    </div>
+                    <h1 class="certificate-funds">CERTIFICATION ON AVAILABILITY OF FUNDS</h1>
+                    <p class="certificate-statement certificate-funds-statement">
+                      This is to certify that funds are available pursuant to {{ ordinance }}.
+                    </p>
+                    <div class="certificate-names">
+                      <strong>1. {{ names }} ({{ displayEmployees.length }})</strong><br /><em
+                        >***Nothing follows***</em
+                      >
+                    </div>
+                    <div class="certificate-signature">
+                      <strong>{{ accountantName || 'City Accountant' }}</strong
+                      ><br />{{ accountantPosition }}
+                    </div>
+                    <div class="certificate-date">
+                      Date: <u>{{ longDate(issuedDate) }}</u>
                     </div>
                   </div>
-                </footer>
-              </section>
+                </section>
 
-              <section v-else-if="document === 'certificate'" class="page certificate">
-                <header class="certificate-header">
-                  <div class="certificate-form">
-                    <strong>CS Form No. 13</strong><br />Series of 2025
-                  </div>
-                  <img :src="tagumLogo" alt="City of Tagum Seal" class="certificate-seal" />
-                  <div class="certificate-government">
-                    <div>REPUBLIC OF THE PHILIPPINES</div>
-                    <div>PROVINCE OF DAVAO DEL NORTE</div>
-                    <strong>CITY OF TAGUM</strong>
-                  </div>
-                </header>
-                <div class="certificate-bar"></div>
-                <h1 class="certificate-title">
-                  CERTIFICATION FOR APPOINTMENTS ISSUED IN<br />LOCAL GOVERNMENT UNITS (LGUs)
-                </h1>
-                <div class="certificate-content">
-                  <p class="certificate-statement">
-                    This is to certify that all pertinent provisions of Sec. 325 of RA No. 7160
-                    (Local Government Code of 1991) have been complied with relative to the
-                    appointments issued on {{ longDate(issuedDate) }}.
-                  </p>
-                  <div class="certificate-names">
-                    <strong>1. {{ names }} ({{ displayEmployees.length }})</strong><br /><em
-                      >***Nothing follows***</em
-                    >
-                  </div>
-                  <div class="certificate-signature">
-                    <strong>{{ mayorName || 'City Mayor' }}</strong
-                    ><br />{{ mayorPosition }}
-                  </div>
-                  <div class="certificate-date">
-                    Date: <u>{{ longDate(issuedDate) }}</u>
-                  </div>
-                  <h1 class="certificate-funds">CERTIFICATION ON AVAILABILITY OF FUNDS</h1>
-                  <p class="certificate-statement certificate-funds-statement">
-                    This is to certify that funds are available pursuant to {{ ordinance }}.
-                  </p>
-                  <div class="certificate-names">
-                    <strong>1. {{ names }} ({{ displayEmployees.length }})</strong><br /><em
-                      >***Nothing follows***</em
-                    >
-                  </div>
-                  <div class="certificate-signature">
-                    <strong>{{ accountantName || 'City Accountant' }}</strong
-                    ><br />{{ accountantPosition }}
-                  </div>
-                  <div class="certificate-date">
-                    Date: <u>{{ longDate(issuedDate) }}</u>
-                  </div>
-                </div>
-              </section>
+                <section v-else v-for="row in displayEmployees" :key="row.id" class="page oath">
+                  <header class="oath-header">
+                    <img :src="tagumLogo" alt="City of Tagum Seal" class="oath-seal" />
+                    <div class="oath-government">
+                      <div>REPUBLIC OF THE PHILIPPINES</div>
+                      <div>PROVINCE OF DAVAO DEL NORTE</div>
+                      <strong>CITY OF TAGUM</strong>
+                    </div>
+                  </header>
+                  <div class="oath-bar"></div>
 
-              <section v-else v-for="row in displayEmployees" :key="row.id" class="page oath">
-                <div class="government">
-                  Republika ng Pilipinas<br />Lalawigan ng Davao<br />Lungsod ng Tagum
-                </div>
+                  <div class="oath-form-stamps">
+                    <div><strong>SS Porma Blg. 32</strong><br /><em>CS Form No. 32</em></div>
+                    <div><strong>Narebisa 2025</strong><br /><em>Revised 2025</em></div>
+                  </div>
 
-                <h1 class="oath-heading"><strong>PANUNUMPA SA KATUNGKULAN</strong></h1>
+                  <div class="oath-title-block">
+                    <h1 class="oath-heading">PANUNUMPA SA KATUNGKULAN</h1>
+                    <div class="oath-subtitle">OATH OF OFFICE</div>
+                  </div>
 
-                <p class="oath-statement">
-                  Ako, si
-                  <strong
-                    ><u>{{ name(row) }}</u></strong
-                  >
-                  ng <strong><u>PAMAHALAANG LOKAL NG LUNGSOD NG TAGUM</u></strong> na
-                  (hinirang/itinalaga) sa katungkulan bilang
-                  <strong><u>KASWAL NA EMPLEYADO</u></strong> ay taimtim na nanunumpa na tutuparin
-                  ko ng buong husay at katapatan sa abot ng aking kakayahan, ang mga tungkulin ng
-                  aking kasalukuyang katungkulan at iba pang pagkaraan nito’y gagampanan ko sa
-                  ilalim ng Republika ng Pilipinas, na aking itataguyod at ipagtatanggol ang mga
-                  Saligang Batas ng Pilipinas; na tunay na mananalig at tatalima ako rito; na
-                  susundin ko ang mga batas, mga kautusang legal, at mga dekretong ipinaliliwanag ng
-                  mga sadyang itinalagang may kapangyarihan ng Republika ng Pilipinas; at kusa kong
-                  babalikatín ang pananagutang ito, nang walang ano mang pasubali o hanggaring
-                  umiwas.
-                </p>
-                <div class="god">KASIHAN NAWA AKO NG DIYOS</div>
-                <div class="oath-sign">
-                  <strong>{{ name(row) }}</strong>
-                  <br />
-                </div>
-                <div class="oath-case">
-                  <em>
-                    Sedula Klase ____ Blg. ____<br />Kinuha sa Lungsod ng Tagum<br />Petsa
-                    ____________
-                  </em>
-                </div>
-                <div class="line"></div>
-                <p class="oath-closing">
-                  Nilagdaan at pinanumpaan sa harap ko ngayong {{ longDate(issuedDate) }}, sa
-                  {{ venue }}, Lalawigan ng Davao, Pilipinas.
-                </p>
-                <div class="mayor">
-                  <strong>{{ mayorName || 'City Mayor' }}</strong
-                  ><br />{{ mayorPosition }}
-                </div>
-              </section>
-            </template>
+                  <div class="oath-body">
+                    <p class="oath-content">
+                      <span v-for="(word, idx) in oathWords(row)" :key="idx" class="oath-phrase">
+                        <span :class="{ 'oath-highlight': word.highlight }">{{ word.fil }}</span>
+                        <span v-if="word.eng" class="oath-sub">{{ word.eng }}</span>
+                      </span>
+                    </p>
 
-            <ServiceContractDocument
-              v-else-if="isContractual || isHonorarium"
-              :employees="employees"
-              :status="status"
-              :signatories="contractSignatories"
-              :issued-date="issuedDate"
-            />
+                    <div class="oath-god">
+                      <span class="oath-phrase">
+                        <span>KASIHAN NAWA AKO NG DIYOS.</span>
+                        <span class="oath-sub">SO HELP ME GOD</span>
+                      </span>
+                    </div>
+
+                    <div class="oath-appointee-wrap">
+                      <div class="oath-appointee-name">{{ name(row) }}</div>
+                    </div>
+
+                    <div class="oath-id-block">
+                      <div>
+                        Government ID:
+                        <span class="oath-id-value">{{
+                          tinNumber(row) ? 'TIN' : '\u00A0'.repeat(24)
+                        }}</span>
+                      </div>
+                      <div>
+                        Numero ng ID:
+                        <span class="oath-id-value">{{
+                          tinNumber(row) || '\u00A0'.repeat(24)
+                        }}</span>
+                      </div>
+                      <div>
+                        Araw ng Pagkakaloob:
+                        <span class="oath-id-date"></span>
+                      </div>
+                    </div>
+
+                    <div class="oath-double-line"></div>
+
+                    <p class="oath-closing">
+                      Nilagdaan at pinanumpaan sa harap ko ngayong {{ tagalogDate(issuedDate) }} sa
+                      {{ venue || 'Tagum City' }}, Davao Del Norte, Pilipinas.
+                    </p>
+
+                    <div class="oath-mayor-wrap">
+                      <div class="oath-mayor-section">
+                        <div class="oath-mayor-name">{{ mayorName || 'City Mayor' }}</div>
+                        <div class="oath-mayor-line"></div>
+                        <div class="oath-mayor-title">
+                          {{ (mayorPosition || 'CITY MAYOR').toUpperCase() }}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </section>
+              </template>
+
+              <ServiceContractDocument
+                v-else-if="isContractual || isHonorarium"
+                :employees="employees"
+                :status="status"
+                :signatories="contractSignatories"
+                :issued-date="issuedDate"
+              />
+            </div>
           </div>
         </main>
       </q-card-section>
@@ -475,7 +578,7 @@ const document = ref('rai'),
   issuedDate = ref(new Date().toISOString().slice(0, 10)),
   reportMonth = ref(new Date().toLocaleDateString('en-US', { month: 'long', year: 'numeric' })),
   ordinance = ref('Appropriation Ordinance No. 06, Series of 2024'),
-  venue = ref('Lungsod ng Tagum'),
+  venue = ref('Tagum City'),
   mayorName = ref(''),
   mayorPosition = ref('City Mayor'),
   hrmoName = ref(''),
@@ -539,6 +642,36 @@ function raiEmployee(row = {}) {
     middlename: row.middlename || parsedNameParts.join(' '),
   }
 }
+const raiChecklistItems = [
+  {
+    number: 1,
+    text: 'APPOINTMENT FORM (CS Form No. 33-B, Revised 2025) - Certified True Copy of appointment form',
+  },
+  {
+    number: 2,
+    text: 'PLANTILLA OF CASUAL APPOINTMENT (CS Form No. 34-B, Revised 2025) - Certified True Copy for CSC',
+  },
+  {
+    number: 3,
+    text: 'PERSONAL DATA SHEET (CS Form No. 212, Revised 2025)',
+  },
+  {
+    number: 4,
+    text: "PROOF OF ELIGIBILITY - Report of rating/license/certificate of admission to the Bar/ certificate of eligibility/ eligibility card (original copy, authenticated copy, certified true copy, photocopy, scanned copy, or site/screen capture of eligibility using CSC's CSEVS, PRC's LERIS, or SC's Lawyer's List)",
+  },
+  {
+    number: 5,
+    text: 'POSITION DESCRIPTION FORM (DBM-CSC Form No. 1, Revised 2017)',
+  },
+  {
+    number: 6,
+    text: 'PANUNUMPA SA KATUNGKULAN (SS Porma Blg. 32, Narebisa 2025)',
+  },
+  {
+    number: 7,
+    text: 'CERTIFICATE OF ASSUMPTION TO DUTY (CS Form No. 4, Revised 2025)',
+  },
+]
 const raiRows = computed(() => [
   ...props.employees.map((employee) => raiEmployee(employee)),
   ...Array.from({ length: Math.max(0, 10 - props.employees.length) }, () => ({})),
@@ -626,15 +759,15 @@ watch(
       hrmoName: hrmoName.value,
       mayorName: mayorName.value,
     }
-    issuedDate.value = details.dateIssued || ''
     if (details.dateIssued) {
+      issuedDate.value = details.dateIssued
       const date = new Date(`${details.dateIssued.slice(0, 10)}T00:00:00`)
       if (!Number.isNaN(date.getTime())) {
         reportMonth.value = date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
       }
     }
-    hrmoName.value = details.hrm || ''
-    mayorName.value = details.mayor || ''
+    if (details.hrm) hrmoName.value = details.hrm
+    if (details.mayor) mayorName.value = details.mayor
   },
 )
 function close() {
@@ -646,8 +779,83 @@ function name(row) {
       .filter(Boolean)
       .join(', ') ||
     row.name ||
+    row.fullname ||
     'EMPLOYEE'
   )
+}
+function designationLabel(row = {}) {
+  const value = String(row.designation || row.position || '').trim()
+  return !value || value === '—' ? 'CASUAL EMPLOYEE' : value
+}
+function tinNumber(row = {}) {
+  return String(row.TINNo || row.tin_no || row.tin || '').trim()
+}
+const tagalogMonths = [
+  'Enero',
+  'Pebrero',
+  'Marso',
+  'Abril',
+  'Mayo',
+  'Hunyo',
+  'Hulyo',
+  'Agosto',
+  'Setyembre',
+  'Oktubre',
+  'Nobyembre',
+  'Disyembre',
+]
+function tagalogDate(value) {
+  if (!value) return ''
+  const date = new Date(`${String(value).slice(0, 10)}T00:00:00`)
+  if (Number.isNaN(date.getTime())) return String(value)
+  return `ika-${date.getDate()} ng ${tagalogMonths[date.getMonth()]}, ${date.getFullYear()}`
+}
+function oathWords(row = {}) {
+  return [
+    { fil: 'Ako', eng: 'I' },
+    { fil: 'si', eng: '' },
+    { fil: name(row), eng: '(Name of Appointee)', highlight: true },
+    { fil: 'ng', eng: '' },
+    { fil: 'TAGUM CITY, DAVAO DEL NORTE', eng: '(Address)', highlight: true },
+    { fil: 'na itinalaga bilang', eng: 'having been appointed to' },
+    { fil: designationLabel(row), eng: '(Position)', highlight: true },
+    { fil: 'ay taimtim na nanunumpa na', eng: 'hereby solemnly swear,' },
+    { fil: 'sa abot ng aking kakayahan,', eng: 'to the best of my ability,' },
+    {
+      fil: 'ang mga katungkulang pinagtalagahan sa akin',
+      eng: 'the duties of my present position',
+    },
+    {
+      fil: "at sa dapat gampanan sa iba pang pagkaraan nito'y gagampanan ko",
+      eng: 'and of all others that I may hereafter hold',
+    },
+    { fil: 'sa ilalim ng Republika ng Pilipinas;', eng: 'under the Republic of the Philippines;' },
+    {
+      fil: 'na aking itataguyod at ipagtatangol ang Saligang Batas ng Pilipinas;',
+      eng: 'to uphold and defend the Constitution,',
+    },
+    {
+      fil: 'na tunay na mananalig at tatalima ako rito;',
+      eng: 'that I will bear true faith and allegiance to the same;',
+    },
+    {
+      fil: 'na susundin ko ang mga batas at mga kautusang legal,',
+      eng: 'that I will obey the laws, legal orders,',
+    },
+    { fil: 'at mga dekretong pinaiiral ng mga sadyang', eng: 'and decrees promulgated' },
+    {
+      fil: 'itinakdang maykapangyarihan ng Republika ng Pilipinas;',
+      eng: 'by the duly constituted authorities of the Republic of the Philippines;',
+    },
+    {
+      fil: 'at kusa kong babalikatin ang pananagutang ito',
+      eng: 'and that I impose this obligation upon myself voluntarily,',
+    },
+    {
+      fil: 'ng walang ano mang pasubali o hangaring umiwas.',
+      eng: 'without mental reservation or purpose of evasion.',
+    },
+  ]
 }
 function shortDate(value) {
   if (!value) return ''
@@ -788,10 +996,16 @@ defineExpose({ download })
   font-size: 12px;
   font-weight: 700;
 }
+.pages-stage {
+  display: flex;
+  justify-content: center;
+  min-width: 100%;
+  width: max-content;
+}
 .pages {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
   width: max-content;
   gap: 28px;
 }
@@ -1042,6 +1256,84 @@ defineExpose({ download })
 .rai-remarks-grid .rai-remarks-row:first-child {
   border-top: 2px solid #111;
 }
+.rai-checklist {
+  padding: 16px 18px 14px;
+}
+.rai-checklist-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.rai-checklist-col-no {
+  width: 38px;
+}
+.rai-checklist-col-req {
+  width: 40%;
+}
+.rai-checklist-col-office {
+  width: auto;
+}
+.rai-checklist-table th,
+.rai-checklist-table td {
+  border: 2px solid #111;
+  padding: 6px 10px;
+}
+.rai-checklist-title-row th {
+  height: 44px;
+  font-size: 20px;
+  font-weight: 400;
+}
+.rai-checklist-instructions-row th {
+  height: 34px;
+  font-size: 14px;
+  font-weight: 400;
+}
+.rai-checklist-item-row td {
+  height: 82px;
+}
+.rai-checklist-no {
+  text-align: center;
+  font-size: 17px;
+}
+.rai-checklist-req {
+  font-style: italic;
+  font-size: 13.5px;
+  line-height: 1.3;
+  text-align: left;
+}
+.rai-checklist-table td.rai-checklist-spacer {
+  border: 0;
+}
+.rai-checklist-table td.rai-checklist-cert {
+  vertical-align: top;
+  padding: 8px 12px 10px;
+}
+.rai-checklist-cert-box {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 195px;
+  font-size: 14.5px;
+  line-height: 1.35;
+  text-align: left;
+}
+.rai-checklist-cert-box p {
+  margin: 0;
+  text-indent: 1.8em;
+}
+.rai-checklist-sign {
+  width: 82%;
+  margin: 28px auto 0;
+  padding-top: 4px;
+  border-top: 1px solid #111;
+  text-align: center;
+}
+.rai-checklist-page-number {
+  margin-top: 6px;
+  text-align: right;
+  font-style: italic;
+  font-size: 14px;
+}
 .preview-header {
   position: relative;
   height: 115px;
@@ -1195,68 +1487,170 @@ defineExpose({ download })
   margin-top: 42px;
 }
 .oath {
-  padding: 56px 100px;
-  font-family: 'Courier New', monospace;
+  padding: 40px 72px 48px;
+  font-family: Arial, sans-serif;
+  color: #000;
 }
-.government,
-.oath h1,
-.mayor {
-  text-align: center;
+.oath-header {
+  position: relative;
+  height: 59px;
 }
-.god {
-  text-align: justify;
-  text-indent: 3em;
-  font-size: 16px;
+.oath-seal {
+  position: absolute;
+  z-index: 2;
+  top: 6px;
+  left: 4px;
+  width: 90px;
+  height: 90px;
+  object-fit: contain;
+  background: #ffffff;
+  padding: 3px;
+  box-sizing: border-box;
 }
-.government {
-  font-size: 17px;
+.oath-government {
+  position: absolute;
+  top: 10px;
+  left: 104px;
+  color: #00703c;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 1.15;
 }
-.oath h1 {
-  margin: 40px 0 40px;
-  font-size: 26px;
-}
-.oath p {
-  text-align: justify;
-  font-size: 16px;
-  line-height: 1.32;
-}
-.oath-statement {
-  margin: 0 0 20px;
-  text-indent: 3em;
-}
-
-.oath-heading {
-  font-weight: 600;
-}
-
-.oath-sign {
-  width: 350px;
-  margin: 105px 0 0 auto;
-  text-align: center;
-  font-size: 16px;
-}
-.oath-sign em {
+.oath-government strong {
   display: block;
-  text-align: left;
+  padding-top: 2px;
+  font-size: 17px;
+  font-weight: 800;
+  line-height: 1.05;
+}
+.oath-bar {
+  height: 28px;
+  margin: 0 -72px 14px;
+  background: #008000;
+}
+.oath-form-stamps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 10.5px;
+  line-height: 1.25;
+  margin-bottom: 16px;
+}
+.oath-title-block {
+  text-align: center;
+  margin-bottom: 20px;
+}
+.oath-heading {
+  margin: 6px 0 4px;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  line-height: 1.3;
+}
+.oath-subtitle {
+  font-size: 14px;
   font-weight: 400;
 }
-.oath-case {
-  margin: 0 0 20px;
+.oath-body {
+  font-family: 'Times New Roman', Times, serif;
+  font-size: 14.5px;
+  line-height: 1.35;
 }
-.line {
-  height: 5px;
-  margin-top: 10px;
-  margin-bottom: 20px;
-  background: #000;
+.oath-content {
+  margin: 0 0 12px;
+  text-align: justify;
+  text-indent: 2em;
+}
+.oath-phrase {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: top;
+  text-indent: 0;
+  margin: 0 4px 8px 0;
+  line-height: 1.25;
+}
+.oath-highlight {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.oath-sub {
+  margin-top: 2px;
+  font-size: 10px;
+  font-style: italic;
+  color: #7f8c8d;
+  line-height: 1.1;
+}
+.oath-god {
+  padding-left: 2em;
+  margin-bottom: 12px;
+}
+.oath-appointee-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 40px;
+}
+.oath-appointee-name {
+  min-width: 260px;
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.oath-id-block {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 22px;
+  font-size: 14px;
+}
+.oath-id-value {
+  display: inline-block;
+  min-width: 140px;
+  border-bottom: 1px solid #000;
+  text-align: center;
+}
+.oath-id-date {
+  display: inline-block;
+  width: 90px;
+  border-bottom: 1px solid #000;
+}
+.oath-double-line {
+  width: 100%;
+  height: 6px;
+  border-top: 1px solid #000;
+  border-bottom: 1px solid #000;
+  margin: 18px 0;
 }
 .oath-closing {
+  margin: 0 0 14px;
   text-align: justify;
-  text-indent: 3em;
+  text-indent: 2em;
+  line-height: 1.7;
 }
-.mayor {
-  width: 220px;
-  margin: 95px 0 0 auto;
-  font-size: 16px;
+.oath-mayor-wrap {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 44px;
+}
+.oath-mayor-section {
+  width: 320px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.oath-mayor-name {
+  font-weight: 700;
+  text-align: center;
+  text-transform: uppercase;
+}
+.oath-mayor-line {
+  width: 100%;
+  border-bottom: 1px solid #000;
+  margin: 2px 0 4px;
+}
+.oath-mayor-title {
+  text-align: center;
+  font-size: 12px;
 }
 @media (max-width: 700px) {
   .body {

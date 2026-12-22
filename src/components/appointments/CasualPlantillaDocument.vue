@@ -73,11 +73,11 @@
         <tbody>
           <tr v-for="(row, index) in group" :key="row.id || index" class="employee-row">
             <td>{{ pageIndex * 10 + index + 1 }}.</td>
-            <td>{{ row.surname }}</td>
+            <td class="surname" :style="surnameStyle(row.surname)">{{ row.surname }}</td>
             <td>{{ row.firstname }}</td>
             <td>{{ row.name_extension || '' }}</td>
             <td>{{ row.middlename }}</td>
-            <td>{{ row.designation }}</td>
+            <td>{{ formatPositionTitle(row.designation) }}</td>
             <td class="center">{{ row.grade || row.salary_grade }}</td>
             <td class="amount">{{ money(row.rate_day) }}</td>
             <td class="period">{{ formDate(row.from_date) }}</td>
@@ -164,14 +164,31 @@ const props = defineProps({
 const showNature = computed(() => props.formNumber === '34-D')
 const columnWidths = computed(() =>
   showNature.value
-    ? [1.8, 7.5, 10, 5, 7.2, 15.7, 6.8, 6.6, 7.4, 7.4, 9.1, 8, 7.5]
-    : [1.8, 8.1, 11.7, 5.6, 8.3, 18.9, 6.8, 6.8, 7.4, 7.4, 9.2, 8],
+    ? [1.8, 10.0, 9.5, 5, 7.2, 14.0, 6.8, 6.6, 7.4, 7.4, 8.8, 8, 7.5]
+    : [1.8, 11.0, 11.2, 5.6, 8.3, 16.5, 6.8, 6.8, 7.4, 7.4, 9.2, 8],
 )
 const pages = computed(() =>
   Array.from({ length: Math.max(1, Math.ceil(props.employees.length / 10)) }, (_, index) =>
     props.employees.slice(index * 10, (index + 1) * 10),
   ),
 )
+function formatPositionTitle(value) {
+  if (!value) return ''
+  let title = String(value)
+  while (/\([^()]*\)/.test(title)) {
+    title = title.replace(/\s*\([^()]*\)/g, '')
+  }
+  return title.replace(/\s{2,}/g, ' ').trim()
+}
+function surnameStyle(value) {
+  const text = String(value || '').trim()
+  if (!text) return undefined
+  const usableWidth = showNature.value ? 112 : 124
+  const estimatedWidth = text.length * 9.5
+  if (estimatedWidth <= usableWidth) return undefined
+  const fontSize = Math.max(7, Number(((usableWidth / estimatedWidth) * 12).toFixed(1)))
+  return { fontSize: `${fontSize}px` }
+}
 function formDate(value) {
   if (!value) return ''
   const date = new Date(`${String(value).slice(0, 10)}T00:00:00`)
@@ -226,8 +243,8 @@ function money(value) {
   position: absolute;
   left: 26px;
   top: 0;
-  width: 92px;
-  height: 92px;
+  width: 91px;
+  height: 91px;
   object-fit: contain;
   z-index: 1;
   background: white;
@@ -241,8 +258,9 @@ function money(value) {
 }
 .government strong {
   display: block;
-  font-size: 20px;
+  font-size: 18px;
   font-weight: 800;
+  top: 3px;
 }
 .form-title {
   position: relative;
@@ -251,7 +269,7 @@ function money(value) {
 }
 .form-title h1 {
   position: absolute;
-  top: 6px;
+  top: 22px;
   left: 0;
   right: 0;
   margin: 0;
@@ -268,7 +286,7 @@ function money(value) {
   grid-template-columns: 112px minmax(0, 1fr) 112px 330px;
   gap: 10px;
   align-items: start;
-  margin: 7px 0 10px;
+  margin: 4px 0 10px;
 }
 .office-details strong {
   text-transform: uppercase;
@@ -329,6 +347,9 @@ function money(value) {
   white-space: nowrap;
   padding: 1px;
   font-size: 10px;
+}
+.employee-row .surname {
+  white-space: nowrap;
 }
 .employee-row .period {
   text-transform: none;

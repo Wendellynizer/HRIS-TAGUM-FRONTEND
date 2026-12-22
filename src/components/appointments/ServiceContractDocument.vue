@@ -123,6 +123,8 @@ function employeeName(employee) {
     [employee.surname || employee.lastname, givenNames].filter(Boolean).join(', ') ||
     employee.displayName ||
     employee.fullname1 ||
+    employee.fullname ||
+    employee.name ||
     ''
   ).toUpperCase()
 }
