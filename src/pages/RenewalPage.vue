@@ -10,12 +10,14 @@
 
       <div class="header-actions">
         <q-btn
-          v-if="filters.status === 'CASUAL'"
+          v-if="['CASUAL', 'CONTRACTUAL', 'HONORARIUM'].includes(filters.status)"
           flat
           dense
           color="primary"
           icon="picture_as_pdf"
           label="Preview export"
+          :loading="preparingExport"
+          :disable="preparingExport"
           @click="openExportPreview"
         />
         <q-btn
@@ -101,12 +103,44 @@
           </div>
         </div>
         <div class="document-fields">
-          <q-input
-            v-model="document.officeAssignment"
+          <q-select
+            v-if="showOfficeAssignment"
+            :model-value="document.officeAssignment"
+            :options="filteredOfficeAssignments"
             outlined
             dense
+            clearable
+            use-input
+            hide-selected
+            fill-input
+            input-debounce="0"
+            new-value-mode="add-unique"
             label="Office assignment"
-          />
+            :input-value="officeAssignmentInput"
+            @update:model-value="updateOfficeAssignment"
+            @filter="filterOfficeAssignments"
+            @new-value="addCustomOfficeAssignment"
+            @input-value="officeAssignmentInput = $event"
+            @blur="commitCustomOfficeAssignment"
+            @popup-hide="commitCustomOfficeAssignment"
+          >
+            <template #no-option>
+              <q-item
+                v-if="officeAssignmentInput.trim()"
+                clickable
+                @click="commitCustomOfficeAssignment"
+              >
+                <q-item-section class="text-caption">
+                  Use "{{ officeAssignmentInput.trim() }}"
+                </q-item-section>
+              </q-item>
+              <q-item v-else>
+                <q-item-section class="text-grey-7 text-caption">
+                  Type an office assignment
+                </q-item-section>
+              </q-item>
+            </template>
+          </q-select>
           <q-select
             v-model="document.fund"
             :options="fundOptions"
@@ -129,13 +163,7 @@
               type="date"
               label="Date prepared"
             />
-            <q-input
-              v-model="document.dateIssued"
-              outlined
-              dense
-              type="date"
-              label="Date issued"
-            />
+            <q-input v-model="document.dateIssued" outlined dense type="date" label="Date issued" />
           </div>
 
           <div class="document-group-label">New appointment period</div>
@@ -210,15 +238,18 @@
                 label="Previous appointment to"
                 :min="filters.appointmentFrom || undefined"
               />
-               <q-select
+              <q-select
                 v-if="filters.status !== 'CASUAL'"
                 v-model="filters.charges"
                 :options="chargeOptions"
+                :loading="loadingCharges"
+                :disable="!filters.status"
                 outlined
                 dense
                 use-input
                 hide-selected
                 fill-input
+                input-debounce="0"
                 label="Charges"
                 @filter="filterCharges"
               />
@@ -339,6 +370,7 @@
                 <th class="text-left">Designation</th>
                 <th>Date from</th>
                 <th>Date to</th>
+                <th class="text-center">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -359,16 +391,47 @@
                 </td>
                 <td>{{ employee.pmis }}</td>
                 <td class="text-weight-medium">
-                  <div>{{ employee.name }}</div>
+                  <div class="employee-name-cell">
+                    <span>{{ employee.name }}</span>
+                    <q-badge
+                      v-if="employee.renewal_edited"
+                      color="green-1"
+                      text-color="positive"
+                      class="edited-badge"
+                    >
+                      Edited
+                    </q-badge>
+                  </div>
                   <EmployeeAgeFlag :employee="employee" />
                 </td>
                 <td>{{ employee.office }}</td>
                 <td>{{ employee.designation }}</td>
                 <td>{{ employee.dateFrom }}</td>
                 <td>{{ employee.dateTo }}</td>
+                <td class="text-center action-cell" @click.stop>
+                  <q-btn
+                    flat
+                    round
+                    dense
+                    size="sm"
+                    color="primary"
+                    icon="edit"
+                    :disable="overviewListActive"
+                    aria-label="Edit employee renewal details"
+                    @click="openEmployeeEdit(employee)"
+                  >
+                    <q-tooltip>
+                      {{
+                        overviewListActive
+                          ? 'Complete filters to edit employee details'
+                          : 'Edit renewal details'
+                      }}
+                    </q-tooltip>
+                  </q-btn>
+                </td>
               </tr>
               <tr v-if="!employeeRows.length">
-                <td colspan="7" class="empty-row">
+                <td colspan="8" class="empty-row">
                   <q-spinner v-if="refreshing" color="primary" size="28px" />
                   <q-icon v-else name="event_repeat" size="28px" /><span>{{
                     refreshing
@@ -463,8 +526,10 @@
             outlined
             dense
             clearable
+            debounce="180"
             :loading="loadingAvailableEmployees"
             placeholder="Search PMIS number or employee name"
+            @update:model-value="loadAvailableEmployees"
             ><template #prepend><q-icon name="search" /></template
           ></q-input>
           <div class="picker-meta q-mt-sm">
@@ -488,7 +553,13 @@
               <tr v-if="employeeLookupError">
                 <td colspan="4" class="text-center text-negative q-pa-md">
                   {{ employeeLookupError }}
-                  <q-btn flat dense color="primary" label="Retry" @click="loadAvailableEmployees" />
+                  <q-btn
+                    flat
+                    dense
+                    color="primary"
+                    label="Retry"
+                    @click="loadAvailableEmployees()"
+                  />
                 </td>
               </tr>
               <tr v-else-if="!loadingAvailableEmployees && !filteredAvailableEmployees.length">
@@ -549,7 +620,25 @@
         <q-card-section v-if="drafts.length" class="q-pa-md drafts-list">
           <article v-for="draft in drafts" :key="draft.id" class="draft-item">
             <div class="draft-item-main">
-              <div class="draft-item-title">{{ draft.title }}</div>
+              <div class="draft-item-title-row">
+                <div class="draft-item-title">{{ draft.title }}</div>
+                <q-badge
+                  v-if="draft.flaggedCount"
+                  class="draft-age-flag"
+                  color="amber-2"
+                  text-color="brown-10"
+                >
+                  <q-icon name="warning_amber" size="13px" class="q-mr-xs" />
+                  {{ draft.flaggedCount }}
+                  {{ draft.flaggedCount === 1 ? 'employee' : 'employees' }} 65+
+                  <q-tooltip>
+                    This draft includes {{ draft.flaggedCount }} employee{{
+                      draft.flaggedCount === 1 ? '' : 's'
+                    }}
+                    aged 65 or older.
+                  </q-tooltip>
+                </q-badge>
+              </div>
               <div class="draft-item-meta">
                 {{ draft.employeeCount }} employee{{ draft.employeeCount === 1 ? '' : 's' }} ·
                 {{ draft.periodLabel }}
@@ -598,7 +687,22 @@
     <AppointmentExportPreview
       v-model="exportDialog"
       :employees="exportEmployees"
-      :status="filters.status"
+      :status="exportStatus"
+      :appointment-details="exportAppointmentDetails"
+    />
+
+    <RenewalEmployeeEditDialog
+      v-model="employeeEditDialogOpen"
+      :employee="editingEmployee"
+      :loading="loadingEmployeeSalary"
+      :status="filters.status || ''"
+      :salaries="salaries"
+      :salary-schedules="salarySchedules"
+      :employment-statuses="employmentStatuses"
+      :default-office="resolveOfficeLabel(filters.office)"
+      :default-division="filters.division || ''"
+      :default-section="filters.section || ''"
+      @save="saveEmployeeEdit"
     />
   </div>
 </template>
@@ -606,14 +710,25 @@
 <script setup>
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useQuasar } from 'quasar'
+import { api } from '@/boot/api'
+import BASEURL from '@/services/baseUrls'
 import lookupService from '@/services/lookupService'
 import renewalService from '@/services/renewalService'
 import draftService from '@/services/draftService'
 import libraryService from '@/services/libraryService'
-import { getAppointmentEndDate } from '@/utils/appointmentDates'
+import { getAppointmentEndDate, getCurrentHalfYearRange } from '@/utils/appointmentDates'
+import { fetchAllPages } from '@/utils/fetchAllPages'
 import AppointmentExportPreview from '@/components/appointments/AppointmentExportPreview.vue'
 import EmployeeAgeFlag from '@/components/appointments/EmployeeAgeFlag.vue'
-import { getEmployeeAgeData } from '@/utils/employeeAge'
+import RenewalEmployeeEditDialog from '@/components/renewals/RenewalEmployeeEditDialog.vue'
+import { countFlaggedEmployees, getEmployeeAgeData } from '@/utils/employeeAge'
+import { extractLookupArray, normalizeSalarySchedules } from '@/utils/serviceRecordLookups'
+import {
+  applyRenewalEmployeeEdits,
+  buildRenewalEmployeeOverride,
+  cleanRenewalField,
+  extractEmployeeRates,
+} from '@/utils/renewalEmployeeEdit'
 const $q = useQuasar()
 const today = new Date().toISOString().slice(0, 10)
 const document = ref({
@@ -628,15 +743,63 @@ const document = ref({
   renewalFrom: '',
   renewalTo: '',
 })
+const officeAssignmentValues = ref([])
+const filteredOfficeAssignments = ref([])
+const officeAssignmentInput = ref('')
+function filterOfficeAssignments(value, update) {
+  const needle = String(value || '')
+    .trim()
+    .toLowerCase()
+  update(() => {
+    filteredOfficeAssignments.value = !needle
+      ? [...officeAssignmentValues.value]
+      : officeAssignmentValues.value.filter((item) => item.toLowerCase().includes(needle))
+  })
+}
+function registerOfficeAssignment(value) {
+  const normalized = String(value || '').trim()
+  if (!normalized) return ''
+  const existing = officeAssignmentValues.value.find(
+    (item) => item.toLowerCase() === normalized.toLowerCase(),
+  )
+  if (existing) return existing
+  officeAssignmentValues.value = [...officeAssignmentValues.value, normalized].sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  )
+  filteredOfficeAssignments.value = [...officeAssignmentValues.value]
+  return normalized
+}
+function addCustomOfficeAssignment(value, done) {
+  const entry = registerOfficeAssignment(value)
+  officeAssignmentInput.value = ''
+  done(entry || undefined, 'add-unique')
+}
+function commitCustomOfficeAssignment() {
+  if (!showOfficeAssignment.value) {
+    officeAssignmentInput.value = ''
+    return
+  }
+  const entry = registerOfficeAssignment(officeAssignmentInput.value)
+  if (entry) document.value.officeAssignment = entry
+  officeAssignmentInput.value = ''
+}
+function updateOfficeAssignment(value) {
+  document.value.officeAssignment = value ? registerOfficeAssignment(value) : ''
+  officeAssignmentInput.value = ''
+}
+const defaultPreviousAppointmentRange = getCurrentHalfYearRange()
 const filters = ref({
   status: null,
   charges: null,
   office: null,
   division: null,
   section: null,
-  appointmentFrom: '',
-  appointmentTo: '',
+  appointmentFrom: defaultPreviousAppointmentRange.from,
+  appointmentTo: defaultPreviousAppointmentRange.to,
 })
+const showOfficeAssignment = computed(
+  () => !['CASUAL', 'HONORARIUM'].includes(filters.value.status),
+)
 const requiredFiltersComplete = computed(() =>
   Boolean(
     filters.value.status &&
@@ -647,10 +810,16 @@ const requiredFiltersComplete = computed(() =>
   ),
 )
 let renewalEmployeeRequest = 0
+let renewalChargesRequest = 0
+let renewalOfficesRequest = 0
+let renewalSectionsRequest = 0
+let officeAssignmentsRequest = 0
 let renewalEmployeeController
 let displayedEmployeeStatus = null
+let openDraftRequest = 0
 const overviewEmployees = ref([])
-const offices = ref([]),
+const allOffices = ref([]),
+  offices = ref([]),
   filteredOffices = ref([]),
   sections = ref([]),
   employeeRows = ref([]),
@@ -659,8 +828,12 @@ const offices = ref([]),
   employeeSearch = ref(''),
   pendingEmployeeIds = ref([]),
   refreshing = ref(false),
+  loadingCharges = ref(false),
   exportDialog = ref(false),
   exportEmployees = ref([]),
+  exportStatus = ref(null),
+  exportAppointmentDetails = ref(null),
+  preparingExport = ref(false),
   drafts = ref([]),
   draftsDialogOpen = ref(false),
   currentDraftId = ref(null),
@@ -671,7 +844,14 @@ const offices = ref([]),
   selectedOverviewKey = ref('all'),
   overviewListActive = ref(false),
   overviewListLabel = ref(''),
-  applyingOverviewStatus = ref(false)
+  applyingOverviewStatus = ref(false),
+  employeeEditDialogOpen = ref(false),
+  editingEmployee = ref(null),
+  loadingEmployeeSalary = ref(false),
+  salaries = ref([]),
+  salarySchedules = ref([]),
+  employmentStatuses = ref([])
+let editSalaryRequest = 0
 const fundOptions = ref([])
 const chargeValues = ref([])
 const chargeOptions = ref([])
@@ -684,14 +864,14 @@ function filterCharges(value, update) {
 }
 const statusOptions = [
   { label: 'Casual', value: 'CASUAL' },
-  { label: 'Contractual', value: 'CONTRACTUAL' },
+  { label: 'Job Order', value: 'CONTRACTUAL' },
   { label: 'Honorarium', value: 'HONORARIUM' },
 ]
 const overviewCardConfig = {
   all: { label: 'Total due for renewal', icon: 'event_repeat' },
   casual: { label: 'Casual', icon: 'groups', status: 'CASUAL' },
   contractual: {
-    label: 'Contractual',
+    label: 'Job Order',
     icon: 'badge',
     status: 'CONTRACTUAL',
   },
@@ -724,7 +904,7 @@ const activeFilters = computed(() =>
       key: 'office',
       label: 'Office',
       value:
-        itemLabel(findSavedOption(offices.value, filters.value.office)) || filters.value.office,
+        itemLabel(findSavedOption(masterOffices(), filters.value.office)) || filters.value.office,
     },
     { key: 'division', label: 'Division', value: filters.value.division },
     { key: 'section', label: 'Section', value: filters.value.section },
@@ -773,7 +953,7 @@ const officeOptions = computed(() =>
   })),
 )
 const divisionOptions = computed(() =>
-  (findSavedOption(offices.value, filters.value.office)?.divisions || []).map((division) => ({
+  (findSavedOption(masterOffices(), filters.value.office)?.divisions || []).map((division) => ({
     label: division.description || division.name,
     value: division.description || division.name,
   })),
@@ -787,41 +967,227 @@ const sectionOptions = computed(() =>
     .filter((option) => option.value),
 )
 const filteredAvailableEmployees = computed(() => {
-  const search = String(employeeSearch.value || '')
+  const terms = String(employeeSearch.value || '')
     .trim()
     .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
   const existing = new Set(employeeRows.value.map((employee) => String(employee.id)))
-  return availableEmployees.value.filter(
-    (employee) =>
-      !existing.has(employee.id) &&
-      (!search ||
-        `${employee.pmis} ${employee.name} ${employee.designation}`.toLowerCase().includes(search)),
-  )
+  return availableEmployees.value.filter((employee) => {
+    if (existing.has(employee.id)) return false
+    if (!terms.length) return true
+    const haystack = `${employee.pmis} ${employee.name} ${employee.designation}`.toLowerCase()
+    return terms.every((term) => haystack.includes(term))
+  })
 })
-watch([employeePickerOpen, () => filters.value.status], ([open]) => {
-  if (open) loadAvailableEmployees()
+watch(employeePickerOpen, (open) => {
+  if (open) loadAvailableEmployees(employeeSearch.value)
   else {
     employeeLookupRequest++
     loadingAvailableEmployees.value = false
   }
 })
-watch(
-  () => filters.value.status,
-  async (status) => {
-    if (!restoringDraft.value) filters.value.charges = null
-    chargeValues.value = []
-    chargeOptions.value = []
-    if (!status || status === 'CASUAL') return
-    try {
-      const response = await lookupService.getRenewalCharges(status)
-      if (filters.value.status !== status) return
-      chargeValues.value = [...new Set((response.data?.data || response.data || []).map(String))]
-      chargeOptions.value = chargeValues.value
-    } catch {
-      if (filters.value.status === status) {
-        $q.notify({ type: 'negative', message: 'Unable to load charges.' })
+function getValidPreviousAppointmentParams() {
+  const from = filters.value.appointmentFrom
+  const to = filters.value.appointmentTo
+  if (!from || !to || to < from) return null
+  return { appointment_from: from, appointment_to: to }
+}
+function getOfficeServiceFilterParams() {
+  const status = filters.value.status
+  const dateParams = getValidPreviousAppointmentParams()
+  if (!status || !dateParams) return null
+  if (status !== 'CASUAL' && !filters.value.charges) return null
+  return {
+    status,
+    ...(status !== 'CASUAL' ? { charge: filters.value.charges } : {}),
+    ...dateParams,
+  }
+}
+function getSectionServiceFilterParams() {
+  const status = filters.value.status
+  const dateParams = getValidPreviousAppointmentParams()
+  const params = {}
+  if (status) params.status = status
+  if (dateParams && (status === 'CASUAL' || filters.value.charges)) {
+    params.appointment_from = dateParams.appointment_from
+    params.appointment_to = dateParams.appointment_to
+    if (status !== 'CASUAL') params.charge = filters.value.charges
+  }
+  return params
+}
+async function loadOfficeAssignments(status = filters.value.status) {
+  if (['CASUAL', 'HONORARIUM'].includes(status)) {
+    officeAssignmentValues.value = []
+    filteredOfficeAssignments.value = []
+    officeAssignmentInput.value = ''
+    if (!restoringDraft.value) document.value.officeAssignment = ''
+    return
+  }
+  if (typeof lookupService.getOfficeAssignments !== 'function') return
+  const requestId = ++officeAssignmentsRequest
+  try {
+    const response = await lookupService.getOfficeAssignments(status ? { status } : {})
+    if (requestId !== officeAssignmentsRequest) return
+    const items = Array.isArray(response.data) ? response.data : response.data?.data || []
+    officeAssignmentValues.value = [
+      ...new Set(items.map((item) => String(item || '').trim()).filter(Boolean)),
+    ]
+    filteredOfficeAssignments.value = [...officeAssignmentValues.value]
+  } catch {
+    if (requestId === officeAssignmentsRequest) {
+      officeAssignmentValues.value = []
+      filteredOfficeAssignments.value = []
+    }
+  }
+}
+async function loadOffices() {
+  if (typeof lookupService.getOffices !== 'function') return
+  const requestId = ++renewalOfficesRequest
+  const serviceParams = getOfficeServiceFilterParams()
+  if (!serviceParams) {
+    if (allOffices.value.length) {
+      offices.value = allOffices.value
+      filteredOffices.value = allOffices.value
+    }
+    return
+  }
+  try {
+    const response = await lookupService.getOffices(serviceParams)
+    if (requestId !== renewalOfficesRequest) return
+    const loaded = deduplicateOffices(
+      Array.isArray(response.data) ? response.data : response.data?.data || [],
+    )
+    offices.value = loaded
+    filteredOffices.value = loaded
+    if (
+      restoringDraft.value &&
+      filters.value.office &&
+      !findSavedOption(loaded, filters.value.office)
+    ) {
+      const savedOffice = findSavedOption(allOffices.value, filters.value.office)
+      if (savedOffice) {
+        offices.value = deduplicateOffices([savedOffice, ...loaded])
+        filteredOffices.value = offices.value
       }
     }
+    if (!restoringDraft.value) {
+      const selectedOffice = findSavedOption(loaded, filters.value.office)
+      if (filters.value.office && !selectedOffice) {
+        filters.value.office = null
+      } else if (
+        filters.value.division &&
+        selectedOffice &&
+        !findSavedOption(selectedOffice.divisions || [], filters.value.division)
+      ) {
+        filters.value.division = null
+        filters.value.section = null
+      }
+    }
+  } catch {
+    if (requestId === renewalOfficesRequest) {
+      $q.notify({ type: 'negative', message: 'Unable to load filtered office options.' })
+    }
+  }
+}
+async function loadSections() {
+  const requestId = ++renewalSectionsRequest
+  if (!filters.value.office || !filters.value.division) {
+    sections.value = []
+    return
+  }
+  const selectedOffice = filters.value.office
+  const selectedDivision = filters.value.division
+  const office = findSavedOption(masterOffices(), selectedOffice)
+  const division = (office?.divisions || []).find(
+    (item) => (item.description || item.name) === selectedDivision,
+  )
+  const officeCode = office?.office_code || office?.code || office?.Codes
+  const divisionCode = division?.division_code || division?.code || division?.Codes
+  if (!officeCode || !divisionCode) {
+    sections.value = []
+    return
+  }
+  try {
+    const response = await lookupService.getSections({
+      office_code: officeCode,
+      division_code: divisionCode,
+      ...getSectionServiceFilterParams(),
+    })
+    if (
+      requestId !== renewalSectionsRequest ||
+      filters.value.office !== selectedOffice ||
+      filters.value.division !== selectedDivision
+    )
+      return
+    sections.value = deduplicateSections(
+      Array.isArray(response.data) ? response.data : response.data?.data || [],
+    )
+    if (
+      !restoringDraft.value &&
+      filters.value.section &&
+      !sectionOptions.value.some((option) => option.value === filters.value.section)
+    ) {
+      filters.value.section = null
+    }
+  } catch {
+    if (requestId === renewalSectionsRequest) sections.value = []
+  }
+}
+watch(
+  [
+    () => filters.value.status,
+    () => filters.value.appointmentFrom,
+    () => filters.value.appointmentTo,
+  ],
+  async ([status], [prevStatus]) => {
+    const statusChanged = status !== prevStatus
+    if (statusChanged) {
+      loadOfficeAssignments(status)
+    }
+    const requestId = ++renewalChargesRequest
+    if (!restoringDraft.value && statusChanged) filters.value.charges = null
+    if (!status || status === 'CASUAL') {
+      chargeValues.value = []
+      chargeOptions.value = []
+      loadingCharges.value = false
+      return
+    }
+    loadingCharges.value = true
+    try {
+      const dateParams = getValidPreviousAppointmentParams()
+      const response = await lookupService.getRenewalCharges(status, dateParams || {})
+      if (requestId !== renewalChargesRequest || filters.value.status !== status) return
+      chargeValues.value = [...new Set((response.data?.data || response.data || []).map(String))]
+      chargeOptions.value = chargeValues.value
+      if (
+        !restoringDraft.value &&
+        filters.value.charges &&
+        !chargeValues.value.includes(filters.value.charges)
+      ) {
+        filters.value.charges = null
+      }
+    } catch {
+      if (requestId === renewalChargesRequest && filters.value.status === status) {
+        chargeValues.value = []
+        chargeOptions.value = []
+        $q.notify({ type: 'negative', message: 'Unable to load charges.' })
+      }
+    } finally {
+      if (requestId === renewalChargesRequest) loadingCharges.value = false
+    }
+  },
+)
+watch(
+  [
+    () => filters.value.status,
+    () => (filters.value.status === 'CASUAL' ? '' : filters.value.charges),
+    () => filters.value.appointmentFrom,
+    () => filters.value.appointmentTo,
+  ],
+  () => {
+    if (restoringDraft.value) return
+    loadOffices()
   },
 )
 watch(
@@ -834,30 +1200,23 @@ watch(
 )
 watch(
   () => filters.value.division,
-  async () => {
+  () => {
     if (restoringDraft.value) return
     filters.value.section = null
-    sections.value = []
-    if (!filters.value.office || !filters.value.division) return
-    const selectedOffice = filters.value.office
-    const selectedDivision = filters.value.division
-    const office = findSavedOption(offices.value, filters.value.office)
-    const division = (office?.divisions || []).find(
-      (item) => (item.description || item.name) === filters.value.division,
-    )
-    try {
-      const response = await lookupService.getSections({
-        office_code: office?.office_code || office?.code || office?.Codes,
-        division_code: division?.division_code || division?.code || division?.Codes,
-      })
-      if (filters.value.office !== selectedOffice || filters.value.division !== selectedDivision)
-        return
-      sections.value = deduplicateSections(
-        Array.isArray(response.data) ? response.data : response.data?.data || [],
-      )
-    } catch {
-      sections.value = []
-    }
+  },
+)
+watch(
+  [
+    () => filters.value.office,
+    () => filters.value.division,
+    () => filters.value.status,
+    () => (filters.value.status === 'CASUAL' ? '' : filters.value.charges),
+    () => filters.value.appointmentFrom,
+    () => filters.value.appointmentTo,
+  ],
+  () => {
+    if (restoringDraft.value) return
+    loadSections()
   },
 )
 function handlePreviousAppointmentFromChange(value) {
@@ -871,25 +1230,22 @@ function handlePreviousAppointmentFromChange(value) {
   }
 }
 function renewalQuery() {
-  const office = findSavedOption(offices.value, filters.value.office)
+  const office = findSavedOption(masterOffices(), filters.value.office)
   const division = findSavedOption(office?.divisions, filters.value.division)
   const section = findSavedOption(sections.value, filters.value.section)
-  const validDateRange =
-    !filters.value.appointmentFrom ||
-    !filters.value.appointmentTo ||
-    filters.value.appointmentTo >= filters.value.appointmentFrom
+  const dateParams = getValidPreviousAppointmentParams()
   return {
     status: filters.value.status,
     charges: filters.value.status === 'CASUAL' ? undefined : filters.value.charges,
     office_code: itemCode(office),
     division_code: itemCode(division),
     section_code: itemCode(section),
-    appointment_from: validDateRange ? filters.value.appointmentFrom || '' : '',
-    appointment_to: validDateRange ? filters.value.appointmentTo || '' : '',
+    appointment_from: dateParams?.appointment_from || '',
+    appointment_to: dateParams?.appointment_to || '',
   }
 }
 function applyOverviewFilter() {
-  const office = findSavedOption(offices.value, filters.value.office)
+  const office = findSavedOption(masterOffices(), filters.value.office)
   const officeLabel = itemLabel(office).trim().toLowerCase()
   const rows = overviewEmployees.value.filter((employee) => {
     if (!officeLabel) return true
@@ -931,12 +1287,17 @@ async function loadEmployees() {
     if (requestId !== renewalEmployeeRequest) return
     displayedEmployeeStatus = filters.value.status
     overviewEmployees.value = []
+    const fallbackOffice =
+      itemLabel(findSavedOption(masterOffices(), filters.value.office)) ||
+      filters.value.office ||
+      '—'
     employeeRows.value = rows.map((employee) => ({
       ...employee,
+      ...getEmployeeAgeData(employee),
       id: employee.control_no,
       pmis: employee.control_no || '—',
       name: employee.fullname || '—',
-      office: employee.office || filters.value.office || '—',
+      office: employee.office || fallbackOffice,
       designation: employee.designation || '—',
       dateFrom: employee.from_date || employee.date_from || '—',
       dateTo: employee.to_date || employee.date_to || '—',
@@ -950,11 +1311,206 @@ async function loadEmployees() {
     if (requestId === renewalEmployeeRequest) refreshing.value = false
   }
 }
-function openExportPreview() {
-  exportEmployees.value = employeeRows.value.filter((employee) =>
+function cleanExportValue(value) {
+  const text = String(value ?? '').trim()
+  return text === '—' ? '' : text
+}
+function resolveOfficeLabel(officeValue) {
+  if (!officeValue) return ''
+  const match = findSavedOption(masterOffices(), officeValue)
+  return itemLabel(match) || String(officeValue)
+}
+function hasExportRate(employee, status) {
+  if (status === 'CONTRACTUAL') {
+    return (
+      (employee.rate_day ??
+        employee.rate_per_day ??
+        employee.daily_wage ??
+        employee.daily_rate ??
+        employee.rateDay ??
+        employee.RateDay) != null
+    )
+  }
+  if (status === 'HONORARIUM') {
+    return (
+      (employee.rate_month ??
+        employee.rate_per_month ??
+        employee.rate_monthly ??
+        employee.monthly_rate ??
+        employee.rate_mon ??
+        employee.RateMon ??
+        employee.salary) != null
+    )
+  }
+  return true
+}
+function needsExportHydration(employee, status) {
+  return (
+    hasBlankValue(employee.office) ||
+    hasBlankValue(employee.designation) ||
+    hasBlankValue(employee.dateFrom || employee.from_date || employee.date_from) ||
+    hasBlankValue(employee.dateTo || employee.to_date || employee.date_to) ||
+    !hasExportRate(employee, status)
+  )
+}
+async function hydrateEmployeesForExport(employees, context = {}) {
+  let merged = employees.map((employee) => ({ ...employee }))
+  if (!merged.some((employee) => needsExportHydration(employee, context.status))) {
+    return merged
+  }
+
+  if (context.query && typeof renewalService.list === 'function') {
+    try {
+      const response = await renewalService.list(context.query)
+      const rows = response.data?.data || response.data || []
+      const byControlNo = new Map(rows.map((row) => [String(row.control_no), row]))
+      merged = merged.map((employee) =>
+        mergeDraftEmployeeDetails(
+          employee,
+          byControlNo.get(String(employee.pmis || employee.control_no || employee.id)),
+          context.fallbackOffice,
+        ),
+      )
+    } catch {
+      // Keep available employee data when live lookup is unavailable.
+    }
+  }
+
+  const missingControlNos = [
+    ...new Set(
+      merged
+        .filter((employee) => needsExportHydration(employee, context.status))
+        .map((employee) => String(employee.pmis || employee.control_no || employee.id || '').trim())
+        .filter((controlNo) => controlNo && controlNo !== '—'),
+    ),
+  ]
+  if (!missingControlNos.length || typeof lookupService.getEmployees !== 'function') {
+    return merged
+  }
+
+  const lookedUpByControlNo = new Map()
+  for (let index = 0; index < missingControlNos.length; index += 5) {
+    const batch = missingControlNos.slice(index, index + 5)
+    const results = await Promise.all(
+      batch.map(async (controlNo) => {
+        try {
+          const response = await lookupService.getEmployees({ search: controlNo, per_page: 5 })
+          const rows = Array.isArray(response.data) ? response.data : response.data?.data || []
+          const match = rows.find((item) => String(item.control_no) === controlNo)
+          return match ? [controlNo, match] : null
+        } catch {
+          return null
+        }
+      }),
+    )
+    results
+      .filter(Boolean)
+      .forEach(([controlNo, match]) => lookedUpByControlNo.set(controlNo, match))
+  }
+
+  if (!lookedUpByControlNo.size) return merged
+  return merged.map((employee) =>
+    mergeDraftEmployeeDetails(
+      employee,
+      lookedUpByControlNo.get(String(employee.pmis || employee.control_no || employee.id)),
+      context.fallbackOffice,
+    ),
+  )
+}
+function mapExportEmployee(employee, context = {}) {
+  const rateDay =
+    employee.rate_day ??
+    employee.rate_per_day ??
+    employee.daily_wage ??
+    employee.daily_rate ??
+    employee.rateDay ??
+    employee.RateDay
+  const rateMonth =
+    employee.rate_month ??
+    employee.rate_per_month ??
+    employee.rate_monthly ??
+    employee.monthly_rate ??
+    employee.rate_mon ??
+    employee.RateMon ??
+    employee.salary
+  const officeAssignment = !['CASUAL', 'HONORARIUM'].includes(context.status)
+    ? cleanExportValue(context.officeAssignment)
+    : ''
+  const resolvedOffice =
+    officeAssignment ||
+    cleanExportValue(employee.office || employee.office_name || employee.office_description) ||
+    cleanExportValue(context.fallbackOffice)
+  const resolvedCharges = cleanExportValue(employee.charges || employee.charge || context.charges)
+  const hasRenewalPeriod = Boolean(cleanExportValue(context.renewalFrom))
+  const fromDate = hasRenewalPeriod
+    ? cleanExportValue(context.renewalFrom)
+    : cleanExportValue(employee.from_date || employee.date_from || employee.dateFrom)
+  const toDate = hasRenewalPeriod
+    ? cleanExportValue(context.renewalTo)
+    : cleanExportValue(employee.to_date || employee.date_to || employee.dateTo)
+  const fullName = cleanExportValue(employee.displayName || employee.fullname || employee.name)
+  const salaryGrade = cleanExportValue(
+    employee.salary_grade ?? employee.grade ?? employee.grades ?? employee.salaryGrade,
+  )
+  const step = cleanExportValue(employee.step ?? employee.steps ?? employee.step_no)
+  const rateYear =
+    employee.rate_year ??
+    employee.annual_rate ??
+    employee.rate_yearly ??
+    employee.rate_annual ??
+    employee.RateYear
+
+  return {
+    ...employee,
+    id: employee.id || employee.control_no || employee.pmis,
+    control_no: String(employee.control_no || employee.pmis || employee.id || ''),
+    displayName: fullName,
+    fullname: fullName,
+    office: resolvedOffice,
+    charges: resolvedCharges,
+    designation: cleanExportValue(employee.designation || employee.position),
+    grade: salaryGrade || employee.grade,
+    salary_grade: salaryGrade || employee.salary_grade,
+    step: step || employee.step,
+    rate_day: rateDay ?? employee.rate_day,
+    rate_month: rateMonth ?? employee.rate_month,
+    rate_year: rateYear ?? employee.rate_year,
+    from_date: fromDate,
+    to_date: toDate,
+  }
+}
+async function openExportPreview() {
+  if (!filters.value.status) return
+  const chosen = employeeRows.value.filter((employee) =>
     selectedIds.value.length ? selectedIds.value.includes(employee.id) : true,
   )
-  exportDialog.value = true
+  if (!chosen.length) {
+    $q.notify({ type: 'warning', message: 'Load or select at least one employee to export.' })
+    return
+  }
+  const context = {
+    status: filters.value.status,
+    charges: filters.value.status === 'CASUAL' ? '' : filters.value.charges || '',
+    officeAssignment: document.value.officeAssignment || '',
+    fallbackOffice: resolveOfficeLabel(filters.value.office),
+    renewalFrom: document.value.renewalFrom || '',
+    renewalTo: document.value.renewalTo || '',
+    query: requiredFiltersComplete.value ? renewalQuery() : null,
+  }
+  preparingExport.value = true
+  try {
+    const hydrated = await hydrateEmployeesForExport(chosen, context)
+    exportEmployees.value = hydrated.map((employee) => mapExportEmployee(employee, context))
+    exportStatus.value = filters.value.status
+    exportAppointmentDetails.value = {
+      dateIssued: document.value.dateIssued || today,
+      hrm: document.value.hrm || '',
+      mayor: document.value.mayor || '',
+    }
+    exportDialog.value = true
+  } finally {
+    preparingExport.value = false
+  }
 }
 watch(
   filters,
@@ -971,18 +1527,44 @@ function removeFilter(key) {
   filters.value[key] = key === 'appointmentFrom' || key === 'appointmentTo' ? '' : null
 }
 function resetFiltersAndRefresh() {
+  const defaultRange = getCurrentHalfYearRange()
+  openDraftRequest++
+  restoringDraft.value = false
+  currentDraftId.value = null
+  document.value = {
+    fund: null,
+    head: '',
+    hrm: document.value.hrm,
+    mayor: document.value.mayor,
+    datePrepared: today,
+    dateIssued: today,
+    autoUpdate: false,
+    officeAssignment: '',
+    renewalFrom: '',
+    renewalTo: '',
+  }
+  officeAssignmentInput.value = ''
   filters.value = {
     status: null,
     charges: null,
     office: null,
     division: null,
     section: null,
-    appointmentFrom: '',
-    appointmentTo: '',
+    appointmentFrom: defaultRange.from,
+    appointmentTo: defaultRange.to,
   }
   sections.value = []
+  employeeRows.value = []
   selectedIds.value = []
   overviewEmployees.value = []
+  overviewListActive.value = false
+  overviewListLabel.value = ''
+  selectedOverviewKey.value = 'all'
+  displayedEmployeeStatus = null
+  editingEmployee.value = null
+  employeeEditDialogOpen.value = false
+  loadDrafts()
+  loadRenewalOverview()
 }
 async function loadRenewalOverview() {
   overviewLoading.value = true
@@ -1017,6 +1599,7 @@ async function loadRenewalOverview() {
   }
 }
 function openRenewalOverview(card) {
+  const defaultRange = getCurrentHalfYearRange()
   displayedEmployeeStatus = card.status
   renewalEmployeeController?.abort()
   renewalEmployeeRequest++
@@ -1028,8 +1611,8 @@ function openRenewalOverview(card) {
     office: null,
     division: null,
     section: null,
-    appointmentFrom: '',
-    appointmentTo: '',
+    appointmentFrom: defaultRange.from,
+    appointmentTo: defaultRange.to,
   }
   sections.value = []
   overviewListActive.value = true
@@ -1087,7 +1670,7 @@ function getDraftPeriodLabel(draftDocument) {
   return `${from} — ${to}`
 }
 function makeRenewalDraftPayload() {
-  const office = findSavedOption(offices.value, filters.value.office)
+  const office = findSavedOption(masterOffices(), filters.value.office)
   const division = (office?.divisions || []).find(
     (item) => (item.description || item.name) === filters.value.division,
   )
@@ -1098,9 +1681,10 @@ function makeRenewalDraftPayload() {
     status: filters.value.status,
     charge: filters.value.charges,
     fund_code: document.value.fund,
-    office_assignment: document.value.officeAssignment.trim(),
+    office_assignment: showOfficeAssignment.value ? document.value.officeAssignment.trim() : '',
     head: document.value.head,
     hrm: document.value.hrm,
+    mayor: document.value.mayor,
     office_code: office?.office_code || office?.code || office?.Codes || null,
     division_code: division?.division_code || division?.code || division?.Codes || null,
     section_code: section?.section_code || section?.code || section?.Codes || null,
@@ -1111,15 +1695,24 @@ function makeRenewalDraftPayload() {
     new_appointment_from: document.value.renewalFrom,
     new_appointment_to: document.value.renewalTo,
     control_no: selectedIds.value.map(String),
-    employees: employeeRows.value.map((employee) => ({
-      ...getEmployeeAgeData(employee),
-      control_no: String(employee.pmis || employee.id),
-      fullname: employee.name,
-      office: employee.office,
-      designation: employee.designation,
-      date_from: employee.dateFrom,
-      date_to: employee.dateTo,
-    })),
+    employees: employeeRows.value.map((employee) => {
+      const rest = { ...employee }
+      delete rest.id
+      delete rest.pmis
+      delete rest.name
+      delete rest.dateFrom
+      delete rest.dateTo
+      return {
+        ...rest,
+        ...getEmployeeAgeData(employee),
+        control_no: String(employee.pmis || employee.id),
+        fullname: employee.name,
+        office: employee.office,
+        designation: employee.designation,
+        date_from: employee.dateFrom,
+        date_to: employee.dateTo,
+      }
+    }),
     filters: { ...filters.value },
   }
 }
@@ -1130,21 +1723,22 @@ function normaliseRenewalDraft(draft) {
     officeAssignment: payload.office_assignment || '',
     head: payload.head || '',
     hrm: payload.hrm || '',
-    mayor: document.value.mayor,
+    mayor: payload.mayor || document.value.mayor,
     datePrepared: payload.date_prepared || today,
     dateIssued: payload.date_issued || today,
     renewalFrom: payload.new_appointment_from || '',
     renewalTo: payload.new_appointment_to || '',
   }
   const employeeRows = (payload.employees || []).map((employee) => ({
+    ...employee,
     ...getEmployeeAgeData(employee),
     id: employee.control_no,
     pmis: employee.control_no || '—',
     name: employee.fullname || '—',
-    office: employee.office || '—',
-    designation: employee.designation || '—',
-    dateFrom: employee.date_from || '—',
-    dateTo: employee.date_to || '—',
+    office: employee.office || employee.office_name || employee.office_description || '—',
+    designation: employee.designation || employee.position || '—',
+    dateFrom: employee.date_from || employee.from_date || employee.dateFrom || '—',
+    dateTo: employee.date_to || employee.to_date || employee.dateTo || '—',
   }))
   return {
     id: draft.id,
@@ -1155,6 +1749,7 @@ function normaliseRenewalDraft(draft) {
     employeeRows,
     selectedIds: (payload.control_no || employeeRows.map((employee) => employee.id)).map(String),
     employeeCount: employeeRows.length,
+    flaggedCount: countFlaggedEmployees(employeeRows),
     periodLabel: getDraftPeriodLabel(documentData),
     updatedAt: formatDraftDate(draft.updated_at),
   }
@@ -1185,7 +1780,9 @@ function deduplicateSections(items) {
   const seenLabels = new Set()
   const unique = []
   for (const item of items || []) {
-    const code = String(itemCode(item) ?? '').trim().toUpperCase()
+    const code = String(itemCode(item) ?? '')
+      .trim()
+      .toUpperCase()
     const label = itemLabel(item).trim().toLowerCase()
     if ((code && seenCodes.has(code)) || (label && seenLabels.has(label))) continue
     if (code) seenCodes.add(code)
@@ -1193,6 +1790,9 @@ function deduplicateSections(items) {
     unique.push(item)
   }
   return unique
+}
+function masterOffices() {
+  return offices.value.length ? offices.value : allOffices.value
 }
 function findSavedOption(items, value) {
   return (items || []).find(
@@ -1202,7 +1802,8 @@ function findSavedOption(items, value) {
 async function restoreDraftFilters(draft) {
   const payload = draft.payload || {}
   const savedFilters = draft.filters || {}
-  const office = findSavedOption(offices.value, payload.office_code || savedFilters.office)
+  const officeSource = allOffices.value.length ? allOffices.value : offices.value
+  const office = findSavedOption(officeSource, payload.office_code || savedFilters.office)
   const officeLabel = office ? itemCode(office) : savedFilters.office || null
   const division = findSavedOption(
     office?.divisions || [],
@@ -1221,19 +1822,130 @@ async function restoreDraftFilters(draft) {
   }
   sections.value = []
 
-  if (!office || !division) return
+  const sectionPromise =
+    office && division && typeof lookupService.getSections === 'function'
+      ? lookupService
+          .getSections({
+            office_code: itemCode(office),
+            division_code: itemCode(division),
+          })
+          .then((response) => {
+            sections.value = deduplicateSections(
+              Array.isArray(response.data) ? response.data : response.data?.data || [],
+            )
+            const section = findSavedOption(
+              sections.value,
+              payload.section_code || savedFilters.section,
+            )
+            filters.value.section = section ? itemLabel(section) : savedFilters.section || null
+          })
+          .catch(() => {
+            filters.value.section = savedFilters.section || null
+          })
+      : Promise.resolve()
+
+  await Promise.all([loadOffices(), sectionPromise])
+}
+function hasBlankValue(value) {
+  return !value || String(value).trim() === '—'
+}
+function needsEmployeeHydration(employee) {
+  return (
+    hasBlankValue(employee.office) ||
+    hasBlankValue(employee.designation) ||
+    hasBlankValue(employee.dateFrom) ||
+    hasBlankValue(employee.dateTo)
+  )
+}
+function mergeDraftEmployeeDetails(employee, source, fallbackOffice = '') {
+  if (!source) return employee
+  const ageData = getEmployeeAgeData(employee)
+  const sourceAgeData = getEmployeeAgeData(source)
+  return {
+    ...source,
+    ...employee,
+    birthdate: ageData.birthdate || sourceAgeData.birthdate,
+    age: ageData.age ?? sourceAgeData.age,
+    office: !hasBlankValue(employee.office)
+      ? employee.office
+      : source.office || fallbackOffice || '—',
+    designation: !hasBlankValue(employee.designation)
+      ? employee.designation
+      : source.designation || '—',
+    dateFrom: !hasBlankValue(employee.dateFrom)
+      ? employee.dateFrom
+      : source.from_date || source.date_from || '—',
+    dateTo: !hasBlankValue(employee.dateTo)
+      ? employee.dateTo
+      : source.to_date || source.date_to || '—',
+  }
+}
+async function hydrateDraftEmployees(requestId) {
+  if (!employeeRows.value.some(needsEmployeeHydration)) return
+  const fallbackOffice =
+    itemLabel(findSavedOption(masterOffices(), filters.value.office)) || filters.value.office || ''
+  refreshing.value = true
   try {
-    const response = await lookupService.getSections({
-      office_code: itemCode(office),
-      division_code: itemCode(division),
-    })
-    sections.value = deduplicateSections(
-      Array.isArray(response.data) ? response.data : response.data?.data || [],
+    if (requiredFiltersComplete.value && typeof renewalService.list === 'function') {
+      try {
+        const response = await renewalService.list(renewalQuery())
+        if (requestId !== openDraftRequest) return
+        const rows = response.data?.data || response.data || []
+        const byControlNo = new Map(rows.map((row) => [String(row.control_no), row]))
+        employeeRows.value = employeeRows.value.map((employee) =>
+          mergeDraftEmployeeDetails(
+            employee,
+            byControlNo.get(String(employee.pmis || employee.id)),
+            fallbackOffice,
+          ),
+        )
+      } catch {
+        // Keep draft rows if the live renewal lookup fails.
+      }
+    }
+    const missingControlNos = [
+      ...new Set(
+        employeeRows.value
+          .filter(needsEmployeeHydration)
+          .map((employee) => String(employee.pmis || employee.id || '').trim())
+          .filter((controlNo) => controlNo && controlNo !== '—'),
+      ),
+    ]
+    if (!missingControlNos.length || typeof lookupService.getEmployees !== 'function') return
+    const lookedUpByControlNo = new Map()
+    for (let index = 0; index < missingControlNos.length; index += 5) {
+      if (requestId !== openDraftRequest) return
+      const batch = missingControlNos.slice(index, index + 5)
+      const results = await Promise.all(
+        batch.map(async (controlNo) => {
+          try {
+            const response = await lookupService.getEmployees({ search: controlNo, per_page: 5 })
+            const rows = Array.isArray(response.data) ? response.data : response.data?.data || []
+            const match = rows.find((item) => String(item.control_no) === controlNo)
+            return match ? [controlNo, match] : null
+          } catch {
+            return null
+          }
+        }),
+      )
+      results
+        .filter(Boolean)
+        .forEach(([controlNo, match]) => lookedUpByControlNo.set(controlNo, match))
+    }
+    if (requestId !== openDraftRequest || !lookedUpByControlNo.size) return
+    employeeRows.value = employeeRows.value.map((employee) =>
+      mergeDraftEmployeeDetails(
+        employee,
+        lookedUpByControlNo.get(String(employee.pmis || employee.id)),
+        fallbackOffice,
+      ),
     )
-    const section = findSavedOption(sections.value, payload.section_code || savedFilters.section)
-    filters.value.section = section ? itemLabel(section) : savedFilters.section || null
-  } catch {
-    filters.value.section = savedFilters.section || null
+  } finally {
+    if (requestId === openDraftRequest) {
+      const activeDraft = drafts.value.find((item) => item.id === currentDraftId.value)
+      if (activeDraft) activeDraft.flaggedCount = countFlaggedEmployees(employeeRows.value)
+      refreshing.value = false
+    }
   }
 }
 async function loadDrafts() {
@@ -1247,6 +1959,7 @@ async function loadDrafts() {
   }
 }
 async function saveDraft() {
+  commitCustomOfficeAssignment()
   if (!employeeRows.value.length) {
     $q.notify({ type: 'warning', message: 'Add at least one employee before saving a draft.' })
     return
@@ -1277,19 +1990,38 @@ async function saveDraft() {
   }
 }
 async function openDraft(draft) {
+  const requestId = ++openDraftRequest
   restoringDraft.value = true
-  document.value = { ...draft.document }
-  await restoreDraftFilters(draft)
-  employeeRows.value = (draft.employeeRows || []).map((employee) => ({ ...employee }))
-  selectedIds.value = [...(draft.selectedIds || employeeRows.value.map((employee) => employee.id))]
-  currentDraftId.value = draft.id
-  draftsDialogOpen.value = false
-  await nextTick()
-  restoringDraft.value = false
-  $q.notify({
-    type: 'info',
-    message: 'Draft loaded. Update the details, then select Update draft.',
-  })
+  overviewListActive.value = false
+  overviewEmployees.value = []
+  try {
+    document.value = {
+      ...draft.document,
+      hrm: draft.document?.hrm || document.value.hrm,
+      mayor: draft.document?.mayor || document.value.mayor,
+    }
+    await restoreDraftFilters(draft)
+    if (requestId !== openDraftRequest) return
+    if (showOfficeAssignment.value && document.value.officeAssignment) {
+      registerOfficeAssignment(document.value.officeAssignment)
+    }
+    employeeRows.value = (draft.employeeRows || []).map((employee) => ({ ...employee }))
+    selectedIds.value = [
+      ...(draft.selectedIds || employeeRows.value.map((employee) => employee.id)),
+    ]
+    currentDraftId.value = draft.id
+    draftsDialogOpen.value = false
+    await nextTick()
+    if (requestId !== openDraftRequest) return
+    await hydrateDraftEmployees(requestId)
+    if (requestId !== openDraftRequest) return
+    $q.notify({
+      type: 'info',
+      message: 'Draft loaded. Update the details, then select Update draft.',
+    })
+  } finally {
+    if (requestId === openDraftRequest) restoringDraft.value = false
+  }
 }
 async function deleteDraft(id) {
   try {
@@ -1322,20 +2054,23 @@ function filterOffices(value, update) {
     )
   })
 }
+const pendingEmployeesById = new Map()
 function openEmployeePicker() {
   if (!requiredFiltersComplete.value) return
   employeeSearch.value = ''
   pendingEmployeeIds.value = []
+  pendingEmployeesById.clear()
   employeePickerOpen.value = true
 }
-async function loadAvailableEmployees() {
+async function loadAvailableEmployees(search = employeeSearch.value) {
   const requestId = ++employeeLookupRequest
   loadingAvailableEmployees.value = true
   employeeLookupError.value = ''
-  availableEmployees.value = []
-  pendingEmployeeIds.value = []
   try {
-    const response = await renewalService.list(renewalQuery())
+    const response = await lookupService.getEmployees({
+      search: String(search || '').trim() || undefined,
+      per_page: 50,
+    })
     if (requestId !== employeeLookupRequest) return
     const rows = Array.isArray(response.data) ? response.data : response.data?.data || []
     availableEmployees.value = rows
@@ -1344,14 +2079,15 @@ async function loadAvailableEmployees() {
         ...getEmployeeAgeData(employee),
         id: String(employee.control_no),
         pmis: String(employee.control_no),
-        name: employee.fullname || employee.name3 || '—',
+        name: employee.fullname || employee.name3 || employee.name1 || '—',
         designation: employee.designation || '—',
         office: employee.office || '—',
-        dateFrom: employee.date_from || '—',
-        dateTo: employee.date_to || '—',
+        dateFrom: employee.from_date || employee.date_from || '—',
+        dateTo: employee.to_date || employee.date_to || '—',
       }))
   } catch {
     if (requestId === employeeLookupRequest) {
+      availableEmployees.value = []
       employeeLookupError.value = 'Unable to load employees. Please try again.'
     }
   } finally {
@@ -1359,21 +2095,31 @@ async function loadAvailableEmployees() {
   }
 }
 function togglePendingEmployee(id) {
-  pendingEmployeeIds.value = pendingEmployeeIds.value.includes(id)
-    ? pendingEmployeeIds.value.filter((value) => value !== id)
-    : [...pendingEmployeeIds.value, id]
+  if (pendingEmployeeIds.value.includes(id)) {
+    pendingEmployeeIds.value = pendingEmployeeIds.value.filter((value) => value !== id)
+    pendingEmployeesById.delete(id)
+    return
+  }
+  const employee = availableEmployees.value.find((item) => item.id === id)
+  if (employee) pendingEmployeesById.set(id, employee)
+  pendingEmployeeIds.value = [...pendingEmployeeIds.value, id]
 }
 function addSelectedEmployees() {
   const existingIds = new Set(employeeRows.value.map((employee) => String(employee.id)))
-  const addedEmployees = availableEmployees.value.filter(
-    (employee) => pendingEmployeeIds.value.includes(employee.id) && !existingIds.has(employee.id),
-  )
+  const addedEmployees = pendingEmployeeIds.value
+    .map(
+      (id) =>
+        pendingEmployeesById.get(id) ||
+        availableEmployees.value.find((employee) => employee.id === id),
+    )
+    .filter((employee) => employee && !existingIds.has(employee.id))
   employeeRows.value.push(...addedEmployees)
   selectedIds.value = [
     ...new Set([...selectedIds.value, ...addedEmployees.map((employee) => employee.id)]),
   ]
   employeePickerOpen.value = false
   pendingEmployeeIds.value = []
+  pendingEmployeesById.clear()
 }
 function removeSelected() {
   employeeRows.value = employeeRows.value.filter(
@@ -1381,7 +2127,138 @@ function removeSelected() {
   )
   selectedIds.value = []
 }
+function hasCompleteSalaryDetails(employee = {}) {
+  const rates = extractEmployeeRates(employee)
+  const hasGrade = Boolean(
+    cleanRenewalField(
+      employee.salary_grade ?? employee.grade ?? employee.grades ?? employee.salaryGrade,
+    ),
+  )
+  const hasStep = Boolean(cleanRenewalField(employee.step ?? employee.steps ?? employee.step_no))
+  const hasRate = rates.daily_rate > 0 || rates.monthly_rate > 0 || rates.annual_rate > 0
+  return Boolean(employee.renewal_edited || (hasGrade && hasStep && hasRate))
+}
+
+function normalizeServiceDate(value) {
+  return String(value ?? '')
+    .trim()
+    .slice(0, 10)
+}
+
+async function fetchEmployeeServiceSalary(employee) {
+  const serviceId = employee?.service_id ?? employee?.ServiceID
+  if (serviceId) {
+    try {
+      const response = await api.get(BASEURL.SERVICE(serviceId))
+      const service = response.data?.data || response.data?.service || response.data
+      if (service && typeof service === 'object') return service
+    } catch {
+      // Fall back to employee service-record list lookup below.
+    }
+  }
+
+  const controlNo = cleanRenewalField(employee?.pmis || employee?.control_no || employee?.id)
+  if (!controlNo) return null
+
+  let profileId =
+    employee?.employee_profile_id ?? employee?.employeeProfileId ?? employee?.employee_id ?? null
+
+  if (!profileId) {
+    const indexResponse = await api.get(BASEURL.SERVICE_RECORD, {
+      params: { search: controlNo, control_no: controlNo, perPage: 100 },
+    })
+    const rows = extractLookupArray(indexResponse.data)
+    const match = rows.find((item) => String(item.control_no).trim() === controlNo)
+    profileId = match?.id ?? match?.employee_profile_id ?? null
+  }
+
+  if (!profileId) return null
+
+  const detailResponse = await api.get(`${BASEURL.SERVICE_RECORD}/${profileId}`)
+  const services = Array.isArray(detailResponse.data?.services)
+    ? detailResponse.data.services
+    : extractLookupArray(detailResponse.data)
+  if (!services.length) return null
+
+  const targetFrom = normalizeServiceDate(
+    employee?.from_date || employee?.date_from || employee?.dateFrom,
+  )
+  const targetTo = normalizeServiceDate(employee?.to_date || employee?.date_to || employee?.dateTo)
+  return (
+    services.find(
+      (service) =>
+        (!targetFrom ||
+          normalizeServiceDate(service.from_date ?? service.FromDate) === targetFrom) &&
+        (!targetTo || normalizeServiceDate(service.to_date ?? service.ToDate) === targetTo),
+    ) || services[0]
+  )
+}
+
+async function openEmployeeEdit(employee) {
+  if (overviewListActive.value || !employee) return
+  const requestId = ++editSalaryRequest
+  editingEmployee.value = { ...employee }
+  employeeEditDialogOpen.value = true
+
+  if (hasCompleteSalaryDetails(employee)) {
+    loadingEmployeeSalary.value = false
+    return
+  }
+
+  loadingEmployeeSalary.value = true
+  try {
+    const service = await fetchEmployeeServiceSalary(employee)
+    if (requestId !== editSalaryRequest || !service) return
+
+    const existingRates = extractEmployeeRates(employee)
+    const serviceRates = extractEmployeeRates(service)
+    const resolvedDaily = existingRates.daily_rate || serviceRates.daily_rate
+    const resolvedMonthly = existingRates.monthly_rate || serviceRates.monthly_rate
+    const resolvedAnnual = existingRates.annual_rate || serviceRates.annual_rate
+    const resolvedGrade =
+      cleanRenewalField(
+        employee.salary_grade ?? employee.grade ?? employee.grades ?? employee.salaryGrade,
+      ) || cleanRenewalField(service.salary_grade ?? service.grade ?? service.grades ?? service.sg)
+    const resolvedStep =
+      cleanRenewalField(employee.step ?? employee.steps ?? employee.step_no) ||
+      cleanRenewalField(service.step ?? service.steps ?? service.step_no)
+
+    const hydratedFields = {
+      service_id: employee.service_id ?? employee.ServiceID ?? service.service_id ?? service.id,
+      salary_grade: resolvedGrade,
+      grade: resolvedGrade,
+      step: resolvedStep,
+      daily_rate: resolvedDaily,
+      rate_day: resolvedDaily,
+      monthly_rate: resolvedMonthly,
+      rate_month: resolvedMonthly,
+      annual_rate: resolvedAnnual,
+      rate_year: resolvedAnnual,
+    }
+
+    const targetId = String(employee.id)
+    employeeRows.value = employeeRows.value.map((row) =>
+      String(row.id) === targetId ? { ...row, ...hydratedFields } : row,
+    )
+    if (String(editingEmployee.value?.id) === targetId) {
+      editingEmployee.value = { ...editingEmployee.value, ...hydratedFields }
+    }
+  } catch {
+    // Keep existing row data if the service record lookup is unavailable.
+  } finally {
+    if (requestId === editSalaryRequest) loadingEmployeeSalary.value = false
+  }
+}
+function saveEmployeeEdit(edits) {
+  if (!editingEmployee.value) return
+  const targetId = String(editingEmployee.value.id)
+  employeeRows.value = employeeRows.value.map((row) =>
+    String(row.id) === targetId ? applyRenewalEmployeeEdits(row, edits) : row,
+  )
+  editingEmployee.value = null
+}
 async function saveRenewal() {
+  commitCustomOfficeAssignment()
   if (!requiredFiltersComplete.value || overviewListActive.value || refreshing.value) {
     $q.notify({ type: 'warning', message: 'Complete all required renewal filters before saving.' })
     return
@@ -1390,7 +2267,7 @@ async function saveRenewal() {
     $q.notify({ type: 'warning', message: 'Load at least one employee for renewal.' })
     return
   }
-  const office = findSavedOption(offices.value, filters.value.office)
+  const office = findSavedOption(masterOffices(), filters.value.office)
   const division = (office?.divisions || []).find(
     (item) => (item.description || item.name) === filters.value.division,
   )
@@ -1415,11 +2292,14 @@ async function saveRenewal() {
   refreshing.value = true
   try {
     const finalizedDraftId = currentDraftId.value
+    const editedOverrides = selectedEmployees
+      .filter((employee) => employee.renewal_edited)
+      .map((employee) => buildRenewalEmployeeOverride(employee))
     await renewalService.renew({
       status: filters.value.status,
       charge: filters.value.status === 'CASUAL' ? undefined : filters.value.charges,
       fund_code: document.value.fund,
-      office_assignment: document.value.officeAssignment.trim(),
+      office_assignment: showOfficeAssignment.value ? document.value.officeAssignment.trim() : '',
       head: document.value.head,
       hrm: document.value.hrm,
       office_code: office?.office_code || office?.code || office?.Codes,
@@ -1430,8 +2310,10 @@ async function saveRenewal() {
       new_appointment_from: document.value.renewalFrom,
       new_appointment_to: document.value.renewalTo,
       control_no: selectedEmployees.map((employee) => employee.pmis),
+      ...(editedOverrides.length ? { employees: editedOverrides } : {}),
     })
     $q.notify({ type: 'positive', message: 'Employees renewed successfully.' })
+    await loadOfficeAssignments()
     if (finalizedDraftId) {
       try {
         await draftService.destroy(finalizedDraftId)
@@ -1458,20 +2340,39 @@ async function saveRenewal() {
 onMounted(async () => {
   loadDrafts()
   loadRenewalOverview()
-  const [officesResult, fundsResult, appointmentSignatories, mayorSignatory] =
-    await Promise.allSettled([
-      lookupService.getOffices(),
-      lookupService.getFunds(),
-      libraryService.getAppointment(),
-      libraryService.getMayor(),
-    ])
+  loadOfficeAssignments()
+  const [
+    officesResult,
+    fundsResult,
+    appointmentSignatories,
+    mayorSignatory,
+    lookupSalarySchedulesResult,
+    salariesResult,
+    statusesResult,
+  ] = await Promise.allSettled([
+    lookupService.getOffices(),
+    lookupService.getFunds(),
+    libraryService.getAppointment(),
+    libraryService.getMayor(),
+    typeof lookupService.getSalarySchedules === 'function'
+      ? lookupService.getSalarySchedules()
+      : Promise.resolve({ data: [] }),
+    fetchAllPages((params) => libraryService.getSalaries(params), 'salaries-cache', {
+      force: true,
+    }),
+    lookupService.getEmploymentStatus(),
+  ])
 
   if (officesResult.status === 'fulfilled') {
     const response = officesResult.value
-    offices.value = deduplicateOffices(
+    const loadedOffices = deduplicateOffices(
       Array.isArray(response.data) ? response.data : response.data?.data || [],
     )
-    filteredOffices.value = offices.value
+    allOffices.value = loadedOffices
+    if (!getOfficeServiceFilterParams()) {
+      offices.value = loadedOffices
+      filteredOffices.value = loadedOffices
+    }
   } else {
     $q.notify({ type: 'negative', message: 'Unable to load office options.' })
   }
@@ -1500,6 +2401,38 @@ onMounted(async () => {
 
   if (mayorSignatory.status === 'fulfilled') {
     document.value.mayor = mayorSignatory.value.data?.fullname || ''
+  }
+
+  if (lookupSalarySchedulesResult.status === 'fulfilled') {
+    salarySchedules.value = normalizeSalarySchedules(lookupSalarySchedulesResult.value.data)
+  }
+
+  if (!salarySchedules.value.length && typeof libraryService.getSalarySchedules === 'function') {
+    try {
+      const fallbackSchedules = await libraryService.getSalarySchedules({ page: 1, per_page: 100 })
+      salarySchedules.value = normalizeSalarySchedules(fallbackSchedules.data)
+    } catch {
+      // Keep empty schedule list when lookup and library endpoints are unavailable.
+    }
+  }
+
+  if (salariesResult.status === 'fulfilled') {
+    salaries.value = Array.isArray(salariesResult.value) ? salariesResult.value : []
+  }
+
+  if (!salaries.value.length && typeof lookupService.getSalaryGrades === 'function') {
+    try {
+      const fallbackSalaries = await lookupService.getSalaryGrades()
+      salaries.value = extractLookupArray(fallbackSalaries.data)
+    } catch {
+      // Keep empty salaries list when endpoints are unavailable.
+    }
+  }
+
+  if (statusesResult.status === 'fulfilled') {
+    employmentStatuses.value = Array.isArray(statusesResult.value.data)
+      ? statusesResult.value.data
+      : statusesResult.value.data?.data || []
   }
 })
 </script>
@@ -1558,6 +2491,12 @@ onMounted(async () => {
   min-width: 0;
   flex: 1;
 }
+.draft-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
 .draft-item-title {
   overflow: hidden;
   color: #234332;
@@ -1565,6 +2504,13 @@ onMounted(async () => {
   font-weight: 700;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.draft-age-flag {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
 }
 .draft-item-meta,
 .draft-item-updated {
@@ -1578,7 +2524,8 @@ onMounted(async () => {
 .draft-item-actions {
   display: flex;
   align-items: center;
-  gap: 2px;
+  flex-shrink: 0;
+  gap: 4px;
 }
 .drafts-empty {
   padding: 42px 28px;
@@ -1983,6 +2930,21 @@ onMounted(async () => {
 }
 .select-cell {
   width: 40px;
+}
+.action-cell {
+  width: 56px;
+}
+.employee-name-cell {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.edited-badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border: 1px solid #b7dfc5;
 }
 .empty-row {
   height: 300px !important;
