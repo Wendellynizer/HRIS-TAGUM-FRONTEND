@@ -173,7 +173,7 @@ function formatDisplayValue(val) {
   }
 
   if (props.mapOptions && props.options?.length) {
-    const match = props.options.find((opt) => resolveOptionValue(opt) === val)
+    const match = props.options.find((opt) => String(resolveOptionValue(opt)) === String(val))
     if (match !== undefined) {
       return resolveOptionLabel(match)
     }

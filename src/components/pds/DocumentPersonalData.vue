@@ -76,7 +76,7 @@
             class="col-shrink label-max-height f-field q-pl-sm text-uppercase"
             style="display: flex; align-items: center; border-bottom: thin solid black"
           >
-            {{ user?.surname }}
+            {{ parsedSurname.surname }}
           </div>
           <!-- First child_name and Extension in one row -->
           <div
@@ -108,7 +108,7 @@
                 style="display: flex; align-items: center; font-size: xx-small; padding-left: 4px"
               >
                 <span class="text-uppercase">{{
-                  user?.sex === 'MALE' ? (user?.name_ext ?? 'N/A') : 'N/A'
+                  user?.name_ext || parsedSurname.ext || 'N/A'
                 }}</span>
               </div>
             </div>
@@ -2161,7 +2161,7 @@
             <div class="col-12 row no-wrap">
               <div class="col-shrink ellipsis row no-wrap">If YES, please specify ID No:</div>
               <div class="col" style="border-bottom: thin solid black">
-                <!-- TODO implement ID No if YES -->
+                {{ user?.personal_addt.pwd_id }}
               </div>
             </div>
             <div class="col-12 q-pb-xs" />
@@ -3460,6 +3460,20 @@ const educationOrderMap = {
 }
 
 const user = computed(() => pdsStore.currentPds)
+
+const SURNAME_EXT_REGEX = /[,\s]+((?:JR\.?|SR\.?)(?:\s+(?:I{1,3}|IV|V))?|(?:II|III|IV|V))$/i
+
+function splitSurnameAndExt(raw) {
+  const name = String(raw ?? '').trim()
+  const match = name.match(SURNAME_EXT_REGEX)
+  if (!match) return { surname: name, ext: '' }
+  return {
+    surname: name.slice(0, match.index).replace(/[\s,]+$/, ''),
+    ext: match[1].trim().toUpperCase(),
+  }
+}
+
+const parsedSurname = computed(() => splitSurnameAndExt(user.value?.surname))
 
 const pages = computed(() => {
   const defaultPages = ['1', '2', '3', '4']

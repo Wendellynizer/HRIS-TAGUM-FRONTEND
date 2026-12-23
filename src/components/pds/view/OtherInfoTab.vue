@@ -189,16 +189,20 @@
 
             <div class="col-12 col-md-6">
               <EditableSelectField
-                :model-value="otherInfo.personal_addt?.local"
+                :model-value="toBinaryValue(otherInfo.personal_addt?.local)"
                 label="b. Have you resigned from the government service during the three (3)-month period before the last election to promote/actively campaign for a national or local candidate?"
                 field-name="personal_addt.local"
-                :options="YES_NO_OPTIONS"
+                :options="BINARY_YES_NO_OPTIONS"
+                option-label="label"
+                option-value="value"
+                emit-value
+                map-options
                 :max-width="SELECT_MAX_WIDTH"
-                :value-class="yesNoClass('personal_addt.local')"
-                @change="({ value }) => clearIfNotYes(value, ['personal_addt.localdetails'])"
+                :value-class="yesNoClass('personal_addt.local', '1')"
+                @change="({ value }) => clearIfNotYes(value, ['personal_addt.localdetails'], '1')"
               />
               <div
-                v-if="isYes('personal_addt.local')"
+                v-if="isYes('personal_addt.local', '1')"
                 class="q-mt-xs"
                 :style="{ maxWidth: FIELD_MAX_WIDTH }"
               >
@@ -223,10 +227,10 @@
           </div>
           <div class="q-mt-xs q-pl-md">
             <EditableSelectField
-              :model-value="otherInfo.personal_addt?.country"
+              :model-value="toBinaryValue(otherInfo.personal_addt?.country)"
               label="Answer"
               field-name="personal_addt.country"
-              :options="COUNTRY_ANSWER_OPTIONS"
+              :options="BINARY_YES_NO_OPTIONS"
               option-label="label"
               option-value="value"
               emit-value
@@ -343,9 +347,9 @@
 
                 <div class="q-mt-xs" :style="{ maxWidth: FIELD_MAX_WIDTH }">
                   <EditableTextField
-                    :model-value="otherInfo.personal_addt?.pwdr"
+                    :model-value="otherInfo.personal_addt?.pwd_id"
                     label="PWD ID No."
-                    field-name="personal_addt.pwdr"
+                    field-name="personal_addt.pwd_id"
                     mask="##-####-###-#######"
                     mono
                     required
@@ -388,10 +392,16 @@ const props = defineProps({
 
 const SELECT_MAX_WIDTH = '220px'
 const FIELD_MAX_WIDTH = '360px'
-const COUNTRY_ANSWER_OPTIONS = [
+const BINARY_YES_NO_OPTIONS = [
   { label: 'YES', value: '1' },
   { label: 'NO', value: '0' },
 ]
+
+function toBinaryValue(val) {
+  if (val === 1 || val === '1' || val === 'YES' || val === true) return '1'
+  if (val === 0 || val === '0' || val === 'NO' || val === false) return '0'
+  return ''
+}
 
 const PWD_FIELDS = [
   { key: 'psychosocial', label: 'Psychosocial Disability' },
@@ -412,7 +422,11 @@ function getNestedValue(path) {
 }
 
 function getFieldValue(fieldName) {
-  const original = getNestedValue(fieldName)
+  const rawOriginal = getNestedValue(fieldName)
+  const original =
+    fieldName === 'personal_addt.local' || fieldName === 'personal_addt.country'
+      ? toBinaryValue(rawOriginal)
+      : rawOriginal
   return draft ? draft.getValue(fieldName, original) : original
 }
 
@@ -447,7 +461,7 @@ function onPwdAnswerChange(value) {
   PWD_FIELDS.forEach((field) => {
     setPwdValue(field.key, '0')
   })
-  draft.setChange('personal_addt.pwdr', '', getNestedValue('personal_addt.pwdr') ?? '')
+  draft.setChange('personal_addt.pwd_id', '', getNestedValue('personal_addt.pwd_id') ?? '')
 }
 
 const selectedPwdTypesList = computed(() =>
