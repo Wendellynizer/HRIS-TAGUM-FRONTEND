@@ -20,6 +20,10 @@ defineProps({
     type: String,
     default: 'primary',
   },
+  tooltip: {
+    type: String,
+    default: '',
+  },
 })
 </script>
 
@@ -31,7 +35,18 @@ defineProps({
           <q-icon v-if="icon" :name="icon" :size="iconSize" :color="iconColor" />
         </slot>
         <slot name="title">
-          <div class="pds-section-title">{{ title }}</div>
+          <div class="row items-center no-wrap">
+            <div class="pds-section-title">{{ title }}</div>
+            <q-icon
+              v-if="tooltip"
+              name="info_outline"
+              size="16px"
+              color="grey-6"
+              class="cursor-pointer q-ml-xs"
+            >
+              <q-tooltip>{{ tooltip }}</q-tooltip>
+            </q-icon>
+          </div>
         </slot>
       </div>
       <slot>

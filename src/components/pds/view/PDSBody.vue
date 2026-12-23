@@ -5,10 +5,7 @@
   >
     <!-- Vertical Tabs Sidebar -->
     <div class="tabs-nav-column col-auto" :style="{ top: stickyTop }">
-      <PdsTabsSkeleton v-if="isLoading" />
-
       <q-tabs
-        v-else
         v-model="activeTab"
         vertical
         no-caps
@@ -32,10 +29,7 @@
 
     <!-- Tab Content Panels Card -->
     <div class="col q-ml-md main-panels-card">
-      <PdsContentSkeleton v-if="isLoading" />
-
       <q-tab-panels
-        v-else
         v-model="activeTab"
         vertical
         transition-prev="jump-down"
@@ -43,57 +37,40 @@
         animated
         class="bg-transparent"
       >
-        <!-- PERSONAL INFORMATION PANEL -->
         <q-tab-panel name="personalInfo" class="q-pa-lg">
-          <PersonalInformationTab
-            :record-id="activeRecordId"
-            :personal-info="activePersonalInfo"
-            :custom-religion="customReligion"
-            @refresh="handleRefresh"
-          />
+          <PersonalInformationTab :personal-info="personalInfo" :custom-religion="customReligion" />
         </q-tab-panel>
 
-        <!-- ADDRESS PANEL -->
         <q-tab-panel name="address" class="q-pa-lg">
-          <AddressTab
-            :address-info="activePersonalInfo"
-            :record-id="activeRecordId"
-            @refresh="handleRefresh"
-          />
+          <AddressTab :address-info="personalInfo" />
         </q-tab-panel>
 
-        <!-- FAMILY PANEL -->
         <q-tab-panel name="family" class="q-pa-lg">
           <FamilyBackgroundTab
-            :family-info="activePersonalInfo"
+            :family-info="personalInfo"
             :record-id="activeRecordId"
             @refresh="handleRefresh"
           />
         </q-tab-panel>
 
-        <!-- EDUCATION PANEL -->
         <q-tab-panel name="education" class="q-pa-lg">
-          <EducationWorkTab :education-work-info="activePersonalInfo" :record-id="activeRecordId" />
+          <EducationWorkTab :education-work-info="personalInfo" :record-id="activeRecordId" />
         </q-tab-panel>
 
-        <!-- VOLUNTARY & TRAINING PANEL -->
         <q-tab-panel name="voluntary" class="q-pa-lg">
-          <VoluntaryTrainingTab :voluntary-info="activePersonalInfo" :record-id="activeRecordId" />
+          <VoluntaryTrainingTab :voluntary-info="personalInfo" :record-id="activeRecordId" />
         </q-tab-panel>
 
-        <!-- SKILLS & TALENTS PANEL -->
         <q-tab-panel name="skills" class="q-pa-lg">
-          <SkillsTab :skills-info="activePersonalInfo" :record-id="activeRecordId" />
+          <SkillsTab :skills-info="personalInfo" :record-id="activeRecordId" />
         </q-tab-panel>
 
-        <!-- OTHER INFORMATION PANEL -->
         <q-tab-panel name="otherInformation" class="q-pa-lg">
-          <OtherInfoTab :other-info="activePersonalInfo" :record-id="activeRecordId" />
+          <OtherInfoTab :other-info="personalInfo" />
         </q-tab-panel>
 
-        <!-- REFERENCES PANEL -->
         <q-tab-panel name="reference" class="q-pa-lg">
-          <ReferenceTab :reference-info="activePersonalInfo" :record-id="activeRecordId" />
+          <ReferenceTab :reference-info="personalInfo" :record-id="activeRecordId" />
         </q-tab-panel>
       </q-tab-panels>
     </div>
@@ -101,11 +78,7 @@
 </template>
 
 <script setup>
-import { ref, computed, watch, provide } from 'vue'
-import { usePdsStore } from '@/stores/pdsStore'
-import { useLookupStore } from '@/stores/lookupStore'
-import { usePermissions } from '@/composables/usePermissions'
-import { createBasePDS } from '@/models/pds'
+import { ref, computed, watch } from 'vue'
 import { RELIGION_OPTIONS } from '@/constants/pdsOptions'
 
 import PersonalInformationTab from '@/components/pds/view/PersonalInformationTab.vue'
@@ -116,15 +89,12 @@ import VoluntaryTrainingTab from '@/components/pds/view/VoluntaryTrainingTab.vue
 import SkillsTab from '@/components/pds/view/SkillsTab.vue'
 import OtherInfoTab from '@/components/pds/view/OtherInfoTab.vue'
 import ReferenceTab from '@/components/pds/view/ReferenceTab.vue'
-import { PdsTabsSkeleton, PdsContentSkeleton } from '@/components/pds/skeleton'
 
 const props = defineProps({
-  /** Full PDS object directly (for modals / pre-loaded data) */
   personalInfo: {
     type: Object,
-    default: null,
+    required: true,
   },
-  /** Record ID to fetch automatically if personalInfo is not provided */
   recordId: {
     type: [String, Number],
     default: null,
@@ -133,16 +103,6 @@ const props = defineProps({
   modelValue: {
     type: String,
     default: 'personalInfo',
-  },
-  /** Loading state override; defaults to pdsStore.loading */
-  loading: {
-    type: Boolean,
-    default: null,
-  },
-  /** Editable permission override; defaults to can('employeesPDS', 'edit') */
-  canEdit: {
-    type: Boolean,
-    default: null,
   },
   /** Sticky top CSS offset for tabs */
   stickyTop: {
@@ -157,10 +117,6 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['update:modelValue', 'tab-change', 'refresh'])
-
-const pdsStore = usePdsStore()
-const lookupStore = useLookupStore()
-const { can } = usePermissions()
 
 // Tab state (supports v-model and standalone use)
 const internalTab = ref(props.modelValue)
@@ -182,60 +138,17 @@ const activeTab = computed({
   },
 })
 
-// Can Edit resolution & Injection for nested components and inline fields
-const isEditable = computed(() => {
-  if (props.canEdit !== null) return props.canEdit
-  return can('employeesPDS', 'edit')
-})
-provide('pdsCanEdit', isEditable)
-
 // Active Data resolution
 const activeRecordId = computed(() => props.recordId || props.personalInfo?.id || null)
 
-const activePersonalInfo = computed(() => {
-  if (props.personalInfo) return props.personalInfo
-  return pdsStore.currentPds || createBasePDS()
-})
-
-const isLoading = computed(() => {
-  if (props.loading !== null) return props.loading
-  return pdsStore.loading
-})
-
 const customReligion = computed(() => {
-  const religion = activePersonalInfo.value?.religion
+  const religion = props.personalInfo?.religion
   if (!religion) return ''
   const standardOptions = RELIGION_OPTIONS.filter((opt) => opt !== 'OTHER RELIGIOUS AFFILIATIONS')
   return standardOptions.includes(religion) ? '' : religion
 })
 
-// Auto-fetch if recordId is provided without direct personalInfo
-async function loadIfNeeded(id) {
-  if (!id || props.personalInfo) return
-  try {
-    await pdsStore.fetchRecord(id)
-    if (pdsStore.currentPds?.personal_addt) {
-      await lookupStore.populateAddressFields(pdsStore.currentPds.personal_addt)
-    }
-  } catch (err) {
-    console.error('Failed to load PDS record in PdsViewer:', err)
-  }
-}
-
-watch(
-  () => props.recordId,
-  (id) => {
-    if (id && !props.personalInfo) {
-      loadIfNeeded(id)
-    }
-  },
-  { immediate: true },
-)
-
 function handleRefresh() {
-  if (activeRecordId.value && !props.personalInfo) {
-    loadIfNeeded(activeRecordId.value)
-  }
   emit('refresh', activeRecordId.value)
 }
 </script>
@@ -301,5 +214,9 @@ function handleRefresh() {
   border-radius: 4px;
   border: 1px solid #e5e7eb;
   min-height: 540px;
+}
+
+:deep(.q-panel) {
+  overflow: hidden;
 }
 </style>

@@ -51,7 +51,7 @@
           aria-label="Hide supporting documents"
           @click="emit('close')"
         >
-          <q-tooltip>Hide supporting documents</q-tooltip>
+          <q-tooltip>Close</q-tooltip>
         </q-btn>
       </div>
     </div>

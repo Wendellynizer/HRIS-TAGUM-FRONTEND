@@ -3,27 +3,27 @@
     <!-- Top Employee Header Skeleton Card -->
     <q-card class="employee-header-card q-mb-md" flat bordered>
       <div class="q-pa-md">
-        <PdsHeaderSkeleton />
+        <PDSHeaderSkeleton />
       </div>
     </q-card>
 
     <!-- Main Navigation & Content Layout Skeleton -->
     <div class="row no-wrap items-start relative-position">
       <div class="tabs-nav-column col-auto">
-        <PdsTabsSkeleton />
+        <PDSTabsSkeleton />
       </div>
 
       <div class="col q-ml-md main-panels-card">
-        <PdsContentSkeleton />
+        <PDSContentSkeleton />
       </div>
     </div>
   </div>
 </template>
 
 <script setup>
-import PdsHeaderSkeleton from './PdsHeaderSkeleton.vue'
-import PdsTabsSkeleton from './PdsTabsSkeleton.vue'
-import PdsContentSkeleton from './PdsContentSkeleton.vue'
+import PDSHeaderSkeleton from './PDSHeaderSkeleton.vue'
+import PDSTabsSkeleton from './PDSTabsSkeleton.vue'
+import PDSContentSkeleton from './PDSContentSkeleton.vue'
 </script>
 
 <style scoped>

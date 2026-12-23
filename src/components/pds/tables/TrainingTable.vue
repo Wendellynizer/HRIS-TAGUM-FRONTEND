@@ -1,6 +1,10 @@
 <template>
   <div class="section-block">
-    <PDSSectionTitle title="Learning & Development (L&D) Interventions" icon="model_training" />
+    <PDSSectionTitle
+      title="Learning & Development (L&D) Interventions"
+      icon="model_training"
+      tooltip="Changes to training records are saved immediately and do not require clicking Save Changes."
+    />
 
     <q-table
       flat
@@ -10,7 +14,7 @@
       row-key="id"
       hide-pagination
       class="clean-view-table"
-      @row-click="(evt, row) => pdsCanEdit && openEditDialog(row)"
+      @row-click="(evt, row) => canEditTable && openEditDialog(row)"
     >
       <template #no-data>
         <div class="full-width column flex-center q-py-lg text-center">
@@ -21,7 +25,7 @@
             No training seminars or learning intervention history found.
           </div>
           <q-btn
-            v-if="pdsCanEdit"
+            v-if="canEditTable"
             unelevated
             color="primary"
             size="sm"
@@ -65,7 +69,7 @@
         <q-td :props="props" class="text-right action-cell">
           <div class="action-btns">
             <q-btn
-              v-if="pdsCanEdit"
+              v-if="canEditTable"
               flat
               round
               dense
@@ -76,7 +80,7 @@
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
             <q-btn
-              v-if="pdsCanEdit"
+              v-if="canEditTable"
               flat
               round
               dense
@@ -90,11 +94,11 @@
         </q-td>
       </template>
 
-      <template v-if="pdsCanEdit && trainingRowsRef.length > 0" #bottom-row>
+      <template v-if="canEditTable && trainingRowsRef.length > 0" #bottom-row>
         <q-tr>
           <q-td colspan="100%" class="q-pa-none" style="padding: 0 !important">
             <q-btn
-              v-if="pdsCanEdit"
+              v-if="canEditTable"
               flat
               no-caps
               square
@@ -169,13 +173,20 @@
               />
             </div>
             <div class="col-6">
-              <q-input
+              <q-select
                 v-model="form.type"
+                :options="filteredLdTypes"
                 label="Type of LD"
                 outlined
                 dense
                 hide-bottom-space
-                @update:model-value="(val) => (form.type = (val || '').toUpperCase())"
+                use-input
+                hide-selected
+                fill-input
+                input-debounce="0"
+                new-value-mode="add-unique"
+                @filter="filterLdTypes"
+                @input-value="(val) => (form.type = (val || '').toUpperCase())"
               />
             </div>
           </div>
@@ -196,12 +207,13 @@
 </template>
 
 <script setup>
-const pdsCanEdit = inject('pdsCanEdit', { value: true })
 import { computed, ref, inject } from 'vue'
+import { EDITABLE_DRAFT_KEY } from '@/composables/useEditableDraft'
 import { date, useQuasar } from 'quasar'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
 import AppDialog from '@/components/common/AppDialog.vue'
+import { LD_TYPE_OPTIONS } from '@/constants/pdsOptions'
 
 const props = defineProps({
   voluntaryInfo: {
@@ -215,6 +227,21 @@ const props = defineProps({
 })
 
 const $q = useQuasar()
+const pdsCanEdit = inject('pdsCanEdit', { value: true })
+const draft = inject(EDITABLE_DRAFT_KEY, null)
+const canEditTable = computed(() => Boolean(pdsCanEdit.value) && Boolean(draft?.isEditing?.value))
+
+const filteredLdTypes = ref(LD_TYPE_OPTIONS)
+
+function filterLdTypes(val, update) {
+  update(() => {
+    const needle = (val || '').trim().toUpperCase()
+    const matches = needle
+      ? LD_TYPE_OPTIONS.filter((opt) => opt.includes(needle))
+      : LD_TYPE_OPTIONS
+    filteredLdTypes.value = matches.length ? matches : LD_TYPE_OPTIONS
+  })
+}
 
 const trainingColumns = [
   { name: 'training_name', label: 'TITLE OF PROGRAM', align: 'left', field: 'training_name' },

@@ -1,6 +1,10 @@
 <template>
   <div class="section-block">
-    <PDSSectionTitle title="Work Experience" icon="work" />
+    <PDSSectionTitle
+      title="Work Experience"
+      icon="work"
+      tooltip="Changes to work experience are saved immediately and do not require clicking Save Changes."
+    />
 
     <q-table
       flat
@@ -10,7 +14,7 @@
       :row-key="(row) => row.id"
       hide-pagination
       class="clean-view-table"
-      @row-click="(evt, row) => pdsCanEdit && openEditDialog(row)"
+      @row-click="(evt, row) => canEditTable && openEditDialog(row)"
     >
       <template #no-data>
         <div class="full-width column flex-center q-py-lg text-center">
@@ -21,7 +25,7 @@
           </div>
 
           <q-btn
-            v-if="pdsCanEdit"
+            v-if="canEditTable"
             unelevated
             color="primary"
             size="sm"
@@ -80,7 +84,7 @@
         <q-td :props="props" class="text-right action-cell">
           <div class="action-btns">
             <q-btn
-              v-if="pdsCanEdit"
+              v-if="canEditTable"
               flat
               round
               dense
@@ -91,7 +95,7 @@
               ><q-tooltip>Edit</q-tooltip></q-btn
             >
             <q-btn
-              v-if="pdsCanEdit"
+              v-if="canEditTable"
               flat
               round
               dense
@@ -105,11 +109,11 @@
         </q-td>
       </template>
 
-      <template v-if="pdsCanEdit && expRowsRef.length > 0" #bottom-row>
+      <template v-if="canEditTable && expRowsRef.length > 0" #bottom-row>
         <q-tr>
           <q-td colspan="100%" class="q-pa-none" style="padding: 0 !important">
             <q-btn
-              v-if="pdsCanEdit"
+              v-if="canEditTable"
               flat
               no-caps
               square
@@ -266,7 +270,10 @@
 
 <script setup>
 const pdsCanEdit = inject('pdsCanEdit', { value: true })
+const draft = inject(EDITABLE_DRAFT_KEY, null)
+const canEditTable = computed(() => Boolean(pdsCanEdit.value) && Boolean(draft?.isEditing?.value))
 import { computed, ref, inject } from 'vue'
+import { EDITABLE_DRAFT_KEY } from '@/composables/useEditableDraft'
 import { date, useQuasar } from 'quasar'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
 import pdsService from '@/services/pdsService'
