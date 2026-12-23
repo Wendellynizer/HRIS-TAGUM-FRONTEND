@@ -15,6 +15,8 @@
     <!-- Header action buttons skeleton -->
     <div class="row items-center q-gutter-sm">
       <q-skeleton type="QBtn" width="96px" height="28px" animation="wave" />
+      <q-skeleton type="QBtn" width="96px" height="28px" animation="wave" />
+      <q-skeleton type="QBtn" width="96px" height="28px" animation="wave" />
       <q-skeleton type="QBtn" width="68px" height="28px" animation="wave" />
     </div>
   </div>

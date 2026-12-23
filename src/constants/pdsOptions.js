@@ -32,6 +32,13 @@ export const CITIZENSHIP_STATUS_OPTIONS = Object.freeze(['byBirth', 'byNaturaliz
 
 export const YES_NO_OPTIONS = Object.freeze(['YES', 'NO'])
 
+export const LD_TYPE_OPTIONS = Object.freeze([
+  'MANAGERIAL',
+  'SUPERVISORY',
+  'TECHNICAL',
+  'FOUNDATION',
+])
+
 export const EDUCATION_LEVEL_OPTIONS = Object.freeze([
   'ELEMENTARY',
   'SECONDARY',

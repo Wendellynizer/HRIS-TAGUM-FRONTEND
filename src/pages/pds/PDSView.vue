@@ -1,169 +1,92 @@
 <template>
-  <div
-    class="pds-view-container q-pa-sm"
-    :class="{ 'pds-view-container--with-docs': showDocsPane }"
-  >
-    <div class="pds-workspace-layout row no-wrap items-start">
-      <div class="pds-main-column col">
-        <!-- Top Employee Header Card -->
-        <q-card class="employee-header-card q-mb-md" flat bordered>
-      <!-- Skeleton Header Loading -->
-      <div v-if="loading" class="q-pa-md">
-        <PdsHeaderSkeleton />
-      </div>
+  <div class="q-pa-sm">
+    <q-btn
+      v-if="!loading"
+      flat
+      dense
+      no-caps
+      color="grey-8"
+      icon="arrow_back"
+      label="Back"
+      padding="xs 0"
+      class="q-mb-xs"
+      @click="goBack"
+    />
 
-      <!-- Loaded Header Display -->
-      <div v-else class="row items-center justify-between q-pa-md">
-        <div class="row items-center q-gutter-md">
-          <div
-            class="avatar-wrapper relative-position"
-            :class="{ 'cursor-pointer': canEdit }"
-            @mouseover="hoverAvatar = true"
-            @mouseleave="hoverAvatar = false"
-            @click="canEdit && triggerFileInput()"
-          >
-            <q-avatar size="58px" color="grey-2" text-color="primary" class="employee-avatar">
-              <img v-if="personalInfo.profile_pic" :src="personalInfo.profile_pic" alt="Profile" />
-              <q-icon v-else name="person" size="32px" />
-            </q-avatar>
+    <div class="pds-view-container" :class="{ 'pds-view-container--with-docs': showDocsPane }">
+      <PDSLoadingState v-if="loading" :dense="showDocsPane" />
 
-            <q-btn
-              v-if="canEdit"
-              :class="[
-                'absolute-bottom-right edit-avatar-btn',
-                { 'show-edit-btn': hoverAvatar || uploadingAvatar },
-              ]"
-              round
-              dense
-              icon="edit"
-              color="primary"
-              size="8px"
-              :loading="uploadingAvatar"
-              @click.stop="triggerFileInput"
-            />
-            <input
-              type="file"
-              ref="fileInput"
-              class="hidden"
-              accept="image/*"
-              @change="onFileSelected"
-            />
-          </div>
-
-          <div>
-            <div class="row items-center q-gutter-xs">
-              <span class="text-h6 text-weight-bolder text-dark">
-                {{ formattedName }}
-              </span>
-            </div>
-            <div class="row items-center q-gutter-x-md text-caption text-grey-7 q-mt-xs">
-              <div class="row items-center q-gutter-xs">
-                <q-icon name="badge" size="15px" color="primary" />
-                <span>
-                  Control No:
-                  <strong class="text-dark font-mono">{{ personalInfo.control_no || '-' }}</strong>
-                </span>
-              </div>
-              <div class="row items-center q-gutter-xs">
-                <q-icon name="mail" size="15px" color="grey-6" />
-                <span>{{ personalInfo.personal_addt?.email_add || '-' }}</span>
-              </div>
-              <div class="row items-center q-gutter-xs">
-                <q-icon name="phone" size="15px" color="grey-6" />
-                <span>{{ personalInfo.personal_addt?.mobile_no || '-' }}</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div class="row items-center q-gutter-sm">
-          <q-btn
-            :outline="!showDocsPane"
-            :unelevated="showDocsPane"
-            :color="showDocsPane ? 'primary' : 'grey-8'"
-            :icon="showDocsPane ? 'chevron_right' : 'folder_open'"
-            :label="docsToggleLabel"
-            no-caps
-            dense
-            class="q-px-sm"
-            :disable="loading || !documentControlNo"
-            @click="toggleDocsPane"
-          >
-            <q-tooltip>
-              {{
-                showDocsPane
-                  ? 'Hide supporting documents panel'
-                  : 'View supporting documents & browse folders'
-              }}
-            </q-tooltip>
-          </q-btn>
-          <q-btn
-            outline
-            color="grey-8"
-            icon="arrow_back"
-            label="Back to List"
-            no-caps
-            dense
-            class="q-px-sm"
-            :disable="loading"
-            @click="goBack"
+      <div v-else class="pds-workspace-layout row no-wrap items-start">
+        <div class="pds-main-column col">
+          <PDSHeader
+            :personal-info="personalInfo"
+            :can-edit="canEdit"
+            :can-print="canPrint"
+            :uploading-avatar="uploadingAvatar"
+            :is-editing="isEditing"
+            :saving="saving"
+            :has-changes="hasChanges"
+            :has-errors="hasErrors"
+            :show-docs-pane="showDocsPane"
+            :docs-count="pdsDocsCount"
+            @toggle-docs="toggleDocsPane"
+            @edit="editPDS"
+            @cancel="cancelChanges"
+            @save="saveChanges"
+            @print="printPDS"
+            @photo-selected="onPhotoSelected"
           />
-          <q-btn
-            v-if="can('employeesPDS', 'print')"
-            outline
-            color="grey-8"
-            icon="print"
-            label="Print"
-            no-caps
-            dense
-            class="q-px-sm"
-            :disable="loading"
-            @click="printPDS"
+
+          <PDSBody
+            v-model="currentTab"
+            :record-id="recordId"
+            :personal-info="personalInfo"
+            :dense="showDocsPane"
+            :sticky-top="isEditing ? '160px' : '60px'"
+            @refresh="loadPdsRecord(recordId)"
           />
         </div>
-      </div>
-    </q-card>
 
-        <!-- Main Navigation & Content Layout -->
-        <PdsViewer
-          v-model="currentTab"
-          :record-id="recordId"
-          :personal-info="personalInfo"
-          :loading="loading"
-          :can-edit="canEdit"
-          :dense="showDocsPane"
-          @refresh="loadPdsRecord(recordId)"
-        />
+        <Transition name="docs-pane">
+          <aside
+            v-if="documentControlNo"
+            v-show="showDocsPane"
+            class="pds-docs-aside column no-wrap"
+          >
+            <div class="pds-docs-aside-inner column no-wrap col">
+              <EmployeeSupportingDocsPane
+                ref="supportingDocsPaneRef"
+                :control-no="documentControlNo"
+                default-category-key="pds"
+                class="col"
+                @close="showDocsPane = false"
+                @counts-updated="onSupportingDocCountsUpdated"
+              />
+            </div>
+          </aside>
+        </Transition>
       </div>
-
-      <!-- Side-by-Side Supporting Documents Pane -->
-      <aside v-if="documentControlNo" v-show="showDocsPane" class="pds-docs-aside column no-wrap">
-        <EmployeeSupportingDocsPane
-          ref="supportingDocsPaneRef"
-          :control-no="documentControlNo"
-          default-category-key="pds"
-          class="col"
-          @close="showDocsPane = false"
-          @counts-updated="onSupportingDocCountsUpdated"
-        />
-      </aside>
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, watch, provide } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { ref, shallowRef, computed, watch, provide, onMounted, onBeforeUnmount } from 'vue'
+import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import { useQuasar } from 'quasar'
+
 import { usePdsStore } from '@/stores/pdsStore'
 import { useLookupStore } from '@/stores/lookupStore'
-import { createBasePDS } from '@/models/pds'
 import pdsService from '@/services/pdsService'
-
-import PdsViewer from '@/components/pds/PdsViewer.vue'
-import { PdsHeaderSkeleton } from '@/components/pds/skeleton'
-import EmployeeSupportingDocsPane from '@/components/employee/EmployeeSupportingDocsPane.vue'
 import { usePermissions } from '@/composables/usePermissions'
+import { useEditableDraft, EDITABLE_DRAFT_KEY } from '@/composables/useEditableDraft'
+import { createBasePDS } from '@/models/pds'
+import { PERMISSIONS, PERMISSION_ACTIONS } from '@/constants/permissions'
+
+import PDSLoadingState from '@/components/pds/view/PDSLoadingState.vue'
+import PDSHeader from '@/components/pds/view/PDSHeader.vue'
+import PDSBody from '@/components/pds/view/PDSBody.vue'
+import EmployeeSupportingDocsPane from '@/components/employee/EmployeeSupportingDocsPane.vue'
 
 const props = defineProps({
   id: {
@@ -177,49 +100,31 @@ const router = useRouter()
 const $q = useQuasar()
 const pdsStore = usePdsStore()
 const lookupStore = useLookupStore()
-
 const { can } = usePermissions()
 
-const currentTab = ref('personalInfo')
-const hoverAvatar = ref(false)
-const uploadingAvatar = ref(false)
-const fileInput = ref(null)
-const showDocsPane = ref(false)
-const pdsDocsCount = ref(null)
+const currentTab = shallowRef('personalInfo')
+const showDocsPane = shallowRef(false)
+const pdsDocsCount = shallowRef(null)
 const supportingDocsPaneRef = ref(null)
 
-const canEdit = computed(() => can('employeesPDS', 'edit'))
+const isEditing = shallowRef(false)
+const saving = shallowRef(false)
+const uploadingAvatar = shallowRef(false)
 
-provide('pdsCanEdit', canEdit)
-
+const canEdit = computed(() => can(PERMISSIONS.EMPLOYEE_PDS, PERMISSION_ACTIONS.EDIT))
+const canPrint = computed(() => can(PERMISSIONS.EMPLOYEE_PDS, PERMISSION_ACTIONS.PRINT))
 const recordId = computed(() => props.id || route.params.id || route.query.id)
-
 const personalInfo = computed(() => pdsStore.currentPds || createBasePDS())
 const loading = computed(() => pdsStore.loading)
 const documentControlNo = computed(() => String(personalInfo.value?.control_no ?? '').trim())
 
-const docsToggleLabel = computed(() => {
-  if (showDocsPane.value) return 'Hide Docs'
-  if (pdsDocsCount.value !== null) return `Supporting Docs (${pdsDocsCount.value})`
-  return 'Supporting Docs'
+const draft = useEditableDraft({
+  editing: isEditing,
+  disabled: () => saving.value || loading.value,
 })
-
-function toggleDocsPane() {
-  if (!documentControlNo.value) return
-  showDocsPane.value = !showDocsPane.value
-}
-
-function onSupportingDocCountsUpdated({ defaultCategoryCount }) {
-  pdsDocsCount.value = Number.isFinite(defaultCategoryCount) ? defaultCategoryCount : 0
-}
-
-const formattedName = computed(() => {
-  const p = personalInfo.value
-  if (!p) return '-'
-  const firstMiddle = [p.firstname, p.middlename].filter(Boolean).join(' ')
-  const full = [p.surname, firstMiddle].filter(Boolean).join(', ')
-  return full || '-'
-})
+const { hasChanges, hasErrors } = draft
+provide('pdsCanEdit', canEdit)
+provide(EDITABLE_DRAFT_KEY, draft)
 
 async function loadPdsRecord(id) {
   if (!id) return
@@ -250,20 +155,141 @@ watch(documentControlNo, () => {
   supportingDocsPaneRef.value?.resetToDefaultCategory?.()
 })
 
-function triggerFileInput() {
-  if (fileInput.value) {
-    fileInput.value.click()
+function buildNestedPayload(flatChanges) {
+  const payload = {}
+  Object.entries(flatChanges).forEach(([key, value]) => {
+    const parts = key.split('.')
+    let target = payload
+    for (let i = 0; i < parts.length - 1; i++) {
+      target[parts[i]] ??= {}
+      target = target[parts[i]]
+    }
+    target[parts[parts.length - 1]] = value
+  })
+
+  if ('citizenship' in payload && payload.citizenship !== 'DUAL CITIZENSHIP') {
+    payload.personal_addt = {
+      ...(payload.personal_addt || {}),
+      citizenship_status: null,
+      birth_country: null,
+    }
+  }
+
+  if ('custom_religion' in payload) {
+    if ((payload.religion ?? personalInfo.value?.religion) === 'OTHER RELIGIOUS AFFILIATIONS') {
+      payload.religion = payload.custom_religion
+    }
+    delete payload.custom_religion
+  }
+
+  return payload
+}
+
+function applyPayload(target, payload) {
+  Object.entries(payload).forEach(([key, value]) => {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      target[key] ??= {}
+      applyPayload(target[key], value)
+    } else {
+      target[key] = value
+    }
+  })
+}
+
+function confirmDiscardChanges(
+  message = 'You have unsaved PDS changes. Are you sure you want to leave?',
+) {
+  if (!hasChanges.value) return Promise.resolve(true)
+
+  return new Promise((resolve) => {
+    $q.dialog({
+      title: 'Unsaved Changes',
+      message,
+      cancel: true,
+      persistent: true,
+    })
+      .onOk(() => resolve(true))
+      .onCancel(() => resolve(false))
+      .onDismiss(() => resolve(false))
+  })
+}
+
+function handleBeforeUnload(event) {
+  if (!hasChanges.value) return
+  event.preventDefault()
+  event.returnValue = ''
+}
+
+onBeforeRouteLeave(async () => {
+  const confirmed = await confirmDiscardChanges()
+  if (!confirmed) return false
+  draft.reset()
+  isEditing.value = false
+  return true
+})
+
+onMounted(() => {
+  window.addEventListener('beforeunload', handleBeforeUnload)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('beforeunload', handleBeforeUnload)
+})
+
+function editPDS() {
+  isEditing.value = true
+}
+
+async function cancelChanges() {
+  const confirmed = await confirmDiscardChanges(
+    'You have unsaved PDS changes. Are you sure you want to discard them?',
+  )
+  if (!confirmed) return
+  draft.reset()
+  isEditing.value = false
+}
+
+async function saveChanges() {
+  if (saving.value || !recordId.value) return
+  if (hasErrors.value) {
+    $q.notify({
+      type: 'negative',
+      message: 'Please fill in all required fields',
+      position: 'top',
+    })
+    return
+  }
+  if (!hasChanges.value) return
+
+  saving.value = true
+  try {
+    const payload = buildNestedPayload(draft.getChangedPayload())
+    await pdsService.update(recordId.value, payload)
+    if (personalInfo.value) {
+      applyPayload(personalInfo.value, payload)
+    }
+    draft.reset()
+    isEditing.value = false
+    $q.notify({
+      type: 'positive',
+      message: 'Changes saved successfully',
+      position: 'top',
+      timeout: 1500,
+    })
+  } catch (error) {
+    console.error('Failed to save PDS changes:', error)
+    $q.notify({
+      type: 'negative',
+      message: error?.response?.data?.message || 'Failed to save changes',
+      position: 'top',
+    })
+  } finally {
+    saving.value = false
   }
 }
 
-async function onFileSelected(event) {
-  const file = event.target.files?.[0]
-  if (!file) return
-
-  // reset input so the same file can be selected again if needed
-  event.target.value = ''
-
-  if (!recordId.value) return
+async function onPhotoSelected(file) {
+  if (!file || !recordId.value) return
 
   uploadingAvatar.value = true
   try {
@@ -271,8 +297,6 @@ async function onFileSelected(event) {
     formData.append('profile_pic', file)
 
     const response = await pdsService.uploadPhoto(recordId.value, formData)
-
-    // Update local profile picture URL
     if (personalInfo.value) {
       personalInfo.value.profile_pic = response.data?.profile_pic || URL.createObjectURL(file)
     }
@@ -295,8 +319,17 @@ async function onFileSelected(event) {
   }
 }
 
+function toggleDocsPane() {
+  if (!documentControlNo.value) return
+  showDocsPane.value = !showDocsPane.value
+}
+
+function onSupportingDocCountsUpdated({ defaultCategoryCount }) {
+  pdsDocsCount.value = Number.isFinite(defaultCategoryCount) ? defaultCategoryCount : 0
+}
+
 function printPDS() {
-  if (!can('employeesPDS', 'print')) return
+  if (!canPrint.value) return
 
   const targetId = recordId.value || pdsStore.currentPds?.id
   if (!targetId) return
@@ -316,6 +349,7 @@ function goBack() {
 .pds-view-container {
   max-width: 1440px;
   margin: 0 auto;
+  transition: max-width 0.28s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .pds-view-container--with-docs {
@@ -323,7 +357,7 @@ function goBack() {
 }
 
 .pds-workspace-layout {
-  gap: 14px;
+  overflow-x: clip;
 }
 
 .pds-main-column {
@@ -333,6 +367,7 @@ function goBack() {
 
 .pds-docs-aside {
   width: 390px;
+  margin-left: 14px;
   flex-shrink: 0;
   position: sticky;
   top: 60px;
@@ -345,9 +380,35 @@ function goBack() {
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
 }
 
+.pds-docs-aside-inner {
+  width: 388px;
+  height: 100%;
+  min-height: 0;
+}
+
+.docs-pane-enter-active,
+.docs-pane-leave-active {
+  transition:
+    width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    margin-left 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.2s ease,
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 0.2s ease;
+}
+
+.docs-pane-enter-from,
+.docs-pane-leave-to {
+  width: 0;
+  margin-left: 0;
+  opacity: 0;
+  transform: translateX(16px);
+  border-color: transparent;
+}
+
 @media (max-width: 1120px) {
   .pds-workspace-layout {
     flex-direction: column;
+    gap: 14px;
   }
 
   .pds-main-column {
@@ -357,75 +418,31 @@ function goBack() {
   .pds-docs-aside {
     position: static;
     width: 100%;
+    margin-left: 0;
     height: 560px;
-    min-height: 460px;
+    min-height: 0;
   }
-}
 
-/* Header Card */
-.employee-header-card {
-  background: #ffffff;
-  border-radius: 4px;
-  border: 1px solid #e5e7eb;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04);
-}
+  .pds-docs-aside-inner {
+    width: 100%;
+  }
 
-.employee-avatar {
-  border: 1px solid #e2e8f0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
+  .docs-pane-enter-active,
+  .docs-pane-leave-active {
+    transition:
+      height 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      opacity 0.2s ease,
+      transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 0.2s ease;
+  }
 
-.edit-avatar-btn {
-  opacity: 0;
-  transform: scale(0.7) translate(10%, 10%);
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-  pointer-events: none;
-}
-
-.edit-avatar-btn.show-edit-btn {
-  opacity: 1;
-  transform: scale(1) translate(10%, 10%);
-  pointer-events: auto;
-}
-
-/* Section Headings */
-.divider-soft {
-  background-color: #e5e7eb;
-}
-
-/* Plain Text Data Fields (No Box / No Background) */
-.data-field {
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 0;
-  min-height: auto;
-  display: flex;
-  flex-direction: column;
-}
-
-.field-label {
-  font-size: 11px;
-  font-weight: 400;
-  letter-spacing: 0.5px;
-  color: #64748b;
-  margin-bottom: 3px;
-}
-
-.field-value {
-  font-size: 14.5px;
-  font-weight: 500;
-  color: #1f2937;
-  margin: 0;
-  line-height: 1.4;
-}
-
-.font-mono {
-  font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
-  letter-spacing: 0.5px;
+  .docs-pane-enter-from,
+  .docs-pane-leave-to {
+    width: 100%;
+    height: 0;
+    opacity: 0;
+    transform: translateY(-10px);
+    border-color: transparent;
+  }
 }
 </style>

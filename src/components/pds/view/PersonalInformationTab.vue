@@ -6,42 +6,37 @@
 
       <div class="row q-col-gutter-md">
         <div class="col-12 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.surname"
             label="Surname"
             field-name="surname"
-            :record-id="recordId"
-            :save-handler="updateField"
+            required
           />
         </div>
         <div class="col-12 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.firstname"
             label="First Name"
             field-name="firstname"
-            :record-id="recordId"
-            :save-handler="updateField"
+            required
           />
         </div>
         <div class="col-12 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.middlename"
             label="Middle Name"
             field-name="middlename"
-            :record-id="recordId"
-            :save-handler="updateField"
           />
         </div>
         <div
           v-if="personalInfo.civil_status === 'MARRIED' && personalInfo.sex === 'FEMALE'"
           class="col-12 col-md-4"
         >
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.maidenname"
             label="Maiden Name"
             field-name="maidenname"
-            :record-id="recordId"
-            :save-handler="updateField"
+            required
           />
         </div>
       </div>
@@ -53,59 +48,54 @@
     <div class="section-block q-mb-lg">
       <div class="row q-col-gutter-md">
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineDateField
+          <EditableDateField
             v-model="personalInfo.birthdate"
             label="Date of Birth"
             field-name="birthdate"
-            :record-id="recordId"
-            :save-handler="updateField"
+            required
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.birth_place"
             label="Place of Birth"
             field-name="birth_place"
-            :record-id="recordId"
-            :save-handler="updateField"
+            required
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineSelectField
+          <EditableSelectField
             v-model="personalInfo.sex"
             label="Sex"
             field-name="sex"
             :options="SEX_OPTIONS"
-            :record-id="recordId"
             :max-width="SELECT_MAX_WIDTH"
-            :save-handler="updateField"
+            required
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineSelectField
+          <EditableSelectField
             v-model="personalInfo.civil_status"
             label="Civil Status"
             field-name="civil_status"
             :options="CIVIL_STATUS_OPTIONS"
-            :record-id="recordId"
             :max-width="SELECT_MAX_WIDTH"
-            :save-handler="updateField"
+            required
           />
         </div>
 
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineSelectField
+          <EditableSelectField
             v-model="personalInfo.personal_addt.gender"
             label="Gender Preference"
             field-name="personal_addt.gender"
             :options="GENDER_PREFERENCE_OPTIONS"
-            :record-id="recordId"
             :max-width="SELECT_MAX_WIDTH"
-            :save-handler="updateField"
+            required
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.heights"
             type="number"
             suffix="m"
@@ -113,12 +103,10 @@
             min="0"
             label="Height (m)"
             field-name="heights"
-            :record-id="recordId"
-            :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.weights"
             type="number"
             suffix="kg"
@@ -126,19 +114,16 @@
             min="0"
             label="Weight (kg)"
             field-name="weights"
-            :record-id="recordId"
-            :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineSelectField
+          <EditableSelectField
             v-model="personalInfo.blood_type"
             label="Blood Type"
             field-name="blood_type"
             :options="BLOOD_TYPE_OPTIONS"
-            :record-id="recordId"
             :max-width="SELECT_MAX_WIDTH"
-            :save-handler="updateField"
+            required
           />
         </div>
       </div>
@@ -151,33 +136,27 @@
       <PDSSectionTitle title="Contact" icon="contacts" />
       <div class="row q-col-gutter-md">
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.personal_addt.mobile_no"
             label="Mobile No."
             field-name="personal_addt.mobile_no"
             mask="###########"
-            :record-id="recordId"
-            :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.tel_no"
             label="Telephone Number"
             field-name="tel_no"
             mask="###############"
-            :record-id="recordId"
-            :save-handler="updateField"
           />
         </div>
         <div class="col-12 col-sm-12 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.personal_addt.email_add"
             type="email"
             label="Email Address"
             field-name="personal_addt.email_add"
-            :record-id="recordId"
-            :save-handler="updateField"
           />
         </div>
       </div>
@@ -190,68 +169,56 @@
       <PDSSectionTitle title="Government ID" icon="account_balance" />
       <div class="row q-col-gutter-md">
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.gsis_no"
             label="GSIS No."
             field-name="gsis_no"
             mask="####################"
-            :record-id="recordId"
-            :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.pagibig_no"
             label="PAG-IBIG No."
             field-name="pagibig_no"
             mask="####################"
-            :record-id="recordId"
-            :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.phealth_no"
             label="PhilHealth No."
             field-name="phealth_no"
             mask="####################"
-            :record-id="recordId"
-            :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.sss_no"
             label="SSS No."
             field-name="sss_no"
             mask="####################"
-            :record-id="recordId"
-            :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.tin_no"
             label="TIN No."
             field-name="tin_no"
             mask="###-###-###-#####"
-            :record-id="recordId"
-            :save-handler="updateField"
             mono
           />
         </div>
         <div class="col-12 col-sm-6 col-md-4">
-          <InlineTextField
+          <EditableTextField
             v-model="personalInfo.personal_addt.philsys_no"
             label="PhilSys No."
             field-name="personal_addt.philsys_no"
             mask="####-####-####-####"
-            :record-id="recordId"
-            :save-handler="updateField"
             mono
           />
         </div>
@@ -269,37 +236,57 @@
     <!-- Section 5: Citizenship & Religion -->
     <div class="section-block">
       <PDSSectionTitle title="Citizenship & Affiliation" icon="public" />
-      <InlineCitizenshipField
-        :model-value="personalInfo"
-        :record-id="recordId"
-        :select-max-width="SELECT_MAX_WIDTH"
-        @update:model-value="(val) => Object.assign(personalInfo, val)"
-        class="q-ml-sm"
-      />
+      <div class="row q-col-gutter-md q-mb-md">
+        <div class="col-12 col-sm-6 col-md-4">
+          <EditableSelectField
+            v-model="personalInfo.citizenship"
+            label="Citizenship"
+            field-name="citizenship"
+            :options="CITIZENSHIP_OPTIONS"
+            :max-width="SELECT_MAX_WIDTH"
+          />
+        </div>
+        <div v-if="isDualCitizenship" class="col-12 col-sm-6 col-md-4">
+          <EditableSelectField
+            v-model="personalInfo.personal_addt.citizenship_status"
+            label="Citizenship Status"
+            field-name="personal_addt.citizenship_status"
+            :options="CITIZENSHIP_STATUS_OPTIONS"
+            option-label="label"
+            option-value="value"
+            emit-value
+            map-options
+            :max-width="SELECT_MAX_WIDTH"
+            required
+          />
+        </div>
+        <div v-if="isDualCitizenship" class="col-12 col-sm-6 col-md-4">
+          <EditableTextField
+            v-model="personalInfo.personal_addt.birth_country"
+            label="Please Indicate Country"
+            field-name="personal_addt.birth_country"
+            :required="isCountryRequired"
+          />
+        </div>
+      </div>
 
       <div class="row q-col-gutter-md">
         <div class="col-12 col-md-6">
-          <InlineSelectField
+          <EditableSelectField
             v-model="personalInfo.religion"
             label="Religious Sector"
             field-name="religion"
             :options="RELIGION_OPTIONS"
-            :record-id="recordId"
             :max-width="RELIGION_SELECT_MAX_WIDTH"
-            :save-handler="updateField"
+            required
           />
         </div>
-        <div
-          v-if="personalInfo.religion === 'OTHER RELIGIOUS AFFILIATIONS'"
-          class="col-12 col-md-6"
-        >
-          <InlineTextField
+        <div v-if="isOtherReligion" class="col-12 col-md-6">
+          <EditableTextField
             :model-value="customReligion"
             label="Specified Affiliation"
-            field-name="religion"
-            :record-id="recordId"
-            :save-handler="updateField"
-            @update:model-value="(val) => (personalInfo.religion = val)"
+            field-name="custom_religion"
+            required
           />
         </div>
       </div>
@@ -308,28 +295,29 @@
 </template>
 
 <script setup>
+import { computed, inject } from 'vue'
 import PDSSectionTitle from '@/components/pds/PDSSectionTitle.vue'
-import InlineTextField from '@/components/common/InlineTextField.vue'
-import InlineDateField from '@/components/common/InlineDateField.vue'
-import InlineSelectField from '@/components/common/InlineSelectField.vue'
-import InlineCitizenshipField from '@/components/common/InlineCitizenshipField.vue'
-import pdsService from '@/services/pdsService'
+import EditableTextField from '@/components/common/EditableTextField.vue'
+import EditableDateField from '@/components/common/EditableDateField.vue'
+import EditableSelectField from '@/components/common/EditableSelectField.vue'
+import { EDITABLE_DRAFT_KEY } from '@/composables/useEditableDraft'
 import {
   SEX_OPTIONS,
   CIVIL_STATUS_OPTIONS,
   GENDER_PREFERENCE_OPTIONS,
   BLOOD_TYPE_OPTIONS,
+  CITIZENSHIP_OPTIONS,
   RELIGION_OPTIONS,
 } from '@/constants/pdsOptions'
 
 const SELECT_MAX_WIDTH = '220px'
 const RELIGION_SELECT_MAX_WIDTH = '360px'
+const CITIZENSHIP_STATUS_OPTIONS = [
+  { label: 'By Birth', value: 'byBirth' },
+  { label: 'By Naturalization', value: 'byNaturalization' },
+]
 
 const props = defineProps({
-  recordId: {
-    type: [String, Number],
-    default: null,
-  },
   personalInfo: {
     type: Object,
     required: true,
@@ -340,32 +328,32 @@ const props = defineProps({
   },
 })
 
-/**
- * Save handler for single-field PDS updates.
- * Supports top-level keys ('surname') and nested keys ('personal_addt.mobile_no').
- */
-async function updateField(val, { recordId, fieldName }) {
-  if (!recordId) return
+const draft = inject(EDITABLE_DRAFT_KEY, null)
 
-  // Update local state immediately for instant UI feedback
-  if (fieldName.includes('.')) {
-    const [parent, child] = fieldName.split('.')
-    if (!props.personalInfo[parent]) props.personalInfo[parent] = {}
-    props.personalInfo[parent][child] = val
-  } else {
-    props.personalInfo[fieldName] = val
-  }
+const isDualCitizenship = computed(() => {
+  const citizenship = draft
+    ? draft.getValue('citizenship', props.personalInfo?.citizenship)
+    : props.personalInfo?.citizenship
+  return citizenship === 'DUAL CITIZENSHIP'
+})
 
-  let payload = {}
-  if (fieldName.includes('.')) {
-    const [parent, child] = fieldName.split('.')
-    payload[parent] = { [child]: val }
-  } else {
-    payload[fieldName] = val
-  }
+const isCountryRequired = computed(() => {
+  if (!isDualCitizenship.value) return false
+  const status = draft
+    ? draft.getValue(
+        'personal_addt.citizenship_status',
+        props.personalInfo?.personal_addt?.citizenship_status,
+      )
+    : props.personalInfo?.personal_addt?.citizenship_status
+  return status === 'byBirth' || status === 'byNaturalization'
+})
 
-  return await pdsService.update(recordId, payload)
-}
+const isOtherReligion = computed(() => {
+  const religion = draft
+    ? draft.getValue('religion', props.personalInfo?.religion)
+    : props.personalInfo?.religion
+  return religion === 'OTHER RELIGIOUS AFFILIATIONS'
+})
 </script>
 
 <style scoped>

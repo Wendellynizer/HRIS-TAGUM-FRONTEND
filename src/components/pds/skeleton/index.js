@@ -1,4 +1,4 @@
-export { default as PdsHeaderSkeleton } from './PdsHeaderSkeleton.vue'
-export { default as PdsTabsSkeleton } from './PdsTabsSkeleton.vue'
-export { default as PdsContentSkeleton } from './PdsContentSkeleton.vue'
-export { default as PdsViewSkeleton } from './PdsViewSkeleton.vue'
+export { default as PDSHeaderSkeleton } from './PDSHeaderSkeleton.vue'
+export { default as PDSTabsSkeleton } from './PDSTabsSkeleton.vue'
+export { default as PDSContentSkeleton } from './PDSContentSkeleton.vue'
+export { default as PDSViewSkeleton } from './PDSViewSkeleton.vue'
